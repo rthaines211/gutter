@@ -51,8 +51,11 @@ bool requireProDownloads(
       showProSheet(context,
           reason: left == 0
               ? freeDownloadsUsed
-              : 'You have $left free download${left == 1 ? '' : 's'} left. '
-                  'Pro downloads as many as you like.');
+              // More than [left] (1 or more), so always plural "issues".
+              : 'This download has ${keys.length} issues, and you have $left '
+                  'free download${left == 1 ? '' : 's'} left. Get Pro to '
+                  'download them all, or download issues one at a time from '
+                  'the list.');
       return false;
     case FreeDownload.last:
       showProSheet(context,

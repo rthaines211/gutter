@@ -142,6 +142,32 @@ void main() {
       expect(find.text(freeDownloadsUsed), findsOneWidget);
     });
 
+    for (final (used, left) in [
+      (<String>[], '3 free downloads'),
+      (['s/a', 's/b'], '1 free download'),
+    ]) {
+      testWidgets('a series bigger than the $left left says why, and uses none',
+          (t) async {
+        bool? result;
+        late SharedPreferences prefs;
+        await pumpHost(t, (c, ref) {
+          prefs = ref.read(sharedPrefsProvider);
+          prefs.setStringList(freeDownloadsKey, used);
+          result = requireProDownloads(
+              c, ref, [for (var i = 1; i <= 24; i++) 's/$i']);
+        });
+        await t.tap(find.text('go'));
+        await t.pumpAndSettle();
+        expect(result, isFalse);
+        expect(
+            find.text('This download has 24 issues, and you have $left left. '
+                'Get Pro to download them all, or download issues one at a '
+                'time from the list.'),
+            findsOneWidget);
+        expect(prefs.getStringList(freeDownloadsKey), used);
+      });
+    }
+
     testWidgets('Pro downloads without counting', (t) async {
       final results = <bool>[];
       await pumpHost(t, (c, ref) {
