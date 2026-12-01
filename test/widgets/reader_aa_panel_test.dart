@@ -81,7 +81,7 @@ void main() {
     expect(find.text('Restore Purchases'), findsOneWidget);
   });
 
-  group('store without Pro: one free issue of guided zoom', () {
+  group('store without Pro: three free issues of guided zoom', () {
     setUp(() => isStore = true);
     tearDown(() => isStore = false);
 
@@ -92,7 +92,7 @@ void main() {
       expect(changed?.zoomMode, 'panels');
       expect(find.text('Restore Purchases'), findsNothing);
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('zoom_trial_comic'), 'c1');
+      expect(prefs.getStringList('zoom_trial_comics'), ['c1']);
     });
 
     testWidgets('that issue keeps it', (t) async {
@@ -102,13 +102,22 @@ void main() {
       expect(changed?.zoomMode, 'panels');
     });
 
-    testWidgets('another issue opens the paywall and says why', (t) async {
-      await pump(t, comicId: 'c2', prefsValues: {'zoom_trial_comic': 'c1'});
+    testWidgets('the third issue still gets it', (t) async {
+      await pump(t, comicId: 'c3', prefsValues: {'zoom_trial_comics': ['c1', 'c2']});
+      await t.tap(find.text('Panels'));
+      await t.pumpAndSettle();
+      expect(changed?.zoomMode, 'panels');
+      expect(find.text('Restore Purchases'), findsNothing);
+    });
+
+    testWidgets('a fourth issue opens the paywall and says why', (t) async {
+      await pump(t,
+          comicId: 'c4', prefsValues: {'zoom_trial_comics': ['c1', 'c2', 'c3']});
       await t.tap(find.text('Panels'));
       await t.pumpAndSettle();
       expect(changed, isNull);
       expect(find.text('Restore Purchases'), findsOneWidget);
-      expect(find.textContaining('free for one issue'), findsOneWidget);
+      expect(find.textContaining('free for 3 issues'), findsOneWidget);
     });
   });
 

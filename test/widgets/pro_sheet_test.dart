@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:comic_reader_app/config/flavor.dart';
 import 'package:comic_reader_app/providers/pro_provider.dart';
 import 'package:comic_reader_app/providers/providers.dart';
+import 'package:comic_reader_app/widgets/guided_zoom_preview.dart';
 import 'package:comic_reader_app/widgets/pro_sheet.dart';
 
 import '../providers/pro_provider_test.dart' show FakeProStore, purchase;
@@ -42,6 +43,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Downloads are part of Pro.'), findsOneWidget);
     expect(find.textContaining(r'$12.99'), findsOneWidget);
+    await t.ensureVisible(find.text('Restore Purchases'));
     await t.tap(find.text('Restore Purchases'));
     await t.pump();
     expect(store.restores, 1);
@@ -84,8 +86,74 @@ void main() {
     await pumpHost(t, (c, _) => showProSheet(c));
     await t.tap(find.text('go'));
     await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Restore Purchases'));
     await t.tap(find.text('Restore Purchases'));
     await t.pump(const Duration(seconds: 6));
     expect(find.text('No purchase to restore.'), findsOneWidget);
+  });
+
+  testWidgets('the sheet shows guided zoom as a picture', (t) async {
+    isStore = true;
+    await pumpHost(t, (c, _) => showProSheet(c));
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    expect(find.byType(GuidedZoomPreview), findsOneWidget);
+    await t.pump(const Duration(seconds: 2)); // steps to the next panel
+    expect(t.takeException(), isNull);
+  });
+
+  group('free downloads', () {
+    setUp(() => isStore = true);
+
+    Future<void> download(WidgetTester t, WidgetRef ref, BuildContext c,
+        List<bool> results, String key) async {
+      results.add(requireProDownloads(c, ref, [key]));
+    }
+
+    testWidgets('two say how many are left, the third opens the sheet after it',
+        (t) async {
+      final results = <bool>[];
+      var n = 0;
+      await pumpHost(t, (c, ref) => download(t, ref, c, results, 's/${++n}'));
+      await t.tap(find.text('go'));
+      await t.pump();
+      expect(find.text('Downloading. 2 free downloads left.'), findsOneWidget);
+      await t.tap(find.text('go'));
+      await t.pump();
+      expect(find.text('Downloading. 1 free download left.'), findsOneWidget);
+      expect(find.text('Downloading. 2 free downloads left.'), findsNothing);
+      await t.tap(find.text('go'));
+      await t.pumpAndSettle();
+      expect(results, [true, true, true]);
+      expect(find.textContaining('last free download'), findsOneWidget);
+      expect(find.text('Restore Purchases'), findsOneWidget);
+    });
+
+    testWidgets('none left: the sheet instead, and no download', (t) async {
+      final results = <bool>[];
+      await pumpHost(t, (c, ref) {
+        final prefs = ref.read(sharedPrefsProvider);
+        prefs.setStringList(freeDownloadsKey, ['s/1', 's/2', 's/3']);
+        download(t, ref, c, results, 's/4');
+      });
+      await t.tap(find.text('go'));
+      await t.pumpAndSettle();
+      expect(results, [false]);
+      expect(find.text(freeDownloadsUsed), findsOneWidget);
+    });
+
+    testWidgets('Pro downloads without counting', (t) async {
+      final results = <bool>[];
+      await pumpHost(t, (c, ref) {
+        ref.read(sharedPrefsProvider).setBool('pro_unlocked', true);
+        ref.invalidate(proProvider);
+        download(t, ref, c, results, 's/1');
+      });
+      await t.tap(find.text('go'));
+      await t.pumpAndSettle();
+      expect(results, [true]);
+      expect(find.textContaining('free download'), findsNothing);
+      expect(find.text('Restore Purchases'), findsNothing);
+    });
   });
 }

@@ -9,8 +9,8 @@ import '../providers/pro_provider_test.dart' show FakeProStore;
 import 'fake_comic_server.dart';
 import 'harness.dart';
 
-/// A free user gets guided zoom in one issue: the first one opened, with
-/// zoom turned on for them (or the first they turn it on in).
+/// A free user gets guided zoom in three issues: the first one opened, with
+/// zoom turned on for them, then the next ones it is on in.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory env;
@@ -30,7 +30,9 @@ void main() {
   String zoomOf(WidgetTester tester, ReaderHarness h) =>
       h.containerOf(tester).read(settingsProvider).value!.zoomMode;
 
-  testWidgets('zoom stays on in the trial issue', (tester) async {
+  const used = ['a', 'b', 'd']; // three other issues: the trial is over
+
+  testWidgets('zoom stays on in a trial issue (kept from 1.0.6)', (tester) async {
     final h = await pumpReader(tester,
         server: server,
         tempDir: env,
@@ -49,8 +51,36 @@ void main() {
         extraOverrides: [proStoreProvider.overrideWithValue(FakeProStore())]);
     await settleImages(tester);
     expect(zoomOf(tester, h), 'panels');
-    expect((await SharedPreferences.getInstance()).getString(zoomTrialKey), 'c1');
-    expect(find.textContaining('free for this issue'), findsOneWidget);
+    expect((await SharedPreferences.getInstance()).getStringList(zoomTrialKey), ['c1']);
+    expect(find.textContaining('free for this issue (1 of 3)'), findsOneWidget);
+    await disposeReader(tester);
+  });
+
+  testWidgets('zoom still on: the next issue is free too, and says so', (tester) async {
+    final h = await pumpReader(tester,
+        server: server,
+        tempDir: env,
+        extraPrefs: {'zoom_trial_comic': 'another'},
+        extraOverrides: [proStoreProvider.overrideWithValue(FakeProStore())]);
+    await settleImages(tester);
+    expect(zoomOf(tester, h), 'panels');
+    expect((await SharedPreferences.getInstance()).getStringList(zoomTrialKey),
+        ['another', 'c1']);
+    expect(find.textContaining('free for this issue (2 of 3)'), findsOneWidget);
+    expect(find.text('Gutter Pro'), findsNothing);
+    await disposeReader(tester);
+  });
+
+  testWidgets('turned off in an earlier free issue: stays off', (tester) async {
+    server.settings = {'page_fit': 'fitHeight', 'zoom_mode': 'off'};
+    final h = await pumpReader(tester,
+        server: server,
+        tempDir: env,
+        extraPrefs: {'zoom_trial_comics': ['a']},
+        extraOverrides: [proStoreProvider.overrideWithValue(FakeProStore())]);
+    await settleImages(tester);
+    expect(zoomOf(tester, h), 'off');
+    expect(find.text('Gutter Pro'), findsNothing);
     await disposeReader(tester);
   });
 
@@ -59,7 +89,7 @@ void main() {
     final h = await pumpReader(tester,
         server: server,
         tempDir: env,
-        extraPrefs: {'zoom_trial_comic': 'another'},
+        extraPrefs: {'zoom_trial_comics': used},
         extraOverrides: [proStoreProvider.overrideWithValue(FakeProStore())]);
     await settleImages(tester);
     expect(zoomOf(tester, h), 'off');
@@ -71,12 +101,12 @@ void main() {
     final h = await pumpReader(tester,
         server: server,
         tempDir: env,
-        extraPrefs: {'zoom_trial_comic': 'another'},
+        extraPrefs: {'zoom_trial_comics': used},
         extraOverrides: [proStoreProvider.overrideWithValue(FakeProStore())]);
     await settleImages(tester);
     expect(zoomOf(tester, h), 'off');
     expect(find.text('Gutter Pro'), findsOneWidget);
-    expect(find.textContaining('free for one issue'), findsOneWidget);
+    expect(find.textContaining('free for 3 issues'), findsOneWidget);
     await disposeReader(tester);
   });
 
@@ -84,12 +114,12 @@ void main() {
     final h = await pumpReader(tester,
         server: server,
         tempDir: env,
-        extraPrefs: {'zoom_trial_comic': 'another', 'zoom_trial_offer_shown': true},
+        extraPrefs: {'zoom_trial_comics': used, 'zoom_trial_offer_shown': true},
         extraOverrides: [proStoreProvider.overrideWithValue(FakeProStore())]);
     await settleImages(tester);
     expect(zoomOf(tester, h), 'off');
     expect(find.text('Gutter Pro'), findsNothing);
-    expect(find.textContaining('free for one issue'), findsOneWidget);
+    expect(find.textContaining('free for 3 issues'), findsOneWidget);
     await disposeReader(tester);
   });
 
@@ -97,7 +127,7 @@ void main() {
     final h = await pumpReader(tester,
         server: server,
         tempDir: env,
-        extraPrefs: {'zoom_trial_comic': 'another', 'pro_unlocked': true},
+        extraPrefs: {'zoom_trial_comics': used, 'pro_unlocked': true},
         extraOverrides: [proStoreProvider.overrideWithValue(FakeProStore())]);
     await settleImages(tester);
     expect(zoomOf(tester, h), 'panels');

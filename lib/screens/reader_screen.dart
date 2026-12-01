@@ -359,12 +359,13 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       final a = prev?.value, b = next.value;
       if (b == null) return;
       SleepTimer.instance.warningLead = Duration(seconds: b.sleepWarningSec);
-      // Without Pro, guided zoom runs in one issue only. Elsewhere it goes
-      // back to Off, so every reader of the setting agrees, with a note.
+      // Without Pro, guided zoom runs in a few free issues only. Elsewhere it
+      // goes back to Off, so every reader of the setting agrees, with a note.
       // ponytail: on a Gutter server this also turns it off for the user's
       // other devices; fine unless one of them has Pro and this one doesn't.
-      // The free issue is the first one opened, with zoom already on (the
-      // save fires this listener again, which shows the "free" note).
+      // The first free issue is the first one opened, with zoom already on
+      // (the save fires this listener again, which shows the "free" note);
+      // the others are the next ones it is on in.
       if (b.zoomMode == 'off' &&
           !ref.read(proProvider) &&
           (_serverBubbles || onDevicePanels) &&
@@ -377,12 +378,16 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         return;
       }
       if (b.zoomMode != 'off' && !ref.read(proProvider)) {
-        final free = zoomTrialCovers(ref.read(sharedPrefsProvider), _comicId);
+        final prefs = ref.read(sharedPrefsProvider);
+        final wasFree = inZoomTrial(prefs, _comicId);
+        final free = zoomTrialCovers(prefs, _comicId);
         if (!free) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
             ref.read(settingsProvider.notifier).save(b.copyWith(zoomMode: 'off'));
-            if (takeZoomTrialOffer(ref.read(sharedPrefsProvider))) {
+            // The offer is due at the end of the last free issue; this is
+            // the fallback when that issue wasn't finished.
+            if (takeZoomTrialOffer(prefs)) {
               showProSheet(context, reason: zoomTrialOver);
             } else {
               _clipHint(zoomTrialOver);
@@ -390,9 +395,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
           });
           return;
         }
-        if (a != null && a.zoomMode == 'off') {
+        if (!wasFree || (a != null && a.zoomMode == 'off')) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _clipHint('Guided zoom is free for this issue. It is part of Pro.');
+            if (mounted) _clipHint(zoomTrialNote(prefs, _comicId));
           });
         }
       }
@@ -768,8 +773,11 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     return calculatePageTransforms(
       containRect: containRect,
       viewportSize: viewport,
-      // Spread zoom steps are Pro; without it a spread shows whole.
-      isSpread: ref.read(proProvider) && isSpread(imageWidth, imageHeight),
+      // Spread zoom steps are Pro, and free in the guided-zoom trial
+      // issues; elsewhere a spread shows whole.
+      isSpread: (ref.read(proProvider) ||
+              inZoomTrial(ref.read(sharedPrefsProvider), _comicId)) &&
+          isSpread(imageWidth, imageHeight),
       isPortrait: viewport.height > viewport.width,
       isRtl: settings.readingDirection == 'rtl',
       fitMode: settings.pageFit,
@@ -1591,23 +1599,32 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   }
 
   /// Leaves a finished issue, then asks for a rating when due, or else
-  /// offers Pro once (never both on one exit).
+  /// offers Pro once (never both on one exit): first when this was the last
+  /// free guided-zoom issue, else after the 3rd finished issue.
   Future<void> _leaveFinished() async {
     await _markCurrentCompletedAndFlushSession();
     if (!mounted) return;
     final nav = Navigator.of(context);
     final pro = ref.read(proProvider);
     final prefs = ref.read(sharedPrefsProvider);
+    final zoomOn = (ref.read(settingsProvider).value?.zoomMode ?? 'off') != 'off';
     nav.pop();
     if (await ReviewPrompt.maybeAsk()) return;
-    if (!takeFinishOffer(prefs, pro: pro)) return;
+    final String reason;
+    if (isStore && !pro && zoomOn &&
+        isLastZoomTrialIssue(prefs, _comicId) &&
+        takeZoomTrialOffer(prefs)) {
+      reason = zoomTrialLast;
+    } else if (takeFinishOffer(prefs, pro: pro)) {
+      reason = "You've finished ${ReviewPrompt.finishedCount(prefs)} issues in Gutter.";
+    } else {
+      return;
+    }
     // After the closing cover flight (420ms) lands.
     await Future<void>.delayed(const Duration(milliseconds: 600));
     final host = nav.overlay?.context;
     if (host == null || !host.mounted) return;
-    unawaited(showProSheet(host,
-        useRootNavigator: true,
-        reason: "You've finished ${ReviewPrompt.finishedCount(prefs)} issues in Gutter."));
+    unawaited(showProSheet(host, useRootNavigator: true, reason: reason));
   }
 
   Future<void> _markCurrentCompletedAndFlushSession() async {

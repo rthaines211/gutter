@@ -232,11 +232,11 @@ class IssueListRow extends ConsumerWidget {
               comicId: issue.id,
               sourceId: ref.read(activeSourceProvider).id,
               onTap: () {
-                if (!requirePro(context, ref,
-                    reason: 'Downloads are part of Pro.')) {
+                final source = ref.read(activeSourceProvider);
+                if (!requireProDownloads(
+                    context, ref, ['${source.id}/${issue.id}'])) {
                   return;
                 }
-                final source = ref.read(activeSourceProvider);
                 ref.read(downloadManagerProvider)?.enqueue(
                   comicId: issue.id,
                   sourceId: source.id,
