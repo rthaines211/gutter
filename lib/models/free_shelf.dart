@@ -48,7 +48,7 @@ class FreeShelfFeed {
       if (raw is! Map<String, dynamic>) continue;
       final books = [
         for (final id in raw['items'] as List<dynamic>? ?? const [])
-          if (byId[id] case final book?) book,
+          ?byId[id],
       ];
       if (books.isEmpty) continue;
       sections.add(FreeShelfSection(
@@ -164,7 +164,7 @@ class FreeBook {
 
   /// "Prize · 1947"
   String get subtitle =>
-      [if (publisher case final p?) p, if (year case final y?) '$y']
+      [?publisher, if (year case final y?) '$y']
           .join(' · ');
 
   /// "Scan: Rangerhouse · Edits: Yoc · Collection: JVJ · via Digital Comic
