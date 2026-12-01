@@ -108,16 +108,20 @@ bool isPageEntry(String entryName) {
 /// `metadata.json` last), so the reader opens it like any downloaded comic.
 /// The first page becomes the series cover if the series has none. Runs in
 /// an isolate; throws [LocalImportException]. Free: never goes through
-/// DownloadManager.enqueue or the Pro gate.
+/// DownloadManager.enqueue or the Pro gate. [extra] (JSON values) goes into
+/// `metadata.json` beside the import's own keys, which win on a clash: the
+/// free shelf keeps a book's publisher and scan credits there.
 Future<ImportedComic> importCbz({
   required String cbzPath,
   required String docsDir,
   required String sourceId,
+  Map<String, dynamic>? extra,
 }) =>
-    Isolate.run(() => importCbzSync(cbzPath, docsDir, sourceId));
+    Isolate.run(
+        () => importCbzSync(cbzPath, docsDir, sourceId, extra: extra));
 
 ImportedComic importCbzSync(String cbzPath, String docsDir, String sourceId,
-    {int maxBytes = maxUnpackedBytes}) {
+    {int maxBytes = maxUnpackedBytes, Map<String, dynamic>? extra}) {
   final fileName = p.basename(cbzPath);
   Never fail(LocalImportError e) => throw LocalImportException(e, fileName);
 
@@ -198,6 +202,7 @@ ImportedComic importCbzSync(String cbzPath, String docsDir, String sourceId,
     final tmp = File(p.join(comicDir, 'metadata.json.tmp'));
     tmp.writeAsStringSync(
         jsonEncode({
+          ...?extra,
           'comic_id': comicId,
           'source_id': sourceId,
           'series_id': seriesId,
