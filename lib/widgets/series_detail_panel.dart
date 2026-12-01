@@ -11,6 +11,7 @@ import '../config/scheme.dart';
 import '../models/series.dart';
 import '../providers/library_provider.dart';
 import '../providers/providers.dart';
+import '../providers/pro_provider.dart';
 import '../providers/download_provider.dart';
 import '../providers/source_provider.dart';
 import '../providers/connectivity_provider.dart';
@@ -594,7 +595,12 @@ class _SeriesDetailPanelState extends ConsumerState<SeriesDetailPanel> {
   }
 
   Future<void> _downloadSeries(SeriesDetail detail) async {
-    if (!requirePro(context, ref, reason: 'Downloads are part of Pro.')) return;
+    // Without Pro and no free downloads left, ask before the picker.
+    if (!ref.read(proProvider) &&
+        freeDownloadsLeft(ref.read(sharedPrefsProvider)) == 0) {
+      showProSheet(context, reason: freeDownloadsUsed);
+      return;
+    }
     HapticFeedback.mediumImpact();
     final source = ref.read(activeSourceProvider);
     final manager = ref.read(downloadManagerProvider);
@@ -627,7 +633,11 @@ class _SeriesDetailPanelState extends ConsumerState<SeriesDetailPanel> {
       onDevice: ref.read(onDeviceProvider).comicIds,
       accent: widget.accent,
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
+    if (!requireProDownloads(
+        context, ref, [for (final i in picked) '${source.id}/${i.id}'])) {
+      return;
+    }
     for (final issue in picked) {
       manager.enqueue(
         comicId: issue.id,

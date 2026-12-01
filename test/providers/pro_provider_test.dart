@@ -120,4 +120,72 @@ void main() {
       expect(store.buys, 1);
     });
   });
+
+  group('guided zoom trial', () {
+    Future<SharedPreferences> prefs([Map<String, Object> v = const {}]) async {
+      SharedPreferences.setMockInitialValues(v);
+      return SharedPreferences.getInstance();
+    }
+
+    test('covers the first three issues, then no more', () async {
+      final p = await prefs();
+      expect(zoomTrialCovers(p, 'a'), isTrue);
+      expect(zoomTrialCovers(p, 'b'), isTrue);
+      expect(zoomTrialCovers(p, 'a'), isTrue); // no second slot
+      expect(isLastZoomTrialIssue(p, 'b'), isFalse);
+      expect(zoomTrialCovers(p, 'c'), isTrue);
+      expect(isLastZoomTrialIssue(p, 'c'), isTrue);
+      expect(zoomTrialCovers(p, 'd'), isFalse);
+      expect(zoomTrialComics(p), ['a', 'b', 'c']);
+      expect(inZoomTrial(p, 'b'), isTrue);
+      expect(inZoomTrial(p, 'd'), isFalse);
+      expect(zoomTrialNote(p, 'b'), contains('(2 of 3)'));
+    });
+
+    test("1.0.6's one free issue counts as the first", () async {
+      final p = await prefs({'zoom_trial_comic': 'old'});
+      expect(inZoomTrial(p, 'old'), isTrue);
+      expect(claimZoomTrial(p, 'x'), isFalse);
+      expect(zoomTrialCovers(p, 'x'), isTrue);
+      expect(zoomTrialComics(p), ['old', 'x']);
+    });
+
+    test('claim only starts the trial; inZoomTrial claims nothing', () async {
+      final p = await prefs();
+      expect(inZoomTrial(p, 'a'), isFalse);
+      expect(zoomTrialComics(p), isEmpty);
+      expect(claimZoomTrial(p, 'a'), isTrue);
+      expect(claimZoomTrial(p, 'b'), isFalse);
+      expect(zoomTrialComics(p), ['a']);
+    });
+  });
+
+  group('free downloads', () {
+    Future<SharedPreferences> prefs() async {
+      SharedPreferences.setMockInitialValues({});
+      return SharedPreferences.getInstance();
+    }
+
+    test('three free, the third is the last, then over', () async {
+      final p = await prefs();
+      expect(freeDownloadsLeft(p), 3);
+      expect(useFreeDownloads(p, ['s/1']), FreeDownload.allowed);
+      expect(freeDownloadsLeft(p), 2);
+      expect(useFreeDownloads(p, ['s/1']), FreeDownload.allowed); // a retry
+      expect(freeDownloadsLeft(p), 2);
+      expect(useFreeDownloads(p, ['s/2']), FreeDownload.allowed);
+      expect(useFreeDownloads(p, ['s/3']), FreeDownload.last);
+      expect(freeDownloadsLeft(p), 0);
+      expect(useFreeDownloads(p, ['s/4']), FreeDownload.over);
+      expect(useFreeDownloads(p, ['s/2']), FreeDownload.allowed);
+    });
+
+    test('a batch bigger than what is left uses none', () async {
+      final p = await prefs();
+      useFreeDownloads(p, ['s/1']);
+      expect(useFreeDownloads(p, ['s/2', 's/3', 's/4']), FreeDownload.over);
+      expect(freeDownloadsLeft(p), 2);
+      expect(useFreeDownloads(p, ['s/1', 's/2', 's/3']), FreeDownload.last);
+    });
+  });
 }

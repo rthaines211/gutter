@@ -9,7 +9,13 @@ import '../config/platform.dart';
 import '../config/scheme.dart';
 import '../providers/accent_provider.dart';
 import '../providers/pro_provider.dart';
+import '../providers/providers.dart';
 import '../services/review_prompt.dart';
+import 'guided_zoom_preview.dart';
+
+/// The picture shows panel by panel, which needs the on-device panel model
+/// (Gutter servers aside); Android has none yet.
+bool get _showsZoom => onDevicePanels;
 
 List<(IconData, String)> get _features => [
   (Icons.download_for_offline_outlined, 'Offline downloads'),
@@ -26,6 +32,46 @@ bool requirePro(BuildContext context, WidgetRef ref, {required String reason}) {
   if (ref.read(proProvider)) return true;
   showProSheet(context, reason: reason);
   return false;
+}
+
+const freeDownloadsUsed =
+    'Your $freeDownloads free downloads are used. Downloads are part of Pro.';
+
+/// Downloads without Pro: [freeDownloads] are free, then the paywall. True
+/// when the download of [keys] (source id + comic id each) may go ahead.
+/// The last free one opens the paywall right after it starts; the others
+/// say how many are left.
+bool requireProDownloads(
+    BuildContext context, WidgetRef ref, Iterable<String> keys) {
+  if (ref.read(proProvider)) return true;
+  final prefs = ref.read(sharedPrefsProvider);
+  final left = freeDownloadsLeft(prefs);
+  switch (useFreeDownloads(prefs, keys)) {
+    case FreeDownload.over:
+      showProSheet(context,
+          reason: left == 0
+              ? freeDownloadsUsed
+              : 'You have $left free download${left == 1 ? '' : 's'} left. '
+                  'Pro downloads as many as you like.');
+      return false;
+    case FreeDownload.last:
+      showProSheet(context,
+          reason: 'That was your last free download. Pro downloads as many as you like.');
+      return true;
+    case FreeDownload.allowed:
+      final now = freeDownloadsLeft(prefs);
+      if (now < left) {
+        // Replace, not queue: quick taps should read the current count.
+        ScaffoldMessenger.maybeOf(context)
+          ?..removeCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+          content: Text('Downloading. $now free download${now == 1 ? '' : 's'} left.'),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+        ));
+      }
+      return true;
+  }
 }
 
 const _finishOfferKey = 'pro_offer_after_finish_shown';
@@ -111,6 +157,11 @@ class _ProSheetState extends ConsumerState<ProSheet> {
             if (widget.reason != null) ...[
               const SizedBox(height: 6),
               Text(widget.reason!, style: TextStyle(color: context.scheme.t2)),
+            ],
+            // Guided zoom is the feature people can't picture from its name.
+            if (_showsZoom) ...[
+              const SizedBox(height: 16),
+              GuidedZoomPreview(accent: accent),
             ],
             const SizedBox(height: 16),
             for (final (icon, label) in _features)

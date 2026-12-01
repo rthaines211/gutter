@@ -1,7 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:comic_reader_app/config/flavor.dart';
+import 'package:comic_reader_app/providers/pro_provider.dart';
 import 'package:comic_reader_app/widgets/page_reader.dart';
+
+import '../providers/pro_provider_test.dart' show FakeProStore;
 
 import 'fake_comic_server.dart';
 import 'harness.dart';
@@ -257,5 +261,38 @@ void main() {
     expect(scaleOf(tester), moreOrLessEquals(2.0, epsilon: 0.05),
         reason: 'landscape grid: last cell is at half-width zoom (2x)');
     await disposeReader(tester);
+  });
+
+  group('store without Pro', () {
+    setUp(() => isStore = true);
+    tearDown(() => isStore = false);
+
+    Future<double> firstTapScale(WidgetTester tester, Map<String, Object> prefs) async {
+      await tester.binding.setSurfaceSize(const Size(600, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      server.settings = {'zoom_mode': 'off'};
+      await pumpReader(tester,
+          server: server,
+          tempDir: env,
+          extraPrefs: prefs,
+          extraOverrides: [proStoreProvider.overrideWithValue(FakeProStore())]);
+      await settleImages(tester, rounds: 40);
+      await tester.tapAt(const Offset(500, 400));
+      await tester.pump(const Duration(milliseconds: 260));
+      await tester.pump(const Duration(milliseconds: 350));
+      final scale = scaleOf(tester);
+      await disposeReader(tester);
+      return scale;
+    }
+
+    testWidgets('a free guided-zoom issue steps through spreads', (tester) async {
+      final scale = await firstTapScale(tester, {'zoom_trial_comics': ['c1']});
+      expect(scale, moreOrLessEquals(2.0, epsilon: 0.1));
+    });
+
+    testWidgets('after the free issues a spread shows whole', (tester) async {
+      final scale = await firstTapScale(tester, {'zoom_trial_comics': ['a', 'b', 'd']});
+      expect(scale, moreOrLessEquals(1.0, epsilon: 0.05));
+    });
   });
 }

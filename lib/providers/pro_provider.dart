@@ -11,39 +11,117 @@ import 'providers.dart';
 
 const _unlockedKey = 'pro_unlocked';
 
-const zoomTrialKey = 'zoom_trial_comic';
+/// How many issues guided zoom works in without Pro.
+const zoomTrialIssues = 3;
 
-/// Guided zoom without Pro: it works in one issue, the first it is turned on
-/// in. True when [comicId] is that issue; claims it when there is none yet.
-// ponytail: kept in prefs, so a reinstall gives another free issue.
+/// The trial issues' ids, oldest first.
+const zoomTrialKey = 'zoom_trial_comics';
+
+/// 1.0.6 and earlier kept the one free issue here; it counts as the first.
+const _legacyZoomTrialKey = 'zoom_trial_comic';
+
+List<String> zoomTrialComics(SharedPreferences prefs) {
+  final list = prefs.getStringList(zoomTrialKey);
+  if (list != null) return list;
+  final legacy = prefs.getString(_legacyZoomTrialKey);
+  return legacy == null ? const [] : [legacy];
+}
+
+void _addZoomTrialComic(SharedPreferences prefs, String comicId) =>
+    prefs.setStringList(zoomTrialKey, [...zoomTrialComics(prefs), comicId]);
+
+/// True when [comicId] is one of the free guided-zoom issues. Claims nothing.
+bool inZoomTrial(SharedPreferences prefs, String comicId) =>
+    zoomTrialComics(prefs).contains(comicId);
+
+/// Guided zoom without Pro: it works in [zoomTrialIssues] issues, the first
+/// ones it is on in. True when [comicId] is one of them; claims it when
+/// there is room.
+// ponytail: kept in prefs, so a reinstall gives the free issues again.
 bool zoomTrialCovers(SharedPreferences prefs, String comicId) {
-  final trial = prefs.getString(zoomTrialKey);
-  if (trial == null) {
-    prefs.setString(zoomTrialKey, comicId);
-    return true;
-  }
-  return trial == comicId;
+  final trial = zoomTrialComics(prefs);
+  if (trial.contains(comicId)) return true;
+  if (trial.length >= zoomTrialIssues) return false;
+  _addZoomTrialComic(prefs, comicId);
+  return true;
 }
 
 /// Without Pro, the first issue opened starts with guided zoom on, so the
 /// trial is felt, not hidden in Aa. True when this call claims the trial
-/// for [comicId]; false once any issue has it.
+/// for [comicId]; false once any issue has it (the setting then stays as
+/// the reader left it, so turning zoom off is respected).
 bool claimZoomTrial(SharedPreferences prefs, String comicId) {
-  if (prefs.getString(zoomTrialKey) != null) return false;
-  prefs.setString(zoomTrialKey, comicId);
+  if (zoomTrialComics(prefs).isNotEmpty) return false;
+  _addZoomTrialComic(prefs, comicId);
   return true;
 }
 
-const zoomTrialOver = 'Guided zoom was free for one issue. It is part of Pro.';
+/// True when [comicId] is the last free guided-zoom issue: leaving it
+/// finished is the moment to offer Pro.
+bool isLastZoomTrialIssue(SharedPreferences prefs, String comicId) {
+  final trial = zoomTrialComics(prefs);
+  return trial.length >= zoomTrialIssues && trial.last == comicId;
+}
+
+/// The note shown when guided zoom is on in a free issue.
+String zoomTrialNote(SharedPreferences prefs, String comicId) {
+  final n = zoomTrialComics(prefs).indexOf(comicId) + 1;
+  return 'Guided zoom is free for this issue ($n of $zoomTrialIssues). '
+      'It is part of Pro.';
+}
+
+const zoomTrialOver =
+    'Guided zoom was free for $zoomTrialIssues issues. It is part of Pro.';
+
+/// The paywall line when the last free issue is finished.
+const zoomTrialLast =
+    'That was your last free issue of guided zoom. Pro keeps it on in every comic.';
 
 const _trialOfferKey = 'zoom_trial_offer_shown';
 
-/// True the first time the zoom trial ends: show the paywall that once,
-/// a short note after that.
+/// True the first time the zoom trial ends (the last free issue finished,
+/// or else the next issue opened): show the paywall that once, a short note
+/// after that.
 bool takeZoomTrialOffer(SharedPreferences prefs) {
   if (prefs.getBool(_trialOfferKey) ?? false) return false;
   prefs.setBool(_trialOfferKey, true);
   return true;
+}
+
+/// How many server downloads work without Pro.
+const freeDownloads = 3;
+
+/// The free downloads' keys (source id + comic id), so retrying a failed
+/// one doesn't use another.
+const freeDownloadsKey = 'free_downloads';
+
+int freeDownloadsLeft(SharedPreferences prefs) =>
+    (freeDownloads - (prefs.getStringList(freeDownloadsKey)?.length ?? 0))
+        .clamp(0, freeDownloads);
+
+/// Without Pro: what happens to a download of [keys].
+enum FreeDownload {
+  /// Allowed; [freeDownloadsLeft] says how many are left.
+  allowed,
+
+  /// Allowed, and that used the last free download.
+  last,
+
+  /// Not allowed: more than are left (or none are left).
+  over,
+}
+
+/// Uses free downloads for [keys] when there are enough left. Keys that
+/// already had one (a retry) are free again.
+// ponytail: kept in prefs, so a reinstall gives the free downloads again.
+FreeDownload useFreeDownloads(SharedPreferences prefs, Iterable<String> keys) {
+  final used = prefs.getStringList(freeDownloadsKey) ?? const <String>[];
+  final fresh = keys.where((k) => !used.contains(k)).toSet();
+  if (fresh.isEmpty) return FreeDownload.allowed;
+  if (fresh.length > freeDownloads - used.length) return FreeDownload.over;
+  final now = [...used, ...fresh];
+  prefs.setStringList(freeDownloadsKey, now);
+  return now.length >= freeDownloads ? FreeDownload.last : FreeDownload.allowed;
 }
 
 final proStoreProvider = Provider<ProStore>((ref) => InAppPurchaseProStore());
