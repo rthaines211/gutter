@@ -1,5 +1,6 @@
 // lib/widgets/issue_list_view.dart
 import 'package:flutter/material.dart';
+import '../providers/rating_provider.dart';
 import 'series_action_sheet.dart';
 import 'pro_sheet.dart';
 import '../config/source_urls.dart';
@@ -205,6 +206,15 @@ class IssueListRow extends ConsumerWidget {
                     Text(
                       issue.totalPages != null ? '${issue.totalPages} pages' : '',
                       style: context.monoCaption.copyWith(fontSize: 10),
+                    ),
+                  if ((ref.watch(ratingsProvider).value?[issue.id] ?? 0) > 0)
+                    Row(
+                      key: Key('issue_rating_${issue.id}'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < ref.watch(ratingsProvider).value![issue.id]!; i++)
+                          Icon(Icons.star_rounded, size: 12, color: accent),
+                      ],
                     ),
                 ],
               ),

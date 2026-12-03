@@ -14,6 +14,13 @@ final ratingsProvider = StreamProvider<Map<String, int>>((ref) {
   return ref.watch(mirrorDbProvider).watchRatings();
 });
 
+/// Header label for a series: average and count of its rated issues.
+String? seriesRatingLabel(Iterable<int> stars) {
+  if (stars.isEmpty) return null;
+  final avg = stars.reduce((a, b) => a + b) / stars.length;
+  return '★ ${avg.toStringAsFixed(1)} · ${stars.length} rated';
+}
+
 final ratingActionsProvider = Provider<RatingActions>((ref) {
   return RatingActions(
     db: ref.watch(mirrorDbProvider),

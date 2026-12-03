@@ -1,6 +1,7 @@
 // lib/widgets/issue_grid_view.dart
 import '../providers/mirror_provider.dart';
 import '../providers/providers.dart';
+import '../providers/rating_provider.dart';
 import 'package:flutter/material.dart';
 import 'series_action_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -114,6 +115,29 @@ class IssueGridTile extends ConsumerWidget {
                         ),
                       ),
                     ),
+                    // Rating — bottom left, rated issues only.
+                    if ((ref.watch(ratingsProvider).value?[issue.id] ?? 0) > 0)
+                      Positioned(
+                        bottom: 6,
+                        left: 6,
+                        child: Container(
+                          key: Key('grid_rating_${issue.id}'),
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.65),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.star_rounded, size: 10, color: Colors.white),
+                            const SizedBox(width: 2),
+                            Text('${ref.watch(ratingsProvider).value![issue.id]}',
+                                style: const TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white)),
+                          ]),
+                        ),
+                      ),
                     // Read check — top right. Animates a stamp when the
                     // issue flips to read while on screen.
                     Positioned.fill(
