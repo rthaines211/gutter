@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:comic_reader_app/models/series.dart';
 import 'package:comic_reader_app/providers/providers.dart';
+import 'package:comic_reader_app/providers/rating_provider.dart';
 import 'package:comic_reader_app/widgets/series_detail_header.dart';
 
 void main() {
@@ -19,7 +20,10 @@ void main() {
       addTearDown(() => t.binding.setSurfaceSize(null));
 
       await t.pumpWidget(ProviderScope(
-        overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
+        overrides: [
+          sharedPrefsProvider.overrideWithValue(prefs),
+          ratingsProvider.overrideWith((ref) => Stream.value(const <String, int>{})),
+        ],
         child: MaterialApp(
           home: Scaffold(
             body: SingleChildScrollView(
