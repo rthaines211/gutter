@@ -479,7 +479,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       badge,
       const SizedBox(height: 10),
-      StarRating(stars: widget.rating ?? 0, onChanged: widget.onRate!, color: _accent),
+      StarRating(stars: widget.rating ?? 0, onChanged: widget.onRate!, color: _accent, emptyColor: _onScrimTertiary),
     ]);
   }
 

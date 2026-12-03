@@ -63,4 +63,45 @@ void main() {
       expect(markRead.right, lessThanOrEqualTo(favorite.left));
     });
   }
+
+  testWidgets('rating label does not overflow at width 330', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await t.binding.setSurfaceSize(const Size(330, 1600));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    SeriesIssue issue(String id) =>
+        SeriesIssue(id: id, name: id, coverUrl: '', status: 'unread');
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        sharedPrefsProvider.overrideWithValue(prefs),
+        ratingsProvider.overrideWith((ref) => Stream.value(const {'a': 5})),
+      ],
+      child: MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SeriesDetailHeader(
+              detail: SeriesDetail(
+                id: 's1',
+                name: 'Absolute Batman 2025 Annual (2025)',
+                folderPath: '/x',
+                issueCount: 1,
+                readCount: 0,
+                coverUrl: '',
+                issues: [issue('a')],
+              ),
+              coverImageUrl: null,
+              isPanel: true,
+              accent: Colors.blue,
+              seriesId: 's1',
+              resumeButtonContent: const Text('Resume #1'),
+              progress: 0,
+            ),
+          ),
+        ),
+      ),
+    ));
+    await t.pump();
+    expect(t.takeException(), isNull);
+    expect(find.textContaining('rated'), findsOneWidget);
+  });
 }

@@ -6,6 +6,7 @@ class StarRating extends StatelessWidget {
   final ValueChanged<int> onChanged;
   final double size;
   final Color? color;
+  final Color? emptyColor;
 
   const StarRating({
     super.key,
@@ -13,6 +14,7 @@ class StarRating extends StatelessWidget {
     required this.onChanged,
     this.size = 28,
     this.color,
+    this.emptyColor,
   });
 
   @override
@@ -34,7 +36,7 @@ class StarRating extends StatelessWidget {
                 child: Icon(
                   n <= stars ? Icons.star_rounded : Icons.star_outline_rounded,
                   size: size,
-                  color: n <= stars ? c : c.withValues(alpha: 0.45),
+                  color: n <= stars ? c : emptyColor ?? c.withValues(alpha: 0.45),
                 ),
               ),
             ),

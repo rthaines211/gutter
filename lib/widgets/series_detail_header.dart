@@ -456,10 +456,13 @@ class SeriesDetailHeader extends ConsumerWidget {
               if ((ratings[i.id] ?? 0) > 0) ratings[i.id]!
           ]);
           if (label == null) return const SizedBox.shrink();
-          return Padding(
-            padding: const EdgeInsets.only(left: 14),
-            child: Text(label, style: context.monoCaption.copyWith(
-              fontSize: fontSize, fontWeight: FontWeight.w600, color: accent)),
+          return Flexible(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 14),
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: context.monoCaption.copyWith(
+                  fontSize: fontSize, fontWeight: FontWeight.w600, color: accent)),
+            ),
           );
         }),
       ],

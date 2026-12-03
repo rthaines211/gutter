@@ -47,4 +47,10 @@ void main() {
     expect(find.byIcon(Icons.star_rounded), findsNWidgets(3));
     expect(find.byIcon(Icons.star_outline_rounded), findsNWidgets(2));
   });
+
+  testWidgets('end card empty stars use the on-scrim colour', (tester) async {
+    await tester.pumpWidget(_card(rating: 2, onRate: (_) {}));
+    final icon = tester.widget<Icon>(find.byIcon(Icons.star_outline_rounded).first);
+    expect(icon.color, const Color(0x6BEBEBF5));
+  });
 }
