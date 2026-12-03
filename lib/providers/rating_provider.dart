@@ -56,3 +56,19 @@ class RatingActions {
 
   Future<void> clear(String comicId) => rate(comicId, 0);
 }
+
+/// "Rate issues when finished": shows stars on the end card.
+final ratingPromptProvider =
+    NotifierProvider<RatingPromptNotifier, bool>(RatingPromptNotifier.new);
+
+class RatingPromptNotifier extends Notifier<bool> {
+  static const _key = 'rating_prompt';
+
+  @override
+  bool build() => ref.watch(sharedPrefsProvider).getBool(_key) ?? true;
+
+  Future<void> set(bool on) async {
+    state = on;
+    await ref.read(sharedPrefsProvider).setBool(_key, on);
+  }
+}
