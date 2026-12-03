@@ -128,10 +128,31 @@ class SyncEngine {
         protectedSeriesIds: pendingSeries,
         protectedRatingIds: pendingRatings);
     await db.setSyncState('last_server_time', resp.serverTime.toString());
+    await _syncRatingsCapability(resp.ratings != null);
     _lastPull = DateTime.now();
     _report((p) => p.next(seriesDone: p.seriesTotal));
 
     await _healMissingSeries(resp.seriesIds);
+  }
+
+  /// Capability follows the `ratings` key. First time it appears, queue every
+  /// local rating (made while unsupported) and push them right away.
+  Future<void> _syncRatingsCapability(bool present) async {
+    final was = await db.ratingsSupported();
+    if (present == was) return;
+    await db.setRatingsSupported(present);
+    if (!present) return;
+    for (final r in await db.allRatings()) {
+      await queue.enqueue({
+        'type': 'rating',
+        'payload': {
+          'comic_id': r.comicId,
+          'stars': r.stars,
+          'rated_at': r.ratedAt.millisecondsSinceEpoch,
+        },
+      });
+    }
+    unawaited(sync().catchError((_) {}));
   }
 
   /// Delta sync only inserts the *changed* set, but the keep-list
