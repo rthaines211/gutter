@@ -668,6 +668,26 @@ class MirrorDatabase extends _$MirrorDatabase {
       .watch()
       .map((rows) => {for (final r in rows) r.comicId: r.stars});
 
+  /// comicId -> seriesId and seriesId -> name for rated comics that have an
+  /// issue row (feeds the Stats ratings card).
+  Stream<({Map<String, String> comicToSeries, Map<String, String> names})>
+      watchRatedSeries() => customSelect('''
+      SELECT r.comic_id AS comic_id, i.series_id AS series_id,
+             json_extract(s.payload, '\$.name') AS name
+      FROM rating_rows r
+      JOIN issue_rows i ON i.id = r.comic_id
+      LEFT JOIN series_rows s ON s.id = i.series_id
+''', readsFrom: {ratingRows, issueRows, seriesRows}).watch().map((rows) => (
+            comicToSeries: {
+              for (final r in rows)
+                r.read<String>('comic_id'): r.read<String>('series_id')
+            },
+            names: {
+              for (final r in rows)
+                r.read<String>('series_id'): r.read<String?>('name') ?? ''
+            },
+          ));
+
   Future<List<({String comicId, int stars, DateTime ratedAt})>>
       allRatings() async => [
             for (final r in await select(ratingRows).get())

@@ -6,6 +6,7 @@ import '../config/scheme.dart';
 import '../providers/pro_provider.dart';
 import '../providers/stats_provider.dart';
 import '../widgets/pro_sheet.dart';
+import '../widgets/stats_ratings_card.dart';
 import '../widgets/stats_dashboard.dart';
 import '../widgets/stats_history_list.dart';
 import '../widgets/stats_share_card.dart';
@@ -103,6 +104,7 @@ class StatsScreen extends ConsumerWidget {
                   data: (summary) => StatsDashboard(summary: summary, accent: accent),
                 ),
               ),
+              SliverToBoxAdapter(child: StatsRatingsCard(accent: accent)),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:comic_reader_app/models/stats_summary.dart';
 import 'package:comic_reader_app/providers/providers.dart';
+import 'package:comic_reader_app/providers/rating_provider.dart';
 import 'package:comic_reader_app/providers/stats_provider.dart';
 import 'package:comic_reader_app/screens/stats_screen.dart';
 import 'package:comic_reader_app/widgets/stats_share_card.dart';
@@ -42,6 +43,7 @@ Future<void> _pumpScreen(WidgetTester t, StatsSummary summary) async {
       sharedPrefsProvider.overrideWithValue(prefs),
       statsSummaryProvider.overrideWith((ref) => summary),
       statsHistoryProvider.overrideWith(_NoHistory.new),
+      ratingSummaryProvider.overrideWithValue(null),
     ],
     child: const MaterialApp(home: StatsScreen()),
   ));

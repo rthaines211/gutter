@@ -14,6 +14,59 @@ final ratingsProvider = StreamProvider<Map<String, int>>((ref) {
   return ref.watch(mirrorDbProvider).watchRatings();
 });
 
+typedef RatingSummary = ({
+  int count,
+  double average,
+  List<int> distribution,
+  List<({String name, double avg, int n})> topSeries,
+});
+
+/// Stats card numbers. Comics missing from [comicToSeries] still count in
+/// count/average/distribution but not in topSeries.
+RatingSummary summarizeRatings(Map<String, int> ratings,
+    Map<String, String> comicToSeries, Map<String, String> seriesNames) {
+  final dist = List.filled(5, 0);
+  final bySeries = <String, List<int>>{};
+  for (final e in ratings.entries) {
+    dist[e.value - 1]++;
+    final sid = comicToSeries[e.key];
+    if (sid != null) bySeries.putIfAbsent(sid, () => []).add(e.value);
+  }
+  final top = [
+    for (final e in bySeries.entries)
+      if (e.value.length >= 2)
+        (
+          name: seriesNames[e.key] ?? '',
+          avg: e.value.reduce((a, b) => a + b) / e.value.length,
+          n: e.value.length,
+        )
+  ]..sort((a, b) {
+      final c = b.avg.compareTo(a.avg);
+      if (c != 0) return c;
+      final n = b.n.compareTo(a.n);
+      return n != 0 ? n : a.name.compareTo(b.name);
+    });
+  final count = ratings.length;
+  return (
+    count: count,
+    average: count == 0 ? 0 : ratings.values.reduce((a, b) => a + b) / count,
+    distribution: dist,
+    topSeries: top.take(5).toList(),
+  );
+}
+
+final ratedSeriesProvider = StreamProvider((ref) {
+  return ref.watch(mirrorDbProvider).watchRatedSeries();
+});
+
+final ratingSummaryProvider = Provider<RatingSummary?>((ref) {
+  final ratings = ref.watch(ratingsProvider).value;
+  if (ratings == null) return null;
+  final series = ref.watch(ratedSeriesProvider).value;
+  return summarizeRatings(
+      ratings, series?.comicToSeries ?? {}, series?.names ?? {});
+});
+
 /// Header label for a series: average and count of its rated issues.
 String? seriesRatingLabel(Iterable<int> stars) {
   if (stars.isEmpty) return null;
