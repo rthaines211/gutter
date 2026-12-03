@@ -3508,6 +3508,270 @@ class BookmarkRowsCompanion extends UpdateCompanion<BookmarkRow> {
   }
 }
 
+class $RatingRowsTable extends RatingRows
+    with TableInfo<$RatingRowsTable, RatingRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RatingRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _comicIdMeta = const VerificationMeta(
+    'comicId',
+  );
+  @override
+  late final GeneratedColumn<String> comicId = GeneratedColumn<String>(
+    'comic_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _starsMeta = const VerificationMeta('stars');
+  @override
+  late final GeneratedColumn<int> stars = GeneratedColumn<int>(
+    'stars',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<String> updatedAt = GeneratedColumn<String>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [comicId, stars, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'rating_rows';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RatingRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('comic_id')) {
+      context.handle(
+        _comicIdMeta,
+        comicId.isAcceptableOrUnknown(data['comic_id']!, _comicIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_comicIdMeta);
+    }
+    if (data.containsKey('stars')) {
+      context.handle(
+        _starsMeta,
+        stars.isAcceptableOrUnknown(data['stars']!, _starsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_starsMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {comicId};
+  @override
+  RatingRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RatingRow(
+      comicId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}comic_id'],
+      )!,
+      stars: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}stars'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $RatingRowsTable createAlias(String alias) {
+    return $RatingRowsTable(attachedDatabase, alias);
+  }
+}
+
+class RatingRow extends DataClass implements Insertable<RatingRow> {
+  final String comicId;
+  final int stars;
+  final String updatedAt;
+  const RatingRow({
+    required this.comicId,
+    required this.stars,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['comic_id'] = Variable<String>(comicId);
+    map['stars'] = Variable<int>(stars);
+    map['updated_at'] = Variable<String>(updatedAt);
+    return map;
+  }
+
+  RatingRowsCompanion toCompanion(bool nullToAbsent) {
+    return RatingRowsCompanion(
+      comicId: Value(comicId),
+      stars: Value(stars),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory RatingRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RatingRow(
+      comicId: serializer.fromJson<String>(json['comicId']),
+      stars: serializer.fromJson<int>(json['stars']),
+      updatedAt: serializer.fromJson<String>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'comicId': serializer.toJson<String>(comicId),
+      'stars': serializer.toJson<int>(stars),
+      'updatedAt': serializer.toJson<String>(updatedAt),
+    };
+  }
+
+  RatingRow copyWith({String? comicId, int? stars, String? updatedAt}) =>
+      RatingRow(
+        comicId: comicId ?? this.comicId,
+        stars: stars ?? this.stars,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  RatingRow copyWithCompanion(RatingRowsCompanion data) {
+    return RatingRow(
+      comicId: data.comicId.present ? data.comicId.value : this.comicId,
+      stars: data.stars.present ? data.stars.value : this.stars,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RatingRow(')
+          ..write('comicId: $comicId, ')
+          ..write('stars: $stars, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(comicId, stars, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RatingRow &&
+          other.comicId == this.comicId &&
+          other.stars == this.stars &&
+          other.updatedAt == this.updatedAt);
+}
+
+class RatingRowsCompanion extends UpdateCompanion<RatingRow> {
+  final Value<String> comicId;
+  final Value<int> stars;
+  final Value<String> updatedAt;
+  final Value<int> rowid;
+  const RatingRowsCompanion({
+    this.comicId = const Value.absent(),
+    this.stars = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RatingRowsCompanion.insert({
+    required String comicId,
+    required int stars,
+    required String updatedAt,
+    this.rowid = const Value.absent(),
+  }) : comicId = Value(comicId),
+       stars = Value(stars),
+       updatedAt = Value(updatedAt);
+  static Insertable<RatingRow> custom({
+    Expression<String>? comicId,
+    Expression<int>? stars,
+    Expression<String>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (comicId != null) 'comic_id': comicId,
+      if (stars != null) 'stars': stars,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RatingRowsCompanion copyWith({
+    Value<String>? comicId,
+    Value<int>? stars,
+    Value<String>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return RatingRowsCompanion(
+      comicId: comicId ?? this.comicId,
+      stars: stars ?? this.stars,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (comicId.present) {
+      map['comic_id'] = Variable<String>(comicId.value);
+    }
+    if (stars.present) {
+      map['stars'] = Variable<int>(stars.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<String>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RatingRowsCompanion(')
+          ..write('comicId: $comicId, ')
+          ..write('stars: $stars, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$MirrorDatabase extends GeneratedDatabase {
   _$MirrorDatabase(QueryExecutor e) : super(e);
   $MirrorDatabaseManager get managers => $MirrorDatabaseManager(this);
@@ -3521,6 +3785,7 @@ abstract class _$MirrorDatabase extends GeneratedDatabase {
   late final $ArcItemRowsTable arcItemRows = $ArcItemRowsTable(this);
   late final $PanelRowsTable panelRows = $PanelRowsTable(this);
   late final $BookmarkRowsTable bookmarkRows = $BookmarkRowsTable(this);
+  late final $RatingRowsTable ratingRows = $RatingRowsTable(this);
   late final Index idxIssueSeries = Index(
     'idx_issue_series',
     'CREATE INDEX idx_issue_series ON issue_rows (series_id)',
@@ -3548,6 +3813,7 @@ abstract class _$MirrorDatabase extends GeneratedDatabase {
     arcItemRows,
     panelRows,
     bookmarkRows,
+    ratingRows,
     idxIssueSeries,
     idxQueueItemQueue,
     idxArcItemArc,
@@ -5509,6 +5775,168 @@ typedef $$BookmarkRowsTableProcessedTableManager =
       BookmarkRow,
       PrefetchHooks Function()
     >;
+typedef $$RatingRowsTableCreateCompanionBuilder =
+    RatingRowsCompanion Function({
+      required String comicId,
+      required int stars,
+      required String updatedAt,
+      Value<int> rowid,
+    });
+typedef $$RatingRowsTableUpdateCompanionBuilder =
+    RatingRowsCompanion Function({
+      Value<String> comicId,
+      Value<int> stars,
+      Value<String> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$RatingRowsTableFilterComposer
+    extends Composer<_$MirrorDatabase, $RatingRowsTable> {
+  $$RatingRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get comicId => $composableBuilder(
+    column: $table.comicId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get stars => $composableBuilder(
+    column: $table.stars,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RatingRowsTableOrderingComposer
+    extends Composer<_$MirrorDatabase, $RatingRowsTable> {
+  $$RatingRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get comicId => $composableBuilder(
+    column: $table.comicId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get stars => $composableBuilder(
+    column: $table.stars,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RatingRowsTableAnnotationComposer
+    extends Composer<_$MirrorDatabase, $RatingRowsTable> {
+  $$RatingRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get comicId =>
+      $composableBuilder(column: $table.comicId, builder: (column) => column);
+
+  GeneratedColumn<int> get stars =>
+      $composableBuilder(column: $table.stars, builder: (column) => column);
+
+  GeneratedColumn<String> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$RatingRowsTableTableManager
+    extends
+        RootTableManager<
+          _$MirrorDatabase,
+          $RatingRowsTable,
+          RatingRow,
+          $$RatingRowsTableFilterComposer,
+          $$RatingRowsTableOrderingComposer,
+          $$RatingRowsTableAnnotationComposer,
+          $$RatingRowsTableCreateCompanionBuilder,
+          $$RatingRowsTableUpdateCompanionBuilder,
+          (
+            RatingRow,
+            BaseReferences<_$MirrorDatabase, $RatingRowsTable, RatingRow>,
+          ),
+          RatingRow,
+          PrefetchHooks Function()
+        > {
+  $$RatingRowsTableTableManager(_$MirrorDatabase db, $RatingRowsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RatingRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RatingRowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RatingRowsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> comicId = const Value.absent(),
+                Value<int> stars = const Value.absent(),
+                Value<String> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RatingRowsCompanion(
+                comicId: comicId,
+                stars: stars,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String comicId,
+                required int stars,
+                required String updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => RatingRowsCompanion.insert(
+                comicId: comicId,
+                stars: stars,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RatingRowsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$MirrorDatabase,
+      $RatingRowsTable,
+      RatingRow,
+      $$RatingRowsTableFilterComposer,
+      $$RatingRowsTableOrderingComposer,
+      $$RatingRowsTableAnnotationComposer,
+      $$RatingRowsTableCreateCompanionBuilder,
+      $$RatingRowsTableUpdateCompanionBuilder,
+      (
+        RatingRow,
+        BaseReferences<_$MirrorDatabase, $RatingRowsTable, RatingRow>,
+      ),
+      RatingRow,
+      PrefetchHooks Function()
+    >;
 
 class $MirrorDatabaseManager {
   final _$MirrorDatabase _db;
@@ -5533,4 +5961,6 @@ class $MirrorDatabaseManager {
       $$PanelRowsTableTableManager(_db, _db.panelRows);
   $$BookmarkRowsTableTableManager get bookmarkRows =>
       $$BookmarkRowsTableTableManager(_db, _db.bookmarkRows);
+  $$RatingRowsTableTableManager get ratingRows =>
+      $$RatingRowsTableTableManager(_db, _db.ratingRows);
 }

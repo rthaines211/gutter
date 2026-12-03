@@ -46,6 +46,15 @@ class ProgressRows extends Table {
   Set<Column> get primaryKey => {comicId};
 }
 
+class RatingRows extends Table {
+  TextColumn get comicId => text()();
+  IntColumn get stars => integer()();
+  TextColumn get updatedAt => text()(); // RFC3339 UTC, from rated_at
+
+  @override
+  Set<Column> get primaryKey => {comicId};
+}
+
 class SyncState extends Table {
   TextColumn get key => text()();
   TextColumn get value => text()();
@@ -159,7 +168,7 @@ String serverTimestamp(DateTime t) {
 
 @DriftDatabase(tables: [
   SeriesRows, IssueRows, ProgressRows, SyncState, QueueRows, QueueItemRows,
-  ArcRows, ArcItemRows, PanelRows, BookmarkRows,
+  ArcRows, ArcItemRows, PanelRows, BookmarkRows, RatingRows,
 ])
 class MirrorDatabase extends _$MirrorDatabase {
   MirrorDatabase(super.e);
@@ -168,7 +177,7 @@ class MirrorDatabase extends _$MirrorDatabase {
       MirrorDatabase(driftDatabase(name: 'mirror_$sourceId'));
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -227,6 +236,7 @@ class MirrorDatabase extends _$MirrorDatabase {
           if (from < 9) {
             await m.createTable(bookmarkRows);
           }
+          if (from < 10) await m.createTable(ratingRows);
         },
       );
 
@@ -281,7 +291,8 @@ class MirrorDatabase extends _$MirrorDatabase {
   Future<void> applySync(SyncResponse resp,
       {Set<String> protectedComicIds = const {},
       Set<String> protectedQueueIds = const {},
-      Set<String> protectedSeriesIds = const {}}) async {
+      Set<String> protectedSeriesIds = const {},
+      Set<String> protectedRatingIds = const {}}) async {
     await transaction(() async {
       for (final s in resp.series) {
         await _upsertSeriesFromMap(s,
@@ -404,6 +415,22 @@ class MirrorDatabase extends _$MirrorDatabase {
                 t.comicId.isNotIn(resp.progressIds) &
                 t.comicId.isNotIn(protectedComicIds.toList())))
           .go();
+
+      final ratings = resp.ratings;
+      if (ratings != null) {
+        for (final r in ratings) {
+          final id = r['comic_id'] as String;
+          if (protectedRatingIds.contains(id)) continue;
+          final at = DateTime.fromMillisecondsSinceEpoch(r['rated_at'] as int,
+              isUtc: true);
+          final local = await (select(ratingRows)
+                ..where((t) => t.comicId.equals(id)))
+              .getSingleOrNull();
+          final localAt = local == null ? null : DateTime.tryParse(local.updatedAt);
+          if (localAt != null && !at.isAfter(localAt)) continue;
+          await setRatingLocal(id, r['stars'] as int, at);
+        }
+      }
 
       // Komga has no queues or arcs: its empty id lists mean "none of
       // mine", not "delete yours".
@@ -618,6 +645,38 @@ class MirrorDatabase extends _$MirrorDatabase {
   Future<void> markCoverSynced(String seriesId, String updatedAt) =>
       (update(seriesRows)..where((t) => t.id.equals(seriesId)))
           .write(SeriesRowsCompanion(coverSyncedAt: Value(updatedAt)));
+
+  /// stars == 0 deletes the row.
+  Future<void> setRatingLocal(String comicId, int stars, DateTime ratedAt) async {
+    if (stars == 0) {
+      await (delete(ratingRows)..where((t) => t.comicId.equals(comicId))).go();
+      return;
+    }
+    await into(ratingRows).insertOnConflictUpdate(RatingRowsCompanion.insert(
+        comicId: comicId,
+        stars: stars,
+        updatedAt: ratedAt.toUtc().toIso8601String()));
+  }
+
+  Stream<Map<String, int>> watchRatings() => select(ratingRows)
+      .watch()
+      .map((rows) => {for (final r in rows) r.comicId: r.stars});
+
+  Future<List<({String comicId, int stars, DateTime ratedAt})>>
+      allRatings() async => [
+            for (final r in await select(ratingRows).get())
+              (
+                comicId: r.comicId,
+                stars: r.stars,
+                ratedAt: DateTime.parse(r.updatedAt)
+              )
+          ];
+
+  Future<bool> ratingsSupported() async =>
+      await getSyncState('ratings_supported') == 'true';
+
+  Future<void> setRatingsSupported(bool v) =>
+      setSyncState('ratings_supported', v.toString());
 
   Future<String?> getSyncState(String key) async {
     final row = await (select(syncState)..where((t) => t.key.equals(key)))

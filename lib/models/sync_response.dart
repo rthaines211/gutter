@@ -9,6 +9,10 @@ class SyncResponse {
   final List<Map<String, dynamic>> arcs;
   final List<String> arcIds;
 
+  /// Null when the server sends none (Komga, Kavita, OPDS, local): the
+  /// mirror then leaves its rating rows alone.
+  final List<Map<String, dynamic>>? ratings;
+
   /// False for servers with no queues or arcs (Komga): the mirror then keeps
   /// its local ones instead of pruning them to the empty id lists.
   final bool serverHasQueues;
@@ -24,6 +28,7 @@ class SyncResponse {
     this.arcs = const [],
     this.arcIds = const [],
     this.serverHasQueues = true,
+    this.ratings,
   });
 
   factory SyncResponse.fromJson(Map<String, dynamic> json) {
@@ -41,6 +46,7 @@ class SyncResponse {
       queueIds: (json['queue_ids'] as List<dynamic>? ?? []).cast<String>(),
       arcs: (json['arcs'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>(),
       arcIds: (json['arc_ids'] as List<dynamic>? ?? []).cast<String>(),
+      ratings: (json['ratings'] as List<dynamic>?)?.cast<Map<String, dynamic>>(),
     );
   }
 }

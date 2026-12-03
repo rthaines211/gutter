@@ -86,12 +86,16 @@ class SyncEngine {
     final pending = <String>{};
     final pendingQueues = <String>{};
     final pendingSeries = <String>{};
+    final pendingRatings = <String>{};
     for (final entry in await queue.readAll()) {
       final payload = entry['payload'] as Map<String, dynamic>?;
       switch (entry['type']) {
         case 'progress':
           final comicId = payload?['comic_id'] as String?;
           if (comicId != null) pending.add(comicId);
+        case 'rating':
+          final comicId = payload?['comic_id'] as String?;
+          if (comicId != null) pendingRatings.add(comicId);
         case 'queue_upsert':
           final id = payload?['id'] as String?;
           if (id != null) pendingQueues.add(id);
@@ -121,7 +125,8 @@ class SyncEngine {
     await db.applySync(resp,
         protectedComicIds: pending,
         protectedQueueIds: pendingQueues,
-        protectedSeriesIds: pendingSeries);
+        protectedSeriesIds: pendingSeries,
+        protectedRatingIds: pendingRatings);
     await db.setSyncState('last_server_time', resp.serverTime.toString());
     _lastPull = DateTime.now();
     _report((p) => p.next(seriesDone: p.seriesTotal));
