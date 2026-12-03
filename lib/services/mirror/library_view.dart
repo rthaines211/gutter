@@ -89,6 +89,10 @@ List<Series> applyLibraryFilter(List<MirrorSeries> all, LibraryFilter f,
     final s = m.series;
     if (q.isNotEmpty && !s.name.toLowerCase().contains(q)) return false;
     if (!_matchesStatus(s, f.status, onDevice)) return false;
+    final min = f.minRating;
+    if (min != null && (m.avgRating == null || m.avgRating! < min)) {
+      return false;
+    }
     return _matchesMeta(s, f);
   }).toList();
 
@@ -116,6 +120,17 @@ List<Series> applyLibraryFilter(List<MirrorSeries> all, LibraryFilter f,
           return -1;
         } else {
           c = la.compareTo(lb);
+        }
+      case 'rating':
+        final ra = a.avgRating, rb = b.avgRating;
+        if (ra == null && rb == null) {
+          c = 0;
+        } else if (ra == null) {
+          return 1; // unrated always last, regardless of order
+        } else if (rb == null) {
+          return -1;
+        } else {
+          c = ra.compareTo(rb);
         }
       case 'publisher':
         c = (a.series.publisher ?? '')

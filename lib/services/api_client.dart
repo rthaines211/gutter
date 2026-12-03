@@ -641,6 +641,10 @@ class ApiClient {
     });
   }
 
+  Future<void> putRating(String comicId, int stars, int ratedAtMs) =>
+      _put('/ratings/${Uri.encodeComponent(comicId)}',
+          {'stars': stars, 'rated_at': ratedAtMs});
+
   Future<void> deleteQueue(String id) async {
     await _delete('/queues/${Uri.encodeComponent(id)}');
   }

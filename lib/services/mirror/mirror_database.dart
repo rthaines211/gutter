@@ -46,6 +46,15 @@ class ProgressRows extends Table {
   Set<Column> get primaryKey => {comicId};
 }
 
+class RatingRows extends Table {
+  TextColumn get comicId => text()();
+  IntColumn get stars => integer()();
+  TextColumn get updatedAt => text()(); // RFC3339 UTC, from rated_at
+
+  @override
+  Set<Column> get primaryKey => {comicId};
+}
+
 class SyncState extends Table {
   TextColumn get key => text()();
   TextColumn get value => text()();
@@ -141,10 +150,16 @@ class MirrorSeries {
   /// issue is read. Used by the creator page's "read next" action.
   final String? nextUnreadIssueId;
 
+  /// Mean star rating over rated issues; null when none are rated.
+  final double? avgRating;
+  final int ratedCount;
+
   const MirrorSeries({
     required this.series,
     this.lastReadAt,
     this.nextUnreadIssueId,
+    this.avgRating,
+    this.ratedCount = 0,
   });
 }
 
@@ -159,7 +174,7 @@ String serverTimestamp(DateTime t) {
 
 @DriftDatabase(tables: [
   SeriesRows, IssueRows, ProgressRows, SyncState, QueueRows, QueueItemRows,
-  ArcRows, ArcItemRows, PanelRows, BookmarkRows,
+  ArcRows, ArcItemRows, PanelRows, BookmarkRows, RatingRows,
 ])
 class MirrorDatabase extends _$MirrorDatabase {
   MirrorDatabase(super.e);
@@ -168,7 +183,7 @@ class MirrorDatabase extends _$MirrorDatabase {
       MirrorDatabase(driftDatabase(name: 'mirror_$sourceId'));
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -227,6 +242,7 @@ class MirrorDatabase extends _$MirrorDatabase {
           if (from < 9) {
             await m.createTable(bookmarkRows);
           }
+          if (from < 10) await m.createTable(ratingRows);
         },
       );
 
@@ -281,7 +297,8 @@ class MirrorDatabase extends _$MirrorDatabase {
   Future<void> applySync(SyncResponse resp,
       {Set<String> protectedComicIds = const {},
       Set<String> protectedQueueIds = const {},
-      Set<String> protectedSeriesIds = const {}}) async {
+      Set<String> protectedSeriesIds = const {},
+      Set<String> protectedRatingIds = const {}}) async {
     await transaction(() async {
       for (final s in resp.series) {
         await _upsertSeriesFromMap(s,
@@ -404,6 +421,22 @@ class MirrorDatabase extends _$MirrorDatabase {
                 t.comicId.isNotIn(resp.progressIds) &
                 t.comicId.isNotIn(protectedComicIds.toList())))
           .go();
+
+      final ratings = resp.ratings;
+      if (ratings != null) {
+        for (final r in ratings) {
+          final id = r['comic_id'] as String;
+          if (protectedRatingIds.contains(id)) continue;
+          final at = DateTime.fromMillisecondsSinceEpoch(r['rated_at'] as int,
+              isUtc: true);
+          final local = await (select(ratingRows)
+                ..where((t) => t.comicId.equals(id)))
+              .getSingleOrNull();
+          final localAt = local == null ? null : DateTime.tryParse(local.updatedAt);
+          if (localAt != null && !at.isAfter(localAt)) continue;
+          await setRatingLocal(id, r['stars'] as int, at);
+        }
+      }
 
       // Komga has no queues or arcs: its empty id lists mean "none of
       // mine", not "delete yours".
@@ -619,6 +652,58 @@ class MirrorDatabase extends _$MirrorDatabase {
       (update(seriesRows)..where((t) => t.id.equals(seriesId)))
           .write(SeriesRowsCompanion(coverSyncedAt: Value(updatedAt)));
 
+  /// stars == 0 deletes the row.
+  Future<void> setRatingLocal(String comicId, int stars, DateTime ratedAt) async {
+    if (stars == 0) {
+      await (delete(ratingRows)..where((t) => t.comicId.equals(comicId))).go();
+      return;
+    }
+    await into(ratingRows).insertOnConflictUpdate(RatingRowsCompanion.insert(
+        comicId: comicId,
+        stars: stars,
+        updatedAt: ratedAt.toUtc().toIso8601String()));
+  }
+
+  Stream<Map<String, int>> watchRatings() => select(ratingRows)
+      .watch()
+      .map((rows) => {for (final r in rows) r.comicId: r.stars});
+
+  /// comicId -> seriesId and seriesId -> name for rated comics that have an
+  /// issue row (feeds the Stats ratings card).
+  Stream<({Map<String, String> comicToSeries, Map<String, String> names})>
+      watchRatedSeries() => customSelect('''
+      SELECT r.comic_id AS comic_id, i.series_id AS series_id,
+             json_extract(s.payload, '\$.name') AS name
+      FROM rating_rows r
+      JOIN issue_rows i ON i.id = r.comic_id
+      LEFT JOIN series_rows s ON s.id = i.series_id
+''', readsFrom: {ratingRows, issueRows, seriesRows}).watch().map((rows) => (
+            comicToSeries: {
+              for (final r in rows)
+                r.read<String>('comic_id'): r.read<String>('series_id')
+            },
+            names: {
+              for (final r in rows)
+                r.read<String>('series_id'): r.read<String?>('name') ?? ''
+            },
+          ));
+
+  Future<List<({String comicId, int stars, DateTime ratedAt})>>
+      allRatings() async => [
+            for (final r in await select(ratingRows).get())
+              (
+                comicId: r.comicId,
+                stars: r.stars,
+                ratedAt: DateTime.parse(r.updatedAt)
+              )
+          ];
+
+  Future<bool> ratingsSupported() async =>
+      await getSyncState('ratings_supported') == 'true';
+
+  Future<void> setRatingsSupported(bool v) =>
+      setSyncState('ratings_supported', v.toString());
+
   Future<String?> getSyncState(String key) async {
     final row = await (select(syncState)..where((t) => t.key.equals(key)))
         .getSingleOrNull();
@@ -649,9 +734,15 @@ class MirrorDatabase extends _$MirrorDatabase {
             AND (p.comic_id IS NULL
                  OR p.total_pages = 0
                  OR p.current_page < p.total_pages)
-          ORDER BY i.position LIMIT 1) AS next_unread_issue_id
+          ORDER BY i.position LIMIT 1) AS next_unread_issue_id,
+        (SELECT AVG(r.stars) FROM issue_rows i
+           JOIN rating_rows r ON r.comic_id = i.id
+          WHERE i.series_id = s.id) AS avg_rating,
+        (SELECT COUNT(r.stars) FROM issue_rows i
+           JOIN rating_rows r ON r.comic_id = i.id
+          WHERE i.series_id = s.id) AS rated_count
       FROM series_rows s
-    ''', readsFrom: {seriesRows, issueRows, progressRows});
+    ''', readsFrom: {seriesRows, issueRows, progressRows, ratingRows});
     return query.watch().map((rows) => rows.map((r) {
           final map =
               jsonDecode(r.read<String>('payload')) as Map<String, dynamic>;
@@ -661,6 +752,8 @@ class MirrorDatabase extends _$MirrorDatabase {
             series: Series.fromJson(map),
             lastReadAt: lastRead == null ? null : DateTime.tryParse(lastRead),
             nextUnreadIssueId: r.read<String?>('next_unread_issue_id'),
+            avgRating: r.read<double?>('avg_rating'),
+            ratedCount: r.read<int>('rated_count'),
           );
         }).toList());
   }

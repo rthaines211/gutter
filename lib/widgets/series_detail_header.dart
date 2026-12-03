@@ -1,5 +1,6 @@
 // lib/widgets/series_detail_header.dart
 import '../providers/providers.dart';
+import '../providers/rating_provider.dart';
 import 'dart:ui';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -448,6 +449,22 @@ class SeriesDetailHeader extends ConsumerWidget {
         const SizedBox(width: 4),
         Text(_estimateReadTime(detail), style: context.monoCaption.copyWith(
           fontSize: fontSize, fontWeight: FontWeight.w600, color: context.scheme.t2)),
+        Consumer(builder: (context, ref, _) {
+          final ratings = ref.watch(ratingsProvider).value ?? const {};
+          final label = seriesRatingLabel([
+            for (final i in detail.issues)
+              if ((ratings[i.id] ?? 0) > 0) ratings[i.id]!
+          ]);
+          if (label == null) return const SizedBox.shrink();
+          return Flexible(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 14),
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: context.monoCaption.copyWith(
+                  fontSize: fontSize, fontWeight: FontWeight.w600, color: accent)),
+            ),
+          );
+        }),
       ],
     );
   }

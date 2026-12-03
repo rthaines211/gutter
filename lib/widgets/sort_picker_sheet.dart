@@ -20,6 +20,7 @@ class SortPickerSheet extends ConsumerWidget {
     _SortOption(key: 'issue_count', label: 'Issue Count'),
     _SortOption(key: 'unread_count', label: 'Unread Count'),
     _SortOption(key: 'progress', label: 'Progress'),
+    _SortOption(key: 'rating', label: 'Rating'),
   ];
 
   static const _descDefaultSorts = {
@@ -27,6 +28,7 @@ class SortPickerSheet extends ConsumerWidget {
     'recently_read',
     'unread_count',
     'progress',
+    'rating',
   };
 
   String _defaultOrderFor(String sortKey) {

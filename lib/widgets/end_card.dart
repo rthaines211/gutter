@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../config/scheme.dart';
 import '../models/series.dart';
+import 'star_rating.dart';
 import '../config/layout_breakpoint.dart';
 
 /// End-of-issue "what's next" card — Direction A (Spotlight).
@@ -43,6 +44,10 @@ class EndCard extends StatefulWidget {
   /// ("#15 isn't on this iPad"). [nextIssue] is then the next one that is.
   final String? offlineNote;
 
+  /// Stars row shows only when [onRate] is set; [rating] is 0/null = unrated.
+  final int? rating;
+  final ValueChanged<int>? onRate;
+
   const EndCard({
     super.key,
     required this.currentIssueTitle,
@@ -55,6 +60,8 @@ class EndCard extends StatefulWidget {
     required this.onBackToSeries,
     required this.onClose,
     this.offlineNote,
+    this.rating,
+    this.onRate,
   });
 
   @override
@@ -467,6 +474,16 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
 
   // ── Pieces ────────────────────────────────────────────────────────────────
   Widget _completeBadge() {
+    final badge = _completeRow();
+    if (widget.onRate == null) return badge;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      badge,
+      const SizedBox(height: 10),
+      StarRating(stars: widget.rating ?? 0, onChanged: widget.onRate!, color: _accent, emptyColor: _onScrimTertiary),
+    ]);
+  }
+
+  Widget _completeRow() {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

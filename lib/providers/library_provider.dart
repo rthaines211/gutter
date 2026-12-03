@@ -46,6 +46,10 @@ class LibraryFilterNotifier extends Notifier<LibraryFilter> {
     state = updated;
   }
 
+  void setMinRating(int? n) => state = n == null
+      ? state.copyWith(clearMinRating: true)
+      : state.copyWith(minRating: n);
+
   void clearMetadataFilters() => state = state.copyWith(
         clearPublisher: true,
         clearGenre: true,
@@ -53,6 +57,7 @@ class LibraryFilterNotifier extends Notifier<LibraryFilter> {
         clearPenciller: true,
         clearYearMin: true,
         clearYearMax: true,
+        clearMinRating: true,
       );
 
   void reset() => state = const LibraryFilter();

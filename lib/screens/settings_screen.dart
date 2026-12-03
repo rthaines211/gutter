@@ -1,3 +1,4 @@
+import '../providers/rating_provider.dart';
 import 'package:flutter/material.dart';
 import '../providers/pro_provider.dart';
 import '../widgets/pro_sheet.dart';
@@ -169,6 +170,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       label: 'Grid Density',
                       value: '$density columns',
                       onTap: () => _cycleGridDensity(density),
+                    ),
+                    _ToggleRow(
+                      label: 'Rate issues when finished',
+                      sub: 'Show stars on the end card',
+                      value: ref.watch(ratingPromptProvider),
+                      onChanged: (v) =>
+                          ref.read(ratingPromptProvider.notifier).set(v),
                     ),
                     if (ref.watch(isCustomSourceProvider)) _NavRow(
                       label: 'Rename Templates',

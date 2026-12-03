@@ -145,6 +145,9 @@ class SyncQueueDrainer {
       );
     } else if (type == 'queue_upsert') {
       await client.putQueue(ReadingQueue.fromJson(payload));
+    } else if (type == 'rating') {
+      await client.putRating(payload['comic_id'] as String,
+          payload['stars'] as int, payload['rated_at'] as int);
     } else if (type == 'queue_delete') {
       await client.deleteQueue(payload['id'] as String);
     } else if (type == 'progress_delete') {

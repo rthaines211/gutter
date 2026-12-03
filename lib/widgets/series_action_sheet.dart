@@ -9,6 +9,8 @@ import '../models/series.dart';
 import '../providers/cache_providers.dart';
 import '../providers/mirror_provider.dart';
 import '../providers/providers.dart';
+import '../providers/rating_provider.dart';
+import 'star_rating.dart';
 import '../services/api_client.dart';
 import 'metadata_edit_sheet.dart';
 import 'rename_preview_sheet.dart';
@@ -68,6 +70,14 @@ void showIssueActionSheet({
                 markIssue(ref: ref, issue: issue, seriesId: seriesId, read: false);
               },
             ),
+          ListTile(
+            leading: Icon(Icons.star_outline_rounded, color: ctx.scheme.tx),
+            title: Text('Rate', style: TextStyle(color: ctx.scheme.tx)),
+            onTap: () {
+              Navigator.pop(ctx);
+              _showRateSheet(context, ref, issue, accent);
+            },
+          ),
           // Files and metadata live on the Gutter server; Komga edits its own.
           if (ref.read(isCustomSourceProvider)) ...[
           ListTile(
@@ -106,6 +116,61 @@ void showIssueActionSheet({
       ),
     ),
   );
+}
+
+void _showRateSheet(
+    BuildContext context, WidgetRef ref, SeriesIssue issue, Color accent) {
+  // The sheet outlives this row, so it gets the container, not [ref].
+  final container = ProviderScope.containerOf(context, listen: false);
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: context.scheme.s2,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    ),
+    builder: (_) => UncontrolledProviderScope(
+      container: container,
+      child: _RateSheet(issue: issue, accent: accent),
+    ),
+  );
+}
+
+class _RateSheet extends ConsumerWidget {
+  final SeriesIssue issue;
+  final Color accent;
+  const _RateSheet({required this.issue, required this.accent});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final stars = ref.watch(ratingsProvider).value?[issue.id] ?? 0;
+    final actions = ref.read(ratingActionsProvider);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(issue.displayName,
+                style: TextStyle(
+                    color: context.scheme.tx,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600)),
+            const SizedBox(height: 16),
+            StarRating(
+              stars: stars,
+              color: accent,
+              onChanged: (n) =>
+                  n == 0 ? actions.clear(issue.id) : actions.rate(issue.id, n),
+            ),
+            TextButton(
+              onPressed: stars == 0 ? null : () => actions.clear(issue.id),
+              child: const Text('Clear'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Reads a provider; both `ref.read` and `ProviderContainer.read` fit.

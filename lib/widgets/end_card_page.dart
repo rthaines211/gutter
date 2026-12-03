@@ -16,6 +16,8 @@ WidgetBuilder buildEndCardPageBuilder({
   required VoidCallback onBackToSeries,
   required VoidCallback onClose,
   String? offlineNote,
+  int? rating,
+  ValueChanged<int>? onRate,
 }) {
   return (context) => EndCard(
         currentIssueTitle: currentIssueTitle,
@@ -28,5 +30,7 @@ WidgetBuilder buildEndCardPageBuilder({
         onBackToSeries: onBackToSeries,
         onClose: onClose,
         offlineNote: offlineNote,
+        rating: rating,
+        onRate: onRate,
       );
 }

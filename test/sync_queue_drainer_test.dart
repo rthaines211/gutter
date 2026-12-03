@@ -243,6 +243,35 @@ void main() {
     expect(callIndex, 2);
   });
 
+  test('rating entry calls putRating with payload rated_at; 409 dropped',
+      () async {
+    await queue.enqueue({
+      'type': 'rating',
+      'payload': {'comic_id': 'c1', 'stars': 4, 'rated_at': 1234},
+    });
+    await queue.enqueue({
+      'type': 'rating',
+      'payload': {'comic_id': 'c2', 'stars': 0, 'rated_at': 99},
+    });
+    final seen = <http.Request>[];
+    final drainer = SyncQueueDrainer(
+      queue: queue,
+      client: clientWith((req) async {
+        seen.add(req);
+        return seen.length == 1
+            ? http.Response('{}', 409)
+            : http.Response('{}', 200);
+      }),
+    );
+    await drainer.drain();
+    expect(seen.first.method, 'PUT');
+    expect(seen.first.url.path, '/ratings/c1');
+    expect(jsonDecode(seen.first.body),
+        {'stars': 4, 'rated_at': 1234});
+    expect(await queue.pendingCount, 0);
+    expect(seen.length, 2);
+  });
+
   test('mixed [good, bad-404, good] processes all three', () async {
     await queue.enqueue(progressEntry('good1', 1));
     await queue.enqueue(progressEntry('bad', 2));

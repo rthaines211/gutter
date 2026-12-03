@@ -112,6 +112,17 @@ class ActiveFilterChips extends ConsumerWidget {
       ));
     }
 
+    if (filter.minRating != null) {
+      chips.add(_FilterChip(
+        label: '★ ${filter.minRating}+',
+        accent: accent,
+        onDismiss: () {
+          HapticFeedback.selectionClick();
+          notifier.setMinRating(null);
+        },
+      ));
+    }
+
     return chips;
   }
 }

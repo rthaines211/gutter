@@ -1,3 +1,4 @@
+import '../providers/rating_provider.dart';
 import 'package:clock/clock.dart';
 import '../providers/pro_provider.dart';
 import 'dart:async';
@@ -1595,6 +1596,14 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       onNext: _advanceToNextIssue,
       onBackToSeries: _leaveFinished,
       onClose: _leaveFinished,
+      rating: ref.watch(ratingsProvider).value?[_comicId],
+      onRate: !ref.watch(ratingPromptProvider)
+          ? null
+          : (stars) {
+              HapticFeedback.selectionClick();
+              final actions = ref.read(ratingActionsProvider);
+              stars == 0 ? actions.clear(_comicId) : actions.rate(_comicId, stars);
+            },
     );
   }
 
