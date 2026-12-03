@@ -9,6 +9,7 @@ class LibraryFilter {
   final String? penciller;
   final int? yearMin;
   final int? yearMax;
+  final int? minRating;
 
   const LibraryFilter({
     this.sort = 'name',
@@ -21,6 +22,7 @@ class LibraryFilter {
     this.penciller,
     this.yearMin,
     this.yearMax,
+    this.minRating,
   });
 
   LibraryFilter copyWith({
@@ -34,6 +36,8 @@ class LibraryFilter {
     String? penciller,
     int? yearMin,
     int? yearMax,
+    int? minRating,
+    bool clearMinRating = false,
     bool clearPublisher = false,
     bool clearGenre = false,
     bool clearWriter = false,
@@ -52,6 +56,7 @@ class LibraryFilter {
       penciller: clearPenciller ? null : (penciller ?? this.penciller),
       yearMin: clearYearMin ? null : (yearMin ?? this.yearMin),
       yearMax: clearYearMax ? null : (yearMax ?? this.yearMax),
+      minRating: clearMinRating ? null : (minRating ?? this.minRating),
     );
   }
 
@@ -65,7 +70,8 @@ class LibraryFilter {
       writer == null &&
       penciller == null &&
       yearMin == null &&
-      yearMax == null;
+      yearMax == null &&
+      minRating == null;
 
   int get activeFilterCount {
     int count = 0;
@@ -75,6 +81,7 @@ class LibraryFilter {
     if (penciller != null) count++;
     if (yearMin != null) count++;
     if (yearMax != null) count++;
+    if (minRating != null) count++;
     return count;
   }
 
@@ -96,6 +103,8 @@ class LibraryFilter {
         return 'Unread Count';
       case 'progress':
         return 'Progress';
+      case 'rating':
+        return 'Rating';
       default:
         return 'Name';
     }

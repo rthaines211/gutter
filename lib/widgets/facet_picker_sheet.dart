@@ -161,6 +161,28 @@ class _FacetPickerSheetState extends ConsumerState<FacetPickerSheet> {
                       ref.read(libraryFilterProvider.notifier).setYearRange(year, year);
                     },
                   ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('RATING', style: context.sectionHeader),
+                        const SizedBox(height: 10),
+                        Wrap(spacing: 8, children: [
+                          for (var n = 1; n <= 5; n++)
+                            ChoiceChip(
+                              label: Text('★ $n+'),
+                              selected: filter.minRating == n,
+                              selectedColor:
+                                  widget.accent.withValues(alpha: 0.2),
+                              onSelected: (on) => ref
+                                  .read(libraryFilterProvider.notifier)
+                                  .setMinRating(on ? n : null),
+                            ),
+                        ]),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),

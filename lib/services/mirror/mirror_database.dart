@@ -150,10 +150,16 @@ class MirrorSeries {
   /// issue is read. Used by the creator page's "read next" action.
   final String? nextUnreadIssueId;
 
+  /// Mean star rating over rated issues; null when none are rated.
+  final double? avgRating;
+  final int ratedCount;
+
   const MirrorSeries({
     required this.series,
     this.lastReadAt,
     this.nextUnreadIssueId,
+    this.avgRating,
+    this.ratedCount = 0,
   });
 }
 
@@ -708,9 +714,15 @@ class MirrorDatabase extends _$MirrorDatabase {
             AND (p.comic_id IS NULL
                  OR p.total_pages = 0
                  OR p.current_page < p.total_pages)
-          ORDER BY i.position LIMIT 1) AS next_unread_issue_id
+          ORDER BY i.position LIMIT 1) AS next_unread_issue_id,
+        (SELECT AVG(r.stars) FROM issue_rows i
+           JOIN rating_rows r ON r.comic_id = i.id
+          WHERE i.series_id = s.id) AS avg_rating,
+        (SELECT COUNT(r.stars) FROM issue_rows i
+           JOIN rating_rows r ON r.comic_id = i.id
+          WHERE i.series_id = s.id) AS rated_count
       FROM series_rows s
-    ''', readsFrom: {seriesRows, issueRows, progressRows});
+    ''', readsFrom: {seriesRows, issueRows, progressRows, ratingRows});
     return query.watch().map((rows) => rows.map((r) {
           final map =
               jsonDecode(r.read<String>('payload')) as Map<String, dynamic>;
@@ -720,6 +732,8 @@ class MirrorDatabase extends _$MirrorDatabase {
             series: Series.fromJson(map),
             lastReadAt: lastRead == null ? null : DateTime.tryParse(lastRead),
             nextUnreadIssueId: r.read<String?>('next_unread_issue_id'),
+            avgRating: r.read<double?>('avg_rating'),
+            ratedCount: r.read<int>('rated_count'),
           );
         }).toList());
   }

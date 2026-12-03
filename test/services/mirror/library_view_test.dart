@@ -16,6 +16,7 @@ MirrorSeries ms({
   DateTime? createdAt,
   DateTime? updatedAt,
   DateTime? lastReadAt,
+  double? avgRating,
 }) =>
     MirrorSeries(
       series: Series(
@@ -33,6 +34,8 @@ MirrorSeries ms({
         updatedAt: updatedAt ?? DateTime.utc(2026, 1, 1),
       ),
       lastReadAt: lastReadAt,
+      avgRating: avgRating,
+      ratedCount: avgRating == null ? 0 : 1,
     );
 
 void main() {
@@ -138,5 +141,29 @@ void main() {
     expect(years.map((f) => f.value), isNot(contains('0')));
     // The three real years are still present
     expect(years.map((f) => f.value), containsAll(['2012', '2016', '2019']));
+  });
+
+  test('sort rating puts unrated last in both directions', () {
+    final r = [
+      ms(id: 'a', name: 'A', avgRating: 4.5),
+      ms(id: 'b', name: 'B', avgRating: 3.0),
+      ms(id: 'c', name: 'C'),
+    ];
+    List<String> ids(String order) => applyLibraryFilter(
+            r, LibraryFilter(sort: 'rating', order: order))
+        .map((s) => s.id)
+        .toList();
+    expect(ids('desc'), ['a', 'b', 'c']);
+    expect(ids('asc'), ['b', 'a', 'c']);
+  });
+
+  test('minRating 4 keeps avg >= 4.0', () {
+    final r = [
+      ms(id: 'a', name: 'A', avgRating: 4.0),
+      ms(id: 'b', name: 'B', avgRating: 3.9),
+      ms(id: 'c', name: 'C'),
+    ];
+    final out = applyLibraryFilter(r, const LibraryFilter(minRating: 4));
+    expect(out.map((s) => s.id), ['a']);
   });
 }
