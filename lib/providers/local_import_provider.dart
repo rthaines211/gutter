@@ -2,11 +2,14 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import '../models/free_shelf.dart';
 import '../services/local_import.dart';
 import 'cache_providers.dart';
 import 'download_provider.dart';
+import 'free_shelf_provider.dart';
 import 'mirror_provider.dart';
 import 'navigation_provider.dart';
 import 'server_actions.dart';
@@ -27,6 +30,17 @@ final comicFilePickerProvider = Provider<Future<List<String>> Function()>(
 const sampleComicAsset = 'assets/sample/pepper_carrot_001.cbz';
 const sampleComicCredit =
     'Pepper&Carrot by David Revoy, CC BY 4.0, www.peppercarrot.com';
+
+/// The most a free shelf download may be: these books run 30 to 60 MB, so
+/// anything far past that is not a comic.
+const maxFreeDownloadBytes = 500 * 1024 * 1024;
+
+class FreeShelfDownloadException implements Exception {
+  final String message;
+  const FreeShelfDownloadException(this.message);
+  @override
+  String toString() => 'FreeShelfDownloadException($message)';
+}
 
 /// One picked file: [problem] is null when it was imported.
 typedef ImportOutcome = ({String fileName, String? problem});
@@ -70,8 +84,68 @@ class LocalImportNotifier extends Notifier<({int done, int total})?> {
     return _import([path], true);
   }
 
-  Future<List<ImportOutcome>> _import(
-      List<String> paths, bool intoLocal) async {
+  /// A free shelf book: downloads its CBZ to a temp file, then imports it
+  /// like the sample (one step into the local source, the Library opens),
+  /// with the book's publisher and scan credits kept in its metadata.
+  /// Already on the device: the import says so and the Library still opens.
+  /// Throws [FreeShelfDownloadException] when the download fails.
+  Future<List<ImportOutcome>> importFree(FreeBook book) async {
+    if (state != null || !book.available) return const [];
+    state = (done: 0, total: 1);
+    final Directory dir;
+    try {
+      dir = await Directory.systemTemp.createTemp('free_shelf');
+    } catch (e) {
+      state = null;
+      throw FreeShelfDownloadException(e.toString());
+    }
+    final path = p.join(dir.path, book.fileName);
+    try {
+      await _download(Uri.parse(book.download), File(path));
+    } catch (e) {
+      try {
+        await dir.delete(recursive: true);
+      } catch (_) {}
+      throw FreeShelfDownloadException(e.toString());
+    } finally {
+      state = null;
+    }
+    try {
+      return await _import([path], true, extra: book.importMetadata);
+    } finally {
+      try {
+        await dir.delete(recursive: true);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _download(Uri url, File to) async {
+    final res = await ref
+        .read(freeShelfHttpProvider)
+        .send(http.Request('GET', url))
+        .timeout(const Duration(seconds: 30));
+    if (res.statusCode != 200) {
+      await res.stream.drain<void>();
+      throw HttpException('HTTP ${res.statusCode}', uri: url);
+    }
+    final sink = to.openWrite();
+    var size = 0;
+    try {
+      await for (final chunk
+          in res.stream.timeout(const Duration(seconds: 30))) {
+        size += chunk.length;
+        if (size > maxFreeDownloadBytes) {
+          throw HttpException('Download over the size limit', uri: url);
+        }
+        sink.add(chunk);
+      }
+    } finally {
+      await sink.close();
+    }
+  }
+
+  Future<List<ImportOutcome>> _import(List<String> paths, bool intoLocal,
+      {Map<String, dynamic>? extra}) async {
     if (paths.isEmpty) return const [];
     if (intoLocal) {
       ref.read(navigationProvider.notifier).go(NavDestination.library);
@@ -86,7 +160,10 @@ class LocalImportNotifier extends Notifier<({int done, int total})?> {
         String? problem;
         try {
           final comic = await importCbz(
-              cbzPath: path, docsDir: docsDir, sourceId: sourceId);
+              cbzPath: path,
+              docsDir: docsDir,
+              sourceId: sourceId,
+              extra: extra);
           await ref.read(downloadManagerProvider)?.adopt(comic.comicId, sourceId);
         } on LocalImportException catch (e) {
           problem = importProblem(e.error);

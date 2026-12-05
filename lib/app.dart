@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'config/app_theme.dart';
 import 'config/flavor.dart';
 import 'providers/app_breadcrumbs.dart';
+import 'providers/free_shelf_provider.dart';
 import 'providers/scheme_provider.dart';
 import 'providers/source_provider.dart';
+import 'screens/free_shelf_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'services/breadcrumb_route_observer.dart';
 import 'widgets/app_shell.dart';
@@ -48,8 +50,15 @@ class ComicReaderApp extends ConsumerWidget {
         final splash = LongboxSplash(child: child ?? const SizedBox.shrink());
         return needsServer ? splash : ConnectivityOverlay(child: splash);
       },
-      // Saving a URL in onboarding rebuilds this into the shell.
-      home: needsServer ? const OnboardingScreen() : const AppShell(),
+      // A first launch opens on the free shelf, with server setup as one of
+      // its buttons (Android, with no local source yet, keeps the server
+      // form). Saving a server or adding a comic rebuilds this into the
+      // shell; anyone with a source set up lands there as before.
+      home: needsServer
+          ? (freeShelfAvailable
+              ? const FreeShelfScreen(welcome: true)
+              : const OnboardingScreen())
+          : const AppShell(),
     );
   }
 }

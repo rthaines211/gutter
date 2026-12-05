@@ -14,6 +14,7 @@ import '../config/scheme.dart';
 import '../config/library_sections.dart';
 import '../models/library_filter.dart';
 import '../models/series.dart';
+import '../providers/free_shelf_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/grid_density_provider.dart';
 import '../providers/mirror_provider.dart';
@@ -34,6 +35,7 @@ import '../widgets/library_section_header.dart';
 import '../providers/library_mode_provider.dart';
 import '../widgets/library_index_rail.dart';
 import '../widgets/library_mode_pill.dart';
+import 'free_shelf_screen.dart';
 import 'series_detail_screen.dart';
 import '../widgets/series_detail_panel.dart';
 import '../providers/download_provider.dart';
@@ -611,6 +613,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         const LocalImportButton(),
                         const SizedBox(height: 8),
                         const SampleComicButton(),
+                        if (freeShelfAvailable)
+                          TextButton(
+                            onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                    settings: const RouteSettings(
+                                        name: '/free-classics'),
+                                    builder: (_) => const FreeShelfScreen())),
+                            child: const Text('Browse free classics'),
+                          ),
                       ],
                     ],
                   ),

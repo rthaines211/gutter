@@ -8,11 +8,13 @@ import '../config/scheme.dart';
 import '../providers/accent_provider.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/download_provider.dart';
+import '../providers/free_shelf_provider.dart';
 import '../providers/providers.dart';
 import '../providers/source_provider.dart';
 import '../widgets/privacy_sheet.dart';
 import 'arcs_screen.dart';
 import 'downloads_screen.dart';
+import 'free_shelf_screen.dart';
 import 'queues_screen.dart';
 import 'remote_screen.dart';
 import 'stats_screen.dart';
@@ -135,6 +137,13 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                   sub: 'Offline reading',
                   value: '$totalDownloads series',
                   onTap: () => _push(context, const DownloadsScreen(), '/downloads'),
+                ),
+                if (freeShelfAvailable) _MoreRow(
+                  icon: Icons.auto_stories_rounded,
+                  iconColor: AppTheme.amber,
+                  label: 'Free classics',
+                  sub: 'Public-domain comics to keep',
+                  onTap: () => _push(context, const FreeShelfScreen(), '/free-classics'),
                 ),
                 _MoreRow(
                   icon: Icons.playlist_play_rounded,
