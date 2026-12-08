@@ -9,6 +9,8 @@ void main() {
   var n = 0;
   Future<void> finish() => ReviewPrompt.recordFinish('s/${n++}');
   Future<void> request() async => asked++;
+  Future<bool> askOn(String version) =>
+      ReviewPrompt.maybeAsk(request: request, version: version);
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -22,15 +24,15 @@ void main() {
     for (var i = 0; i < ReviewPrompt.threshold - 1; i++) {
       await finish();
     }
-    await ReviewPrompt.maybeAsk(request: request);
+    await ReviewPrompt.maybeAsk(request: request, version: '1.0.8');
     expect(asked, 0);
 
     await finish();
-    await ReviewPrompt.maybeAsk(request: request);
+    await ReviewPrompt.maybeAsk(request: request, version: '1.0.8');
     expect(asked, 1);
 
     await finish();
-    await ReviewPrompt.maybeAsk(request: request);
+    await ReviewPrompt.maybeAsk(request: request, version: '1.0.8');
     expect(asked, 1);
   });
 
@@ -39,7 +41,7 @@ void main() {
     for (var i = 0; i < ReviewPrompt.threshold; i++) {
       await finish();
     }
-    await ReviewPrompt.maybeAsk(request: request);
+    await ReviewPrompt.maybeAsk(request: request, version: '1.0.8');
     expect(asked, 0);
   });
 
@@ -47,8 +49,8 @@ void main() {
     for (var i = 0; i < ReviewPrompt.threshold; i++) {
       await finish();
     }
-    expect(await ReviewPrompt.maybeAsk(request: request), isTrue);
-    expect(await ReviewPrompt.maybeAsk(request: request), isFalse);
+    expect(await ReviewPrompt.maybeAsk(request: request, version: '1.0.8'), isTrue);
+    expect(await ReviewPrompt.maybeAsk(request: request, version: '1.0.8'), isFalse);
   });
 
   group('Pro offer after a finished issue', () {
@@ -89,6 +91,59 @@ void main() {
     final p = await SharedPreferences.getInstance();
     await ReviewPrompt.recordFinish('s/new');
     expect(ReviewPrompt.finishedCount(p), 3);
-    expect(await ReviewPrompt.maybeAsk(request: request), isTrue);
+    expect(await ReviewPrompt.maybeAsk(request: request, version: '1.0.8'), isTrue);
+  });
+
+  group('per version', () {
+    test('asks once per version, after 3 more finished issues', () async {
+      for (var i = 0; i < ReviewPrompt.threshold; i++) {
+        await finish();
+      }
+      expect(await askOn('1.0.8'), isTrue);
+      for (var i = 0; i < 5; i++) {
+        await finish();
+      }
+      expect(await askOn('1.0.8'), isFalse, reason: 'same version');
+      expect(await askOn('1.0.9'), isTrue);
+      expect(await askOn('1.1.0'), isFalse, reason: 'no new finishes since');
+    });
+
+    test('a new version waits for 3 more finishes', () async {
+      for (var i = 0; i < ReviewPrompt.threshold; i++) {
+        await finish();
+      }
+      expect(await askOn('1.0.8'), isTrue);
+      for (var i = 0; i < ReviewPrompt.threshold - 1; i++) {
+        await finish();
+        expect(await askOn('1.0.9'), isFalse);
+      }
+      await finish();
+      expect(await askOn('1.0.9'), isTrue);
+      expect(asked, 2);
+    });
+
+    test('an ask from 1.0.7 or earlier counts from the update', () async {
+      SharedPreferences.setMockInitialValues(
+          {'review_finished_count': 7, 'review_prompt_asked': true});
+      expect(await askOn('1.0.8'), isFalse);
+      for (var i = 0; i < ReviewPrompt.threshold - 1; i++) {
+        await finish();
+        expect(await askOn('1.0.8'), isFalse);
+      }
+      await finish();
+      expect(await askOn('1.0.8'), isTrue);
+      expect(asked, 1);
+    });
+
+    test('works without a version from the platform', () async {
+      for (var i = 0; i < ReviewPrompt.threshold; i++) {
+        await finish();
+      }
+      expect(await ReviewPrompt.maybeAsk(request: request), isTrue);
+      await finish();
+      await finish();
+      await finish();
+      expect(await ReviewPrompt.maybeAsk(request: request), isFalse);
+    });
   });
 }
