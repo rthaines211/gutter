@@ -167,7 +167,9 @@ class _OfflineStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       type: MaterialType.transparency,
-      child: GestureDetector(
+      child: Semantics(
+        button: true,
+        child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: Container(
@@ -189,6 +191,7 @@ class _OfflineStrip extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }
