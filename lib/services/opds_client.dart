@@ -260,7 +260,8 @@ class OpdsClient extends ApiClient with LocalReaderData {
   /// Walks the catalog from [start]: navigation entries are followed (root
   /// views skipped), `next` pages joined to their feed, and every feed with
   /// streamable books is a series. Feeds and books are each taken once.
-  Future<List<_Series>> _crawl(String start,
+  /// [complete] is false when [maxFeeds] stopped it early.
+  Future<({List<_Series> series, bool complete})> _crawl(String start,
       {void Function(int done, int total)? onProgress}) async {
     final queue = [_Visit(start, root: true)];
     final seenFeeds = {start};
@@ -347,7 +348,7 @@ class OpdsClient extends ApiClient with LocalReaderData {
         },
       );
     }
-    return series.values.toList();
+    return (series: series.values.toList(), complete: queue.isEmpty);
   }
 
   Map<String, dynamic> _toSync(_Series s) {
@@ -371,9 +372,8 @@ class OpdsClient extends ApiClient with LocalReaderData {
   @override
   Future<SyncResponse> fetchSync(
       {required int since, void Function(int done, int total)? onSeries}) async {
-    final series = (await _crawl(catalogPath, onProgress: onSeries))
-        .map(_toSync)
-        .toList();
+    final crawl = await _crawl(catalogPath, onProgress: onSeries);
+    final series = crawl.series.map(_toSync).toList();
     return SyncResponse(
       serverTime: DateTime.now().millisecondsSinceEpoch,
       series: series,
@@ -384,6 +384,9 @@ class OpdsClient extends ApiClient with LocalReaderData {
           for (final i in s['issues'] as List) (i as Map)['id'] as String,
       ],
       serverHasQueues: false,
+      // A cut-short crawl must not prune what it never reached: OPDS
+      // progress lives only in the mirror.
+      complete: crawl.complete,
     );
   }
 
@@ -395,7 +398,7 @@ class OpdsClient extends ApiClient with LocalReaderData {
     } catch (_) {
       throw ApiException(404, 'No such series');
     }
-    final found = (await _crawl(path)).where((s) => s.path == path);
+    final found = (await _crawl(path)).series.where((s) => s.path == path);
     if (found.isEmpty) throw ApiException(404, 'No such series');
     return _toSync(found.first);
   }
