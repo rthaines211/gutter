@@ -43,8 +43,24 @@ class QueuesScreen extends ConsumerWidget {
             },
             itemBuilder: (context, i) {
               final q = queues[i];
-              return ListTile(
+              return Dismissible(
                 key: ValueKey(q.id),
+                direction: DismissDirection.endToStart,
+                background: Container(
+                  color: const Color(0xFFFF453A),
+                  alignment: Alignment.centerRight,
+                  padding: const EdgeInsets.only(right: 20),
+                  child: Icon(
+                    Icons.delete_outline,
+                    color: Scheme.onAccent(const Color(0xFFFF453A)),
+                  ),
+                ),
+                confirmDismiss: (_) => _confirmDelete(context, q),
+                onDismissed: (_) {
+                  HapticFeedback.mediumImpact();
+                  ref.read(queueActionsProvider).delete(q);
+                },
+                child: ListTile(
                 leading: Icon(
                   Icons.playlist_play_rounded,
                   color: _parseColor(q.color),
@@ -69,12 +85,34 @@ class QueuesScreen extends ConsumerWidget {
                     ),
                   );
                 },
+                ),
               );
             },
           );
         },
       ),
     );
+  }
+
+  Future<bool> _confirmDelete(BuildContext context, ReadingQueue q) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete ${q.name}?'),
+        content: const Text('The series in it stay in your Library.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    return ok ?? false;
   }
 
   void _reorderQueues(

@@ -211,7 +211,11 @@ class ReadScreen extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
               child: Center(
                 child: Text(
-                  'No comics in progress.\nStart reading from the Library tab.',
+                  offline
+                      ? 'Nothing to read offline on this '
+                          '${LayoutBreakpoint.deviceNoun}.\n'
+                          'Download comics to read them without a connection.'
+                      : 'No comics in progress.\nStart reading from the Library tab.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                       color: context.scheme.t3, fontSize: 15, height: 1.5),
