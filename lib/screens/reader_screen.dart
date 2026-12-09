@@ -102,6 +102,16 @@ import '../config/string_utils.dart';
   return id.isEmpty ? null : (id: id, name: name);
 }
 
+/// "Delete issues when I finish them": true when closing on the last page.
+/// Never for the local source: an imported comic is the only copy.
+bool autoCleanupDeletes({
+  required bool enabled,
+  required bool isLocal,
+  required int pageCount,
+  required int currentPage,
+}) =>
+    enabled && !isLocal && pageCount > 0 && currentPage >= pageCount - 1;
+
 class ReaderScreen extends ConsumerStatefulWidget {
   final String comicId;
   final String comicPath;
@@ -237,6 +247,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
 
   // Captured values for safe access in dispose() — ref is invalid after unmount
   bool _autoCleanupCapture = false;
+  bool _isLocalCapture = false;
   String _sourceIdCapture = 'default';
   DownloadManager? _downloadManagerCapture;
   ReaderState? _lastReaderStateCapture;
@@ -449,12 +460,14 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     _bedtimeSnooze?.cancel();
 
     // Use captured values — ref is invalid after unmount
-    if (_autoCleanupCapture && _localPagesPath != null) {
-      final pageCount = _lastReaderStateCapture?.info?.pageCount ?? 0;
-      final currentPage = _lastReaderStateCapture?.currentPage ?? 0;
-      if (pageCount > 0 && currentPage >= pageCount - 1) {
-        _downloadManagerCapture?.delete(_comicId, _sourceIdCapture);
-      }
+    if (_localPagesPath != null &&
+        autoCleanupDeletes(
+          enabled: _autoCleanupCapture,
+          isLocal: _isLocalCapture,
+          pageCount: _lastReaderStateCapture?.info?.pageCount ?? 0,
+          currentPage: _lastReaderStateCapture?.currentPage ?? 0,
+        )) {
+      _downloadManagerCapture?.delete(_comicId, _sourceIdCapture);
     }
 
     final currentPage = _lastReaderStateCapture?.currentPage ?? widget.initialPage;
@@ -2115,6 +2128,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
 
     // Capture for dispose() — ref is invalid after unmount
     _autoCleanupCapture = ref.watch(autoCleanupDownloadsProvider);
+    _isLocalCapture = ref.watch(isLocalSourceProvider);
     _sourceIdCapture = ref.watch(activeSourceProvider).id;
     _downloadManagerCapture = ref.watch(downloadManagerProvider);
     _sessionTracker.updateCaptures(
