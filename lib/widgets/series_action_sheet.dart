@@ -210,21 +210,59 @@ Future<void> markSeriesRead({
   required SeriesDetail detail,
 }) async {
   HapticFeedback.mediumImpact();
-  final client = ref.read(apiClientProvider);
-  try {
-    final updates = detail.issues
-        .where((i) => i.status != 'completed')
-        .map((i) => {
-              'comic_id': i.id,
-              'current_page': i.totalPages ?? 1,
-              'total_pages': i.totalPages ?? 1,
-            })
-        .toList();
-    if (updates.isNotEmpty) {
-      await client.batchUpdateProgress(updates);
-      final engine = ref.read(syncEngineProvider);
-      if (engine != null) await engine.sync();
+  await setSeriesReadState(ref.read, detail, read: true);
+}
+
+/// Series-wide [setIssueReadState]: writes the mirror for every issue not
+/// already in that state, then one batch push; a failed push queues each
+/// issue in the outbox. Local and OPDS sources have no server progress, so
+/// the mirror write is the whole change there.
+Future<void> setSeriesReadState(ProviderReader reader, SeriesDetail detail,
+    {required bool read}) async {
+  final issues = detail.issues
+      .where((i) => i.status != (read ? 'completed' : 'unread'))
+      .toList();
+  if (issues.isEmpty) return;
+  final db = reader(mirrorDbProvider);
+  final updates = [
+    for (final i in issues)
+      {
+        'comic_id': i.id,
+        'current_page': i.totalPages ?? 1,
+        'total_pages': i.totalPages ?? 1,
+      }
+  ];
+  for (final u in updates) {
+    final id = u['comic_id'] as String;
+    if (read) {
+      await db.saveProgressLocal(
+          comicId: id,
+          currentPage: u['current_page'] as int,
+          totalPages: u['total_pages'] as int);
+    } else {
+      await db.deleteProgressLocal(id);
     }
+  }
+  final client = reader(apiClientProvider);
+  try {
+    if (read) {
+      await client.batchUpdateProgress(updates);
+    } else {
+      await client.batchDeleteProgress([for (final i in issues) i.id]);
+    }
+  } catch (_) {
+    final queue = reader(syncQueueProvider);
+    for (final u in updates) {
+      await queue?.enqueue(read
+          ? {'type': 'progress', 'payload': u}
+          : {
+              'type': 'progress_delete',
+              'payload': {'comic_id': u['comic_id']}
+            });
+    }
+  }
+  try {
+    await reader(syncEngineProvider)?.sync();
   } catch (_) {}
 }
 

@@ -76,7 +76,20 @@ class SeriesGridTile extends ConsumerWidget {
         ],
       ),
     );
-    return onDevice == 0 ? Opacity(opacity: 0.4, child: tile) : tile;
+    final labelled = Semantics(
+      button: true,
+      excludeSemantics: true,
+      label: [
+        series.name,
+        '${series.readCount} of ${series.issueCount} read',
+        if ((onDevice ?? 0) > 0) '$onDevice on ${LayoutBreakpoint.deviceNoun}',
+        if (onDevice == 0) 'not downloaded',
+      ].join(', '),
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: tile,
+    );
+    return onDevice == 0 ? Opacity(opacity: 0.4, child: labelled) : labelled;
   }
 
   Widget _buildCover(BuildContext context, ComicTokens comic) {
