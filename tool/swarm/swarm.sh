@@ -59,7 +59,7 @@ run_area() {
   if [[ -n "${SWARM_DRY_RUN:-}" ]]; then
     echo "== $area -> $dir ($branch)"; prompt_for "$area" | head -3; return 0
   fi
-  [[ -d "$dir" ]] || git -C "$REPO" worktree add -q -b "$branch" "$dir" origin/main
+  [[ -d "$dir" ]] || { echo "FAIL  $area (no worktree)"; return 1; }
   (cd "$dir" && flutter pub get >/dev/null 2>&1 || true)
   echo "start $area"
   # API key only: drop proxy/OAuth vars a Claude session may have exported.
@@ -90,5 +90,17 @@ if [[ -z "${SWARM_DRY_RUN:-}" ]]; then
 fi
 
 areas=("$@"); [[ ${#areas[@]} -gt 0 ]] || areas=("${ALL_AREAS[@]}")
+# Worktrees one at a time: parallel `worktree add` races on .git/config.lock.
+if [[ -z "${SWARM_DRY_RUN:-}" ]]; then
+  for a in "${areas[@]}"; do
+    d="$ROOT/$a" b="swarm/$a-$STAMP"
+    [[ -d "$d" ]] && continue
+    if git -C "$REPO" show-ref -q --verify "refs/heads/$b"; then
+      git -C "$REPO" worktree add -q "$d" "$b"
+    else
+      git -C "$REPO" worktree add -q -b "$b" "$d" origin/main
+    fi
+  done
+fi
 printf '%s\n' "${areas[@]}" | xargs -P "$PARALLEL" -I{} bash -c 'run_area "$1"' _ {}
 echo "Review: gh pr list --label swarm ; gh issue list --label swarm"
