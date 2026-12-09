@@ -8,21 +8,28 @@ String _day(DateTime d) =>
 
 DateTime _date(DateTime d) => DateTime(d.year, d.month, d.day);
 
+/// [d] moved by whole calendar days; Duration math skips or repeats a day
+/// across a DST change.
+DateTime _addDays(DateTime d, int days) =>
+    DateTime(d.year, d.month, d.day + days);
+
 /// The stats dashboard from on-device sessions, with names, covers and
 /// metadata from the mirrored [library] (by series id). Weeks start Monday.
-/// Issues/series finished per period aren't tracked locally and stay 0.
+/// Issues/series finished come from the library's read counts, all-time
+/// only: this week/month aren't tracked locally and stay 0.
 StatsSummary computeLocalStats(
     List<LocalSession> sessions, Map<String, Series> library, DateTime now) {
   final today = _date(now);
-  final weekStart = today.subtract(Duration(days: today.weekday - 1));
+  final weekStart = _addDays(today, 1 - today.weekday);
   final monthStart = DateTime(today.year, today.month);
 
-  PeriodStats period(bool Function(LocalSession) keep) {
+  PeriodStats period(bool Function(LocalSession) keep,
+      {int issuesFinished = 0, int seriesCompleted = 0}) {
     final picked = sessions.where(keep);
     return PeriodStats(
       pagesRead: picked.fold(0, (n, s) => n + s.pagesRead),
-      issuesFinished: 0,
-      seriesCompleted: 0,
+      issuesFinished: issuesFinished,
+      seriesCompleted: seriesCompleted,
       timeReadS: picked.fold(0, (n, s) => n + s.durationS),
     );
   }
@@ -65,24 +72,26 @@ StatsSummary computeLocalStats(
   var longest = 0, run = 0;
   DateTime? prev;
   for (final d in readDays.map(DateTime.parse).toList()..sort()) {
-    run = prev != null && d.difference(prev).inDays == 1 ? run + 1 : 1;
+    run = prev != null && _addDays(prev, 1) == d ? run + 1 : 1;
     if (run > longest) longest = run;
     prev = d;
   }
   var current = 0;
   var cursor = readDays.contains(_day(today))
       ? today
-      : today.subtract(const Duration(days: 1));
+      : _addDays(today, -1);
   while (readDays.contains(_day(cursor))) {
     current++;
-    cursor = cursor.subtract(const Duration(days: 1));
+    cursor = _addDays(cursor, -1);
   }
 
   final started = library.values.where((s) => s.readCount > 0).length;
   final completed = library.values
       .where((s) => s.issueCount > 0 && s.readCount >= s.issueCount)
       .length;
-  final allTime = period((_) => true);
+  final allTime = period((_) => true,
+      issuesFinished: library.values.fold(0, (n, s) => n + s.readCount),
+      seriesCompleted: completed);
 
   return StatsSummary(
     allTime: allTime,
@@ -91,8 +100,8 @@ StatsSummary computeLocalStats(
     pagesPerDay: [
       for (var i = 29; i >= 0; i--)
         DailyPages(
-          date: _day(today.subtract(Duration(days: i))),
-          pages: pagesByDay[_day(today.subtract(Duration(days: i)))] ?? 0,
+          date: _day(_addDays(today, -i)),
+          pages: pagesByDay[_day(_addDays(today, -i))] ?? 0,
         ),
     ],
     topGenres: top(genres),

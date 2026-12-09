@@ -54,6 +54,22 @@ void main() {
     expect(st.pagesPerDay.last.date, '2026-11-05');
     expect(st.pagesPerDay.last.pages, 10);
     expect(st.completionRate.completed, 1, reason: 'series a is fully read');
+    expect(st.allTime.issuesFinished, 2, reason: 'read counts from the library');
+    expect(st.allTime.seriesCompleted, 1);
+  });
+
+  // Fails without calendar-day math in DST zones (run with
+  // TZ=America/New_York: clocks went forward on 2027-03-14).
+  test('streaks and the day chart hold across a DST change', () {
+    final st = computeLocalStats([
+      for (var d = 13; d <= 16; d++) s('a', DateTime(2027, 3, d, 20)),
+    ], {'a': series('a')}, DateTime(2027, 3, 16, 21));
+    expect(st.streak.current, 4);
+    expect(st.streak.longest, 4);
+    final dates = st.pagesPerDay.map((d) => d.date).toList();
+    expect(dates.toSet(), hasLength(30));
+    expect(dates.sublist(26), ['2027-03-13', '2027-03-14', '2027-03-15', '2027-03-16']);
+    expect(st.pagesPerDay.sublist(26).map((d) => d.pages), [10, 10, 10, 10]);
   });
 
   test('store appends and reads back per file', () async {
