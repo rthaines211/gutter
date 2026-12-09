@@ -57,10 +57,11 @@ late Directory tmp;
 Future<ProviderContainer> container(
     {Future<List<String>> Function()? picker,
     List<String> picked = const [],
-    bool realConnectivity = false}) async {
+    bool realConnectivity = false,
+    ServerSource start = local}) async {
   SharedPreferences.setMockInitialValues({
-    'server_sources': jsonEncode([local.toJson()]),
-    'active_source_id': local.id,
+    'server_sources': jsonEncode([start.toJson()]),
+    'active_source_id': start.id,
   });
   FlutterSecureStorage.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
@@ -245,6 +246,34 @@ void main() {
       expect(find.text('Imported 1 comic'), findsOneWidget);
     });
 
+  });
+
+  testWidgets('from onboarding, a bad file is still reported after the home '
+      'swaps to the shell', (t) async {
+    final empty = writeZip(tmp, 'Notes.cbz', {'readme.txt': [1]});
+    final c = await container(
+        picked: [empty],
+        start: const ServerSource(
+            id: 'blank',
+            name: 'My Server',
+            type: SourceType.custom,
+            baseUrl: '',
+            authType: AuthType.none,
+            isDefault: true));
+    // As app.dart: onboarding until the active source has an address.
+    await t.pumpWidget(UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+            home: Consumer(
+                builder: (_, ref, _) =>
+                    ref.watch(activeSourceProvider).baseUrl.isEmpty
+                        ? const Scaffold(
+                            body: LocalImportButton(intoLocal: true))
+                        : const Scaffold(body: Text('shell'))))));
+    await t.tap(find.text('Import comics from Files'));
+    await settle(t);
+    expect(find.text('shell'), findsOneWidget);
+    expect(find.text('Notes.cbz: No pages found in it.'), findsOneWidget);
   });
 
   group('file picker channel', () {

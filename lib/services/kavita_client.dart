@@ -40,7 +40,9 @@ class KavitaClient extends ApiClient with LocalReaderData {
           body: {'username': username, 'password': password},
           timeout: const Duration(seconds: 10)) as Map<String, dynamic>;
       return u['apiKey'] as String?;
-    } on ApiException {
+    } catch (_) {
+      // Refused, unreachable, or not Kavita (an HTML 200): no key. A throw
+      // here would leave the onboarding form spinning.
       return null;
     }
   }

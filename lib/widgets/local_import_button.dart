@@ -22,9 +22,12 @@ class LocalImportButton extends ConsumerWidget {
   Future<void> _import(BuildContext context, WidgetRef ref) async {
     HapticFeedback.selectionClick();
     final messenger = ScaffoldMessenger.of(context);
+    // From onboarding, switching to the local source swaps the app's home to
+    // the shell mid-import, so this button is gone by the end: report on the
+    // navigator, which stays.
+    final navigator = Navigator.of(context);
     final List<ImportOutcome> outcomes;
     try {
-      final navigator = Navigator.of(context);
       outcomes = await ref
           .read(localImportProvider.notifier)
           .pickAndImport(intoLocal: intoLocal);
@@ -45,9 +48,9 @@ class LocalImportButton extends ConsumerWidget {
           content: Text('Imported $ok ${ok == 1 ? 'comic' : 'comics'}')));
       return;
     }
-    if (!context.mounted) return;
+    if (!navigator.mounted) return;
     await showDialog<void>(
-      context: context,
+      context: navigator.context,
       builder: (ctx) => AlertDialog(
         backgroundColor: ctx.scheme.s1,
         title: Text('Imported $ok of ${outcomes.length}'),

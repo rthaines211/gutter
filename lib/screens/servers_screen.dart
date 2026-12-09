@@ -46,7 +46,8 @@ class ServersScreen extends ConsumerWidget {
                           '${Uri.tryParse(s.baseUrl)?.host ?? s.baseUrl}',
                   style: TextStyle(color: context.scheme.t2)),
               leading: Icon(s.id == active.id ? Icons.check : null,
-                  color: accent),
+                  color: accent,
+                  semanticLabel: s.id == active.id ? 'Active' : null),
               onTap: () {
                 HapticFeedback.selectionClick();
                 ref.read(activeSourceIdProvider.notifier).select(s.id);
@@ -99,7 +100,13 @@ class ServersScreen extends ConsumerWidget {
           .length;
 
   void _add(BuildContext context, WidgetRef ref) {
-    if (!requirePro(context, ref,
+    // "On this iPad" is not a server: someone who started with an import or
+    // the sample still gets their first server free.
+    final hasServer = ref
+        .read(sourceListProvider)
+        .any((s) => !_local(s) && s.baseUrl.isNotEmpty);
+    if (hasServer &&
+        !requirePro(context, ref,
         reason: 'More than one server is part of Pro.')) {
       return;
     }
