@@ -394,6 +394,7 @@ class MirrorDatabase extends _$MirrorDatabase {
         }
       }
 
+      if (!resp.complete) return;
       await (delete(seriesRows)..where((t) => t.id.isNotIn(resp.seriesIds)))
           .go();
       await (delete(issueRows)

@@ -390,6 +390,23 @@ void main() {
     expect((await db.select(db.issueRows).get()), hasLength(4 + 1 + 4 + 40 + 4 + 4));
   });
 
+  test('a crawl cut short by maxFeeds prunes nothing from the mirror',
+      () async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final db = MirrorDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    await db.applySync(await fixtureClient('kavita', []).fetchSync(since: 0));
+    final last = (await db.select(db.issueRows).get()).last.id;
+    await db.saveProgressLocal(comicId: last, currentPage: 3, totalPages: 52);
+
+    final cut = await fixtureClient('kavita', [], maxFeeds: 2).fetchSync(since: 0);
+    expect(cut.complete, isFalse);
+    await db.applySync(cut);
+    expect((await db.select(db.seriesRows).get()), hasLength(6));
+    expect((await db.select(db.progressRows).get()).map((r) => r.comicId),
+        [last]);
+  });
+
   test('progress writes stay local', () async {
     final requests = <http.Request>[];
     final client = feedClient({}, requests);
