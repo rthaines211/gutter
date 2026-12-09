@@ -1385,7 +1385,6 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     }
     _prefetcher?.onPageJump(
       targetPage: target,
-      rtl: settings.readingDirection == 'rtl',
       context: context,
     );
     return target;
@@ -1506,12 +1505,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     if (result == PanResult.viewportChanged) {
       _animateTo(_panController.currentTransform);
     } else if (result == PanResult.sequenceEnd) {
+      // Reading order is +1 in RTL too; only the PageView is reversed.
       final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
-      if (settings.readingDirection == 'rtl') {
-        _turnPage(-1, settings);
-      } else {
-        _turnPage(1, settings);
-      }
+      _turnPage(1, settings);
     }
   }
 
@@ -1728,7 +1724,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       _animateTo(_panController.currentTransform);
     } else if (result == PanResult.sequenceStart) {
       final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
-      _turnPageBack(settings.readingDirection == 'rtl' ? 1 : -1, settings);
+      _turnPageBack(-1, settings);
     }
   }
 
@@ -1750,14 +1746,14 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       if (result == PanResult.viewportChanged) {
         _animateTo(_panController.currentTransform);
       } else if (result == PanResult.sequenceEnd) {
-        _turnPage(isRtl ? -1 : 1, settings);
+        _turnPage(1, settings);
       }
     } else {
       final result = _panController.retreat();
       if (result == PanResult.viewportChanged) {
         _animateTo(_panController.currentTransform);
       } else if (result == PanResult.sequenceStart) {
-        _turnPageBack(isRtl ? 1 : -1, settings);
+        _turnPageBack(-1, settings);
       }
     }
   }
@@ -2351,7 +2347,6 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
               pageUrlBuilder: (p) => client.pageUrl(_comicId, p),
               localPagesPath: _localPagesPath,
               prefetcher: _prefetcher,
-              rtl: isRtl,
               endCardBuilder: _buildEndCardBuilder(readerState),
               // The page being read: the provider holds it once either mode
               // has synced; before that (opened straight into scroll) it's

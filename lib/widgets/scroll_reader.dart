@@ -11,7 +11,6 @@ class ScrollReader extends StatefulWidget {
   final String Function(int page) pageUrlBuilder;
   final ScrollController? scrollController;
   final PagePrefetcher? prefetcher;
-  final bool rtl;
 
   /// If set, pages are read from this local directory instead of network URLs.
   final String? localPagesPath;
@@ -37,7 +36,6 @@ class ScrollReader extends StatefulWidget {
     required this.pageUrlBuilder,
     this.scrollController,
     this.prefetcher,
-    this.rtl = false,
     this.localPagesPath,
     this.endCardBuilder,
     this.onPageChanged,
@@ -221,7 +219,6 @@ class _ScrollReaderState extends State<ScrollReader> {
       _lastPrefetchedPage = currentPage;
       widget.prefetcher?.onPageChanged(
         currentPage: currentPage,
-        rtl: widget.rtl,
         context: context,
       );
     }

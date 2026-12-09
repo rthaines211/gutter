@@ -25,10 +25,12 @@ class PagePrefetcher {
     this.headersFor = _noHeaders,
   });
 
-  List<int> prefetchRange({required int currentPage, required bool rtl}) {
+  /// The next pages in reading order. Indices run 0 → n in RTL too (only the
+  /// PageView is reversed), so RTL needs no special case.
+  List<int> prefetchRange({required int currentPage}) {
     final List<int> pages = [];
     for (int i = 1; i <= _prefetchCount; i++) {
-      final target = rtl ? currentPage - i : currentPage + i;
+      final target = currentPage + i;
       if (target >= 0 && target < totalPages) {
         pages.add(target);
       }
@@ -38,13 +40,12 @@ class PagePrefetcher {
 
   void onPageChanged({
     required int currentPage,
-    required bool rtl,
     required BuildContext context,
   }) {
     _updateSpeed();
     _clearInflightTracking();
 
-    final pages = prefetchRange(currentPage: currentPage, rtl: rtl);
+    final pages = prefetchRange(currentPage: currentPage);
     _precachePages(pages, context);
   }
 
@@ -96,14 +97,13 @@ class PagePrefetcher {
 
   void onPageJump({
     required int targetPage,
-    required bool rtl,
     required BuildContext context,
   }) {
     _recentPageTimes.clear();
     _prefetchCount = _defaultPrefetchCount;
     _clearInflightTracking();
 
-    final pages = prefetchRange(currentPage: targetPage, rtl: rtl);
+    final pages = prefetchRange(currentPage: targetPage);
     _precachePages(pages, context);
   }
 
