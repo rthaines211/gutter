@@ -36,6 +36,7 @@ import '../widgets/library_index_rail.dart';
 import '../widgets/library_mode_pill.dart';
 import 'series_detail_screen.dart';
 import '../widgets/series_detail_panel.dart';
+import '../widgets/series_action_sheet.dart' show setSeriesReadState;
 import '../providers/download_provider.dart';
 import '../providers/accent_provider.dart';
 import '../providers/connectivity_provider.dart';
@@ -448,7 +449,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 const LocalImportButton(compact: true),
               const LibraryModePill(),
               const SizedBox(width: 8),
-              GestureDetector(
+              Semantics(
+                button: true,
+                label: 'Sort',
+                child: GestureDetector(
                 onTap: () {
                   HapticFeedback.selectionClick();
                   showModalBottomSheet(
@@ -472,6 +476,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     child: Icon(Icons.sort, size: 14, color: context.scheme.t2),
                   ),
                 ),
+              ),
               ),
             ],
           ),
@@ -1040,42 +1045,21 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     );
   }
 
-  Future<void> _markSeriesAsRead(WidgetRef ref, Series series) async {
-    final client = ref.read(apiClientProvider);
-    try {
-      final detail = await client.fetchSeriesDetail(series.id);
-      final items = detail.issues
-          .where((i) => i.status != 'completed')
-          .map((i) => {
-                'comic_id': i.id,
-                'current_page': i.totalPages ?? 1,
-                'total_pages': i.totalPages ?? 1,
-              })
-          .toList();
-      if (items.isNotEmpty) {
-        await client.batchUpdateProgress(items);
-      }
-      HapticFeedback.mediumImpact();
-      final engine = ref.read(syncEngineProvider);
-      if (engine != null) await engine.sync();
-    } catch (_) {}
-  }
+  Future<void> _markSeriesAsRead(WidgetRef ref, Series series) =>
+      _setSeriesRead(ref, series, read: true);
 
-  Future<void> _markSeriesAsUnread(WidgetRef ref, Series series) async {
-    final client = ref.read(apiClientProvider);
-    try {
-      final detail = await client.fetchSeriesDetail(series.id);
-      final ids = detail.issues
-          .where((i) => i.status != 'unread')
-          .map((i) => i.id)
-          .toList();
-      if (ids.isNotEmpty) {
-        await client.batchDeleteProgress(ids);
-      }
-      HapticFeedback.mediumImpact();
-      final engine = ref.read(syncEngineProvider);
-      if (engine != null) await engine.sync();
-    } catch (_) {}
+  Future<void> _markSeriesAsUnread(WidgetRef ref, Series series) =>
+      _setSeriesRead(ref, series, read: false);
+
+  /// Issues come from the mirror, not the server: works offline and on
+  /// sources with no series endpoint (local, OPDS).
+  Future<void> _setSeriesRead(WidgetRef ref, Series series,
+      {required bool read}) async {
+    final detail =
+        await ref.read(mirrorDbProvider).watchSeriesDetail(series.id).first;
+    if (detail == null) return;
+    HapticFeedback.mediumImpact();
+    await setSeriesReadState(ref.read, detail, read: read);
   }
 
 }
