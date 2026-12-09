@@ -68,11 +68,11 @@ run_area() {
       --model "$MODEL" \
       --max-budget-usd "$BUDGET" \
       --permission-mode acceptEdits \
-      --allowedTools "Read" "Edit" "Write" "Glob" "Grep" "Bash(git:*)" "Bash(gh:*)" "Bash(flutter:*)" "Bash(dart:*)" "Bash(ls:*)" "Bash(cat:*)" \
+      --allowedTools "Read" "Edit" "Write" "Glob" "Grep" "Bash(git:*)" "Bash(gh:*)" "Bash(flutter:*)" "Bash(dart:*)" "Bash(ls:*)" "Bash(cat:*)" "Bash(grep:*)" "Bash(sed:*)" "Bash(head:*)" "Bash(tail:*)" "Bash(wc:*)" "Bash(find:*)" \
       --disallowedTools "Bash(git push --force:*)" "Bash(git push -f:*)" "Bash(gh pr merge:*)" "Bash(flutter install:*)" \
       --output-format json \
-    > "$ROOT/logs/$area.json" 2>&1) \
-    && echo "done  $area: $(jq -r '.result // empty' "$ROOT/logs/$area.json" 2>/dev/null | tail -1)" \
+    > "$ROOT/logs/$area.json" 2> "$ROOT/logs/$area.err") \
+    && echo "done  $area: \$$(jq -r '.total_cost_usd*100|round/100' "$ROOT/logs/$area.json" 2>/dev/null) $(jq -r '.result // empty' "$ROOT/logs/$area.json" 2>/dev/null | grep -Eo 'https://github.com/[^ )]+/pull/[0-9]+' | tail -1)" \
     || echo "FAIL  $area (see $ROOT/logs/$area.json)"
 }
 export -f run_area area_brief prompt_for
