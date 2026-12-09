@@ -82,6 +82,9 @@ export REPO ROOT BUDGET MODEL STAMP
 for t in git gh claude flutter jq; do command -v "$t" >/dev/null || { echo "missing: $t" >&2; exit 1; }; done
 mkdir -p "$ROOT/logs"
 if [[ -z "${SWARM_DRY_RUN:-}" ]]; then
+  # claude hangs silently at startup (0% CPU) while the login keychain is locked.
+  security show-keychain-info ~/Library/Keychains/login.keychain-db >/dev/null 2>&1 \
+    || { echo "login keychain is locked: security unlock-keychain ~/Library/Keychains/login.keychain-db" >&2; exit 1; }
   git -C "$REPO" fetch -q origin main
   gh label create swarm --color 5319e7 --description "Found by the review swarm" --force >/dev/null
 fi
