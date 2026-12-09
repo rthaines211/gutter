@@ -70,6 +70,29 @@ void main() {
     }
   });
 
+  testWidgets('VoiceOver: thumbs and slider name the page', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(_wrap(scrubber(), const Size(1024, 1366)));
+    await tester.pump();
+    expect(find.bySemanticsLabel('Page 11'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byType(Slider)),
+      matchesSemantics(
+        value: 'Page 11 of 30',
+        increasedValue: 'Page 12 of 30',
+        decreasedValue: 'Page 10 of 30',
+        hasIncreaseAction: true,
+        hasDecreaseAction: true,
+        isSlider: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+        hasFocusAction: true,
+      ),
+    );
+    handle.dispose();
+  });
+
   testWidgets('strip builds lazily: a 1000-page issue builds only what shows',
       (tester) async {
     await tester.pumpWidget(_wrap(big(), const Size(1024, 1366)));
