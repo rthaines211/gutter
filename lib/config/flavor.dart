@@ -6,8 +6,10 @@
 /// as personal.
 bool isStore = const String.fromEnvironment('FLAVOR') != 'personal';
 
-String get appName => isStore ? 'SpinRack' : 'Longbox';
+/// Both builds are called SpinRack (the personal build was Longbox until
+/// 1.0.9). The bundle ids still tell them apart.
+String get appName => 'SpinRack';
 
-/// The name as the wordmark beside the mark: SpinRack is written as is
-/// (capital S and R); the personal build keeps its all-caps LONGBOX.
-String get wordmarkText => isStore ? appName : appName.toUpperCase();
+/// The name as the wordmark beside the mark, written as is (capital S and R),
+/// never all caps.
+String get wordmarkText => appName;

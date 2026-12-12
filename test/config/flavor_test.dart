@@ -10,9 +10,11 @@ void main() {
     expect(isStore, isFalse);
   });
 
-  test('appName follows the flavor', () {
-    expect(appName, 'Longbox');
+  test('both builds are called SpinRack', () {
+    expect(appName, 'SpinRack');
+    expect(wordmarkText, 'SpinRack');
     isStore = true;
     expect(appName, 'SpinRack');
+    expect(wordmarkText, 'SpinRack');
   });
 }

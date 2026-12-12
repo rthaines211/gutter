@@ -281,10 +281,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   SpinRackMark(size: 72, accent: accent),
                   const SizedBox(height: 20),
                   Text(appName,
-                      style: isStore
-                          ? Theme.of(context).textTheme.headlineMedium?.copyWith(
-                              fontFamily: 'Sora', fontWeight: FontWeight.w600)
-                          : Theme.of(context).textTheme.headlineMedium),
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          fontFamily: 'Sora', fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
                   Text('Connect to your comic server',
                       style: TextStyle(color: context.scheme.t2)),

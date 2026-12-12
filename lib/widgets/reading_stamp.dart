@@ -11,7 +11,7 @@ import 'spinrack_mark.dart';
 
 /// This month's reading as a collectible stamp: a perforated card in the
 /// corner-box trade dress. Pages read take the big slot; month, year and
-/// issues finished take the stack; the Longbox mark sits on an accent dot.
+/// issues finished take the stack; the SpinRack mark sits on an accent dot.
 ///
 /// Uses only figures the stats summary scopes to the month (pages, issues,
 /// time read) plus the current streak, so nothing all-time is passed off as

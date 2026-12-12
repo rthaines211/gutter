@@ -147,11 +147,11 @@ void main() {
     testWidgets('overlays the app, then gets out of the way', (t) async {
       await _pump(t, const SpinRackSplash(child: Text('home')));
       await t.pump(const Duration(milliseconds: 1500));
-      expect(find.text('LONGBOX'), findsOneWidget);
+      expect(find.text('SpinRack'), findsOneWidget);
       expect(find.text('home'), findsOneWidget);
       await t.pump(SpinRackSplash.duration);
       await t.pump();
-      expect(find.text('LONGBOX'), findsNothing);
+      expect(find.text('SpinRack'), findsNothing);
       expect(find.text('home'), findsOneWidget);
     });
 
@@ -183,7 +183,7 @@ void main() {
       await t.pump();
       await t.pump(SpinRackSplash.duration * 0.15 + const Duration(milliseconds: 16));
       await t.pump();
-      expect(find.text('LONGBOX'), findsNothing);
+      expect(find.text('SpinRack'), findsNothing);
       await t.tapAt(const Offset(400, 300));
       expect(taps, 1);
     });
@@ -191,7 +191,7 @@ void main() {
     testWidgets('reduced motion shows no splash at all', (t) async {
       await _pump(t, const SpinRackSplash(child: Text('home')), reducedMotion: true);
       await t.pump();
-      expect(find.text('LONGBOX'), findsNothing);
+      expect(find.text('SpinRack'), findsNothing);
     });
   });
 }

@@ -29,7 +29,7 @@ install_to = xcrun devicectl device install app --device $(1) $(APP)
 ## Personal keeps BUNDLE_ID so `make ipad` upgrades in place and keeps its data.
 STORE_BUNDLE_ID = com.ryanhaines.gutter
 write_flavor = printf 'GUTTER_BUNDLE_ID = %s\nGUTTER_DISPLAY_NAME = %s\nGUTTER_ENTITLEMENTS = %s\n' $(1) $(2) $(3) > ios/Flutter/Flavor.xcconfig
-personal_flavor = $(call write_flavor,$(BUNDLE_ID),Longbox,Runner/Runner.entitlements)
+personal_flavor = $(call write_flavor,$(BUNDLE_ID),SpinRack,Runner/Runner.entitlements)
 store_flavor = $(call write_flavor,$(STORE_BUNDLE_ID),SpinRack,Runner/Store.entitlements)
 
 ## First codesigning identity in the keychain, read at build time rather than

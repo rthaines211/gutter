@@ -24,19 +24,16 @@ void main() {
     }
   });
 
-  test('the store wordmark is Sora SemiBold in every comic style', () {
-    isStore = true;
+  test('the wordmark is Sora SemiBold in every comic style, in both builds', () {
     addTearDown(() => isStore = false);
-    for (final style in ComicStyle.values) {
-      final t = ComicTokens.of(style, Scheme.sepiaPaper, _accent);
-      final s = AppTheme.wordmarkStyle(t, fontSize: 40);
-      expect(s.fontFamily, 'Sora');
-      expect(s.fontWeight, FontWeight.w600);
+    for (final store in [false, true]) {
+      isStore = store;
+      for (final style in ComicStyle.values) {
+        final t = ComicTokens.of(style, Scheme.sepiaPaper, _accent);
+        final s = AppTheme.wordmarkStyle(t, fontSize: 40);
+        expect(s.fontFamily, 'Sora');
+        expect(s.fontWeight, FontWeight.w600);
+      }
     }
-  });
-
-  test('the personal wordmark keeps the display face', () {
-    final t = ComicTokens.of(ComicStyle.fullPop, Scheme.sepiaPaper, _accent);
-    expect(AppTheme.wordmarkStyle(t, fontSize: 40).fontFamily, 'Bangers');
   });
 }
