@@ -7,3 +7,7 @@
 bool isStore = const String.fromEnvironment('FLAVOR') != 'personal';
 
 String get appName => isStore ? 'SpinRack' : 'Longbox';
+
+/// The name as the wordmark beside the mark: SpinRack is written as is
+/// (capital S and R); the personal build keeps its all-caps LONGBOX.
+String get wordmarkText => isStore ? appName : appName.toUpperCase();

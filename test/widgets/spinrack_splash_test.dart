@@ -17,7 +17,8 @@ void main() {
       child: const MaterialApp(home: SpinRackSplash(child: SizedBox())),
     ));
     await t.pump(const Duration(milliseconds: 1500));
-    expect(find.text('SPINRACK'), findsOneWidget);
+    expect(find.text('SpinRack'), findsOneWidget);
+    expect(find.text('SPINRACK'), findsNothing);
     expect(find.text('LONGBOX'), findsNothing);
     await t.pump(SpinRackSplash.duration);
   });

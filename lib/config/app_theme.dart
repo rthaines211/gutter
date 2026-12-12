@@ -121,7 +121,7 @@ class AppTheme {
         fontFamily: 'Sora',
         fontWeight: FontWeight.w600,
         fontSize: fontSize,
-        letterSpacing: fontSize * 0.08,
+        letterSpacing: fontSize * 0.01,
       );
     }
     return displayTextStyle(comic, fontSize: fontSize)

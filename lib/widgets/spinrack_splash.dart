@@ -158,7 +158,7 @@ class _SpinRackSplashState extends ConsumerState<SpinRackSplash>
                               child: Transform.translate(
                                 offset: Offset(0, 6 * (1 - word)),
                                 child: Text(
-                                  appName.toUpperCase(),
+                                  wordmarkText,
                                   textDirection: TextDirection.ltr,
                                   style: AppTheme.wordmarkStyle(comic, fontSize: wordSize)
                                       .copyWith(

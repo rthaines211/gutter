@@ -286,7 +286,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(appName.toUpperCase(),
+                              Text(wordmarkText,
                                   style: AppTheme.wordmarkStyle(
                                     ComicTokens.watch(ref, context, accent),
                                     fontSize: 22,
