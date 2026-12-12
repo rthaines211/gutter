@@ -11,7 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import '../config/app_theme.dart';
 import '../config/scheme.dart';
 import '../models/stats_summary.dart';
-import 'longbox_mark.dart';
+import 'spinrack_mark.dart';
 
 /// The image a reader shares from Stats: numbers only. No covers and no
 /// series names, so it never shows what the person reads.
@@ -69,9 +69,9 @@ class StatsShareCard extends StatelessWidget {
                 const SizedBox(height: 24),
                 Row(
                   children: [
-                    LongboxMark(size: 26, accent: accent, background: const Color(0xFF1B1720), radius: 6),
+                    SpinRackMark(size: 26, accent: accent, background: const Color(0xFF1B1720), radius: 6),
                     const SizedBox(width: 8),
-                    const Text('Gutter',
+                    const Text('SpinRack',
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
                     const SizedBox(width: 12),
                     Expanded(

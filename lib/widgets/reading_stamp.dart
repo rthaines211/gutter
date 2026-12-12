@@ -7,7 +7,7 @@ import '../config/comic_style.dart';
 import '../config/scheme.dart';
 import '../models/stats_summary.dart';
 import 'corner_box.dart';
-import 'longbox_mark.dart';
+import 'spinrack_mark.dart';
 
 /// This month's reading as a collectible stamp: a perforated card in the
 /// corner-box trade dress. Pages read take the big slot; month, year and
@@ -97,7 +97,7 @@ class ReadingStamp extends ConsumerWidget {
                     height: 118,
                     decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
                   ),
-                  LongboxMark(size: 104, accent: accent, spineColor: spine),
+                  SpinRackMark(size: 104, accent: accent, rackColor: spine),
                 ],
               ),
             ),

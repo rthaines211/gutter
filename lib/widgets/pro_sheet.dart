@@ -156,7 +156,7 @@ class _ProSheetState extends ConsumerState<ProSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Gutter Pro', style: Theme.of(context).textTheme.titleLarge),
+            Text('SpinRack Pro', style: Theme.of(context).textTheme.titleLarge),
             if (widget.reason != null) ...[
               const SizedBox(height: 6),
               Text(widget.reason!, style: TextStyle(color: context.scheme.t2)),

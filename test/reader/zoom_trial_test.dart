@@ -67,7 +67,7 @@ void main() {
     expect((await SharedPreferences.getInstance()).getStringList(zoomTrialKey),
         ['another', 'c1']);
     expect(find.textContaining('free for this issue (2 of 3)'), findsOneWidget);
-    expect(find.text('Gutter Pro'), findsNothing);
+    expect(find.text('SpinRack Pro'), findsNothing);
     await disposeReader(tester);
   });
 
@@ -80,7 +80,7 @@ void main() {
         extraOverrides: [proStoreProvider.overrideWithValue(FakeProStore())]);
     await settleImages(tester);
     expect(zoomOf(tester, h), 'off');
-    expect(find.text('Gutter Pro'), findsNothing);
+    expect(find.text('SpinRack Pro'), findsNothing);
     await disposeReader(tester);
   });
 
@@ -93,7 +93,7 @@ void main() {
         extraOverrides: [proStoreProvider.overrideWithValue(FakeProStore())]);
     await settleImages(tester);
     expect(zoomOf(tester, h), 'off');
-    expect(find.text('Gutter Pro'), findsNothing);
+    expect(find.text('SpinRack Pro'), findsNothing);
     await disposeReader(tester);
   });
 
@@ -105,7 +105,7 @@ void main() {
         extraOverrides: [proStoreProvider.overrideWithValue(FakeProStore())]);
     await settleImages(tester);
     expect(zoomOf(tester, h), 'off');
-    expect(find.text('Gutter Pro'), findsOneWidget);
+    expect(find.text('SpinRack Pro'), findsOneWidget);
     expect(find.textContaining('free for 3 issues'), findsOneWidget);
     await disposeReader(tester);
   });
@@ -118,7 +118,7 @@ void main() {
         extraOverrides: [proStoreProvider.overrideWithValue(FakeProStore())]);
     await settleImages(tester);
     expect(zoomOf(tester, h), 'off');
-    expect(find.text('Gutter Pro'), findsNothing);
+    expect(find.text('SpinRack Pro'), findsNothing);
     expect(find.textContaining('free for 3 issues'), findsOneWidget);
     await disposeReader(tester);
   });

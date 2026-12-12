@@ -33,7 +33,7 @@ class StatsScreen extends ConsumerWidget {
                 FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: accent),
                   onPressed: () => showProSheet(context),
-                  child: const Text('See Gutter Pro'),
+                  child: const Text('See SpinRack Pro'),
                 ),
               ],
             ),

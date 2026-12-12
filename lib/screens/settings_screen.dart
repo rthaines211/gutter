@@ -8,7 +8,7 @@ import '../config/flavor.dart';
 import '../config/comic_style.dart';
 import '../config/scheme.dart';
 import '../widgets/privacy_sheet.dart';
-import '../widgets/longbox_mark.dart';
+import '../widgets/spinrack_mark.dart';
 import '../widgets/reader_settings_form.dart' show sleepSettingsRows;
 import '../providers/accent_provider.dart';
 import '../providers/connectivity_provider.dart';
@@ -275,7 +275,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
                       child: Row(
                         children: [
-                          LongboxMark(
+                          SpinRackMark(
                             size: 38,
                             accent: accent,
                             background: const Color(0xFF1B1720),
@@ -303,7 +303,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ),
                     if (isStore) _NavRow(
-                      label: 'Gutter Pro',
+                      label: 'SpinRack Pro',
                       value: ref.watch(proProvider) ? 'Unlocked' : null,
                       onTap: () => showProSheet(context),
                     ),

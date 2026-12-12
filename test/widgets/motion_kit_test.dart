@@ -6,7 +6,7 @@ import 'package:comic_reader_app/config/app_theme.dart';
 import 'package:comic_reader_app/config/comic_style.dart';
 import 'package:comic_reader_app/config/scheme.dart';
 import 'package:comic_reader_app/providers/providers.dart';
-import 'package:comic_reader_app/widgets/longbox_splash.dart';
+import 'package:comic_reader_app/widgets/spinrack_splash.dart';
 import 'package:comic_reader_app/widgets/missing_issue_slot.dart';
 import 'package:comic_reader_app/widgets/read_mark.dart';
 import 'package:comic_reader_app/widgets/riffle_entry.dart';
@@ -143,22 +143,22 @@ void main() {
     });
   });
 
-  group('LongboxSplash', () {
+  group('SpinRackSplash', () {
     testWidgets('overlays the app, then gets out of the way', (t) async {
-      await _pump(t, const LongboxSplash(child: Text('home')));
+      await _pump(t, const SpinRackSplash(child: Text('home')));
       await t.pump(const Duration(milliseconds: 1500));
       expect(find.text('LONGBOX'), findsOneWidget);
       expect(find.text('home'), findsOneWidget);
-      await t.pump(LongboxSplash.duration);
+      await t.pump(SpinRackSplash.duration);
       await t.pump();
       expect(find.text('LONGBOX'), findsNothing);
       expect(find.text('home'), findsOneWidget);
     });
 
     testWidgets('keeps the child element across the hand-off', (t) async {
-      await _pump(t, const LongboxSplash(child: _Counter()));
+      await _pump(t, const SpinRackSplash(child: _Counter()));
       final before = t.state(find.byType(_Counter));
-      await t.pump(LongboxSplash.duration);
+      await t.pump(SpinRackSplash.duration);
       await t.pump();
       expect(identical(t.state(find.byType(_Counter)), before), isTrue);
     });
@@ -167,7 +167,7 @@ void main() {
       var taps = 0;
       await _pump(
         t,
-        LongboxSplash(
+        SpinRackSplash(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => taps++,
@@ -181,7 +181,7 @@ void main() {
       // Only the fade is left: 15% of the run, well short of the full run.
       // (The first pump starts its ticker; +16ms covers float rounding.)
       await t.pump();
-      await t.pump(LongboxSplash.duration * 0.15 + const Duration(milliseconds: 16));
+      await t.pump(SpinRackSplash.duration * 0.15 + const Duration(milliseconds: 16));
       await t.pump();
       expect(find.text('LONGBOX'), findsNothing);
       await t.tapAt(const Offset(400, 300));
@@ -189,7 +189,7 @@ void main() {
     });
 
     testWidgets('reduced motion shows no splash at all', (t) async {
-      await _pump(t, const LongboxSplash(child: Text('home')), reducedMotion: true);
+      await _pump(t, const SpinRackSplash(child: Text('home')), reducedMotion: true);
       await t.pump();
       expect(find.text('LONGBOX'), findsNothing);
     });
