@@ -56,7 +56,7 @@ void main() {
     expect(find.text('6'), findsOneWidget); // streak
     expect(find.text('87'), findsOneWidget); // issues finished
     expect(find.text('4321'), findsOneWidget); // pages all time
-    expect(find.text('Gutter'), findsOneWidget);
+    expect(find.text('SpinRack'), findsOneWidget);
     expect(find.text('getgutter.app'), findsOneWidget);
     expect(find.textContaining('Secret'), findsNothing);
     expect(find.byType(Image), findsNothing);

@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,39 +6,39 @@ import '../config/flavor.dart';
 import '../config/comic_style.dart';
 import '../config/scheme.dart';
 import '../providers/accent_provider.dart';
+import 'spinrack_mark.dart';
 
-/// Cold-launch splash built from the Longbox mark.
+/// Cold-launch splash built from the SpinRack mark.
 ///
-/// The shelf draws in, the three upright spines drop onto it, then the accent
-/// spine lands and tips forward to the mark's resting -8°, so the animation
-/// ends on the exact app icon. The wordmark follows and the overlay fades out.
+/// The pole and base draw in, the three shelves open, then the rack turns
+/// once with its comics on and eases to a stop with the accent comic facing
+/// out, so the animation ends on the exact app icon (both paint with
+/// [SpinRackPainter]). The wordmark follows and the overlay fades out.
 ///
 /// The app is built underneath from the first frame, so this never delays
 /// launch sync or the first screen. Taps on the overlay skip to the fade and
 /// never reach the hidden app. Skipped entirely when the OS asks for reduced
 /// motion.
-///
-/// Geometry mirrors `LongboxMark` (120×120 grid).
-class LongboxSplash extends ConsumerStatefulWidget {
+class SpinRackSplash extends ConsumerStatefulWidget {
   final Widget child;
 
   /// Total run, including the 465ms fade-out at the end.
   static const duration = Duration(milliseconds: 3100);
 
-  const LongboxSplash({super.key, required this.child});
+  const SpinRackSplash({super.key, required this.child});
 
   @override
-  ConsumerState<LongboxSplash> createState() => _LongboxSplashState();
+  ConsumerState<SpinRackSplash> createState() => _SpinRackSplashState();
 }
 
-class _LongboxSplashState extends ConsumerState<LongboxSplash>
+class _SpinRackSplashState extends ConsumerState<SpinRackSplash>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c;
 
   @override
   void initState() {
     super.initState();
-    _c = AnimationController(vsync: this, duration: LongboxSplash.duration)
+    _c = AnimationController(vsync: this, duration: SpinRackSplash.duration)
       // A status listener, not forward()'s future: a skip's forward(from:)
       // cancels that future.
       ..addStatusListener((s) {
@@ -74,6 +72,21 @@ class _LongboxSplashState extends ConsumerState<LongboxSplash>
     super.dispose();
   }
 
+  /// The rack's turn at [t], in turns: one full turn that speeds up, then
+  /// eases just past the front and settles back, so it stops on the icon.
+  static double _spinAt(double t) {
+    const overshoot = 0.02; // about 7 degrees
+    if (t < 0.18) return -1;
+    if (t < 0.60) {
+      final a = Curves.easeInOutCubic.transform((t - 0.18) / 0.42);
+      return -1 + (1 + overshoot) * a;
+    }
+    if (t < 0.70) {
+      return overshoot * (1 - Curves.easeOutCubic.transform((t - 0.60) / 0.10));
+    }
+    return 0;
+  }
+
   @override
   Widget build(BuildContext context) {
     // Always a Stack with the child first: swapping the Stack out when the
@@ -88,7 +101,7 @@ class _LongboxSplashState extends ConsumerState<LongboxSplash>
     final scheme = context.scheme;
     final accent = ref.watch(accentProvider).value ?? AppTheme.accent;
     final comic = ComicTokens.watch(ref, context, accent);
-    final spine = scheme.dark ? const Color(0xFFF8F0DD) : scheme.tx;
+    final rack = scheme.dark ? const Color(0xFFF8F0DD) : scheme.tx;
     // Big on iPad. Shortest side, not LayoutBreakpoint.isTablet: a landscape
     // iPhone is wider than 768 but too short for a 400pt mark.
     final tablet = MediaQuery.sizeOf(context).shortestSide >= 600;
@@ -126,17 +139,17 @@ class _LongboxSplashState extends ConsumerState<LongboxSplash>
                           children: [
                             CustomPaint(
                               size: Size.square(markSize),
-                              painter: _SplashMarkPainter(
-                                shelf: iv(0.0, 0.18, Curves.easeOutCubic),
-                                spines: [
-                                  iv(0.12, 0.38, Curves.easeOutBack),
-                                  iv(0.16, 0.42, Curves.easeOutBack),
-                                  iv(0.20, 0.46, Curves.easeOutBack),
+                              painter: SpinRackPainter(
+                                pole: iv(0.0, 0.16, Curves.easeOutCubic),
+                                shelves: [
+                                  iv(0.08, 0.26, Curves.easeOutBack),
+                                  iv(0.11, 0.29, Curves.easeOutBack),
+                                  iv(0.14, 0.32, Curves.easeOutBack),
                                 ],
-                                pullIn: iv(0.28, 0.50, Curves.easeOutBack),
-                                tip: iv(0.50, 0.70, Curves.elasticOut),
+                                comics: iv(0.18, 0.34, Curves.easeOut),
+                                spin: _spinAt(t),
                                 accent: accent,
-                                spine: spine,
+                                rack: rack,
                               ),
                             ),
                             SizedBox(height: tablet ? 0 : 18),
@@ -169,76 +182,4 @@ class _LongboxSplashState extends ConsumerState<LongboxSplash>
       ],
     );
   }
-}
-
-class _SplashMarkPainter extends CustomPainter {
-  final double shelf;
-  final List<double> spines;
-  final double pullIn;
-  final double tip;
-  final Color accent;
-  final Color spine;
-
-  const _SplashMarkPainter({
-    required this.shelf,
-    required this.spines,
-    required this.pullIn,
-    required this.tip,
-    required this.accent,
-    required this.spine,
-  });
-
-  static const _grid = 120.0;
-  static const _drop = 40.0;
-  static const _rects = [
-    Rect.fromLTWH(22, 26, 16, 68),
-    Rect.fromLTWH(66, 30, 16, 64),
-    Rect.fromLTWH(88, 36, 12, 58),
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final k = size.width / _grid;
-
-    if (shelf > 0) {
-      canvas.drawLine(
-        Offset(18 * k, 100 * k),
-        Offset((18 + 84 * shelf) * k, 100 * k),
-        Paint()
-          ..color = spine
-          ..strokeWidth = 7 * k
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-
-    for (var i = 0; i < _rects.length; i++) {
-      final t = spines[i];
-      if (t <= 0) continue;
-      final r = _rects[i];
-      final dy = -_drop * (1 - t);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(r.left * k, (r.top + dy) * k, r.width * k, r.height * k),
-          Radius.circular(2 * k),
-        ),
-        Paint()..color = spine.withValues(alpha: t.clamp(0.0, 1.0)),
-      );
-    }
-
-    if (pullIn > 0) {
-      canvas.save();
-      canvas.translate(0, -_drop * (1 - pullIn) * k);
-      canvas.translate(52 * k, 56 * k);
-      canvas.rotate(-8 * tip * math.pi / 180);
-      canvas.translate(-52 * k, -56 * k);
-      canvas.drawRect(
-        Rect.fromLTWH(44 * k, 18 * k, 17 * k, 76 * k),
-        Paint()..color = accent.withValues(alpha: pullIn.clamp(0.0, 1.0)),
-      );
-      canvas.restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(_SplashMarkPainter old) => true;
 }

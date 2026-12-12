@@ -13,6 +13,6 @@ void main() {
   test('appName follows the flavor', () {
     expect(appName, 'Longbox');
     isStore = true;
-    expect(appName, 'Gutter');
+    expect(appName, 'SpinRack');
   });
 }

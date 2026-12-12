@@ -6,4 +6,4 @@
 /// as personal.
 bool isStore = const String.fromEnvironment('FLAVOR') != 'personal';
 
-String get appName => isStore ? 'Gutter' : 'Longbox';
+String get appName => isStore ? 'SpinRack' : 'Longbox';

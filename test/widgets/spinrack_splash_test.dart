@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:comic_reader_app/config/flavor.dart';
 import 'package:comic_reader_app/providers/providers.dart';
-import 'package:comic_reader_app/widgets/longbox_splash.dart';
+import 'package:comic_reader_app/widgets/spinrack_splash.dart';
 
 void main() {
   testWidgets('store: the splash wordmark is the store name', (t) async {
@@ -14,11 +14,11 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await t.pumpWidget(ProviderScope(
       overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
-      child: const MaterialApp(home: LongboxSplash(child: SizedBox())),
+      child: const MaterialApp(home: SpinRackSplash(child: SizedBox())),
     ));
     await t.pump(const Duration(milliseconds: 1500));
-    expect(find.text('GUTTER'), findsOneWidget);
+    expect(find.text('SPINRACK'), findsOneWidget);
     expect(find.text('LONGBOX'), findsNothing);
-    await t.pump(LongboxSplash.duration);
+    await t.pump(SpinRackSplash.duration);
   });
 }

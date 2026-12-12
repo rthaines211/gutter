@@ -10,7 +10,7 @@ import '../providers/source_provider.dart';
 import '../models/server_source.dart';
 import '../widgets/local_import_button.dart';
 import '../services/kavita_client.dart';
-import '../widgets/longbox_mark.dart';
+import '../widgets/spinrack_mark.dart';
 import '../config/server_url.dart';
 
 export '../config/server_url.dart';
@@ -278,7 +278,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  LongboxMark(size: 72, accent: accent),
+                  SpinRackMark(size: 72, accent: accent),
                   const SizedBox(height: 20),
                   Text(appName,
                       style: Theme.of(context).textTheme.headlineMedium),
