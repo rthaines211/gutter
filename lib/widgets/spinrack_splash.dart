@@ -160,10 +160,9 @@ class _SpinRackSplashState extends ConsumerState<SpinRackSplash>
                                 child: Text(
                                   appName.toUpperCase(),
                                   textDirection: TextDirection.ltr,
-                                  style: AppTheme.displayTextStyle(comic, fontSize: wordSize)
+                                  style: AppTheme.wordmarkStyle(comic, fontSize: wordSize)
                                       .copyWith(
                                     color: scheme.tx,
-                                    letterSpacing: wordSize * 0.14,
                                     decoration: TextDecoration.none,
                                   ),
                                 ),

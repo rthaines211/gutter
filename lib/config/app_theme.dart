@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'flavor.dart';
 import 'platform.dart';
 import 'scheme.dart';
 import 'comic_style.dart';
@@ -107,6 +108,24 @@ class AppTheme {
       );
     }
     return TextStyle(fontWeight: FontWeight.w800, fontSize: fontSize);
+  }
+
+  /// The app's name as a wordmark: splash, Settings → About, share card.
+  ///
+  /// The store app (SpinRack) sets it in Sora SemiBold
+  /// (`assets/fonts/Sora-SemiBold.ttf`, SIL OFL). The personal build keeps
+  /// [displayTextStyle] with the splash's wide tracking.
+  static TextStyle wordmarkStyle(ComicTokens comic, {required double fontSize}) {
+    if (isStore) {
+      return TextStyle(
+        fontFamily: 'Sora',
+        fontWeight: FontWeight.w600,
+        fontSize: fontSize,
+        letterSpacing: fontSize * 0.08,
+      );
+    }
+    return displayTextStyle(comic, fontSize: fontSize)
+        .copyWith(letterSpacing: fontSize * 0.14);
   }
 
   static ThemeData themeData(Scheme scheme) {

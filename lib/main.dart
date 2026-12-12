@@ -33,6 +33,11 @@ void main() async {
       'Pepper&Carrot by David Revoy, www.peppercarrot.com. '
       'Licensed under Creative Commons Attribution 4.0 (CC BY 4.0), '
       'https://creativecommons.org/licenses/by/4.0/')));
+  // The SpinRack wordmark font is SIL OFL: its license ships with it.
+  LicenseRegistry.addLicense(() async* {
+    final ofl = await rootBundle.loadString('assets/fonts/Sora-OFL.txt');
+    yield LicenseEntryWithLineBreaks(['Sora (font)'], ofl);
+  });
 
   // Android 15 forces edge-to-edge; draw under transparent bars everywhere
   // and let SafeArea/MediaQuery padding keep content clear (as on iOS).

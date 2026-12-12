@@ -90,6 +90,7 @@ flutter:
   assets:
     - assets/publishers/
     - assets/sample/
+    - assets/fonts/Sora-OFL.txt
 
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -126,3 +127,7 @@ flutter:
     - family: Bangers
       fonts:
         - asset: assets/fonts/Bangers-Regular.ttf
+    - family: Sora
+      fonts:
+        - asset: assets/fonts/Sora-SemiBold.ttf
+          weight: 600

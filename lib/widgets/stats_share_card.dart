@@ -72,7 +72,7 @@ class StatsShareCard extends StatelessWidget {
                     SpinRackMark(size: 26, accent: accent, background: const Color(0xFF1B1720), radius: 6),
                     const SizedBox(width: 8),
                     const Text('SpinRack',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+                        style: TextStyle(fontFamily: 'Sora', fontSize: 18, fontWeight: FontWeight.w600)),
                     const SizedBox(width: 12),
                     Expanded(
                       child: FittedBox(

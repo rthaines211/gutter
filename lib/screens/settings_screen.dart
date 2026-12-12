@@ -287,7 +287,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(appName.toUpperCase(),
-                                  style: AppTheme.displayTextStyle(
+                                  style: AppTheme.wordmarkStyle(
                                     ComicTokens.watch(ref, context, accent),
                                     fontSize: 22,
                                   ).copyWith(color: context.scheme.tx)),
