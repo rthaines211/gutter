@@ -5,7 +5,7 @@ recheck the copy after any feature change.
 
 ## App Information
 
-- **Name:** Gutter (check availability when creating the app record)
+- **Name:** see `fastlane/metadata/en-US/name.txt` (SpinRack since 1.0.9; Gutter before)
 - **Subtitle (30):** see `fastlane/metadata/en-US/subtitle.txt`
 - **Bundle ID:** `com.ryanhaines.gutter`
 - **Primary category:** Books · **Secondary:** Entertainment
@@ -17,8 +17,8 @@ recheck the copy after any feature change.
 ## In-App Purchase
 
 - **Type:** Non-consumable · **Product ID:** `com.ryanhaines.gutter.pro`
-- **Reference name:** Gutter Pro · **Price:** $12.99 (tier closest)
-- **Display name:** Gutter Pro
+- **Reference name:** Gutter Pro (internal, can stay) · **Price:** $12.99 (tier closest)
+- **Display name:** SpinRack Pro (was Gutter Pro until 1.0.9)
 - **Description (55):** Downloads, guided zoom, more servers and stats.
 - Attach it to the first version you submit; it needs its own review screenshot (the Pro sheet).
 

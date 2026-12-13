@@ -159,7 +159,7 @@ Future<void> shareStatsCard(BuildContext context, StatsSummary summary, Color ac
     final file = File(p.join((await getTemporaryDirectory()).path, 'gutter-stats.png'));
     await file.writeAsBytes(png);
     await Share.shareXFiles([XFile(file.path, mimeType: 'image/png')],
-        text: 'Read with Gutter: https://apps.apple.com/us/app/gutter-comic-reader/id6831270255',
+        text: 'Read with SpinRack: https://apps.apple.com/app/id6831270255',
         sharePositionOrigin: origin);
   } catch (e) {
     debugPrint('share stats: $e');

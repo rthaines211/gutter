@@ -1,4 +1,4 @@
-Gutter ist ein Comic-Reader für die Comics, die du schon hast: CBZ-Dateien auf deinem iPhone oder iPad oder die Bibliothek auf deinem eigenen Komga-, Kavita-, OPDS- oder Gutter-Server. Lesen, Dateiimport und die Synchronisierung des Lesefortschritts sind kostenlos. Pro ist ein Einmalkauf, nie ein Abo.
+SpinRack ist ein Comic-Reader für die Comics, die du schon hast: CBZ-Dateien auf deinem iPhone oder iPad oder die Bibliothek auf deinem eigenen Komga-, Kavita-, OPDS- oder Gutter-Server. Lesen, Dateiimport und die Synchronisierung des Lesefortschritts sind kostenlos. Pro ist ein Einmalkauf, nie ein Abo.
 
 IN SEKUNDEN AUSPROBIEREN
 Noch keine Comics? Tippe auf dem ersten Bildschirm auf „Try a sample comic“ und lies los. Du hast CBZ-Dateien? Tippe auf „Import comics from Files“ und wähle sie aus. Kein Konto, keine Einrichtung.
@@ -23,7 +23,7 @@ DEINE BIBLIOTHEK
 • Lesewarteschlangen, um zu planen, was du als Nächstes liest
 • Du kannst deine Bibliothek weiter durchstöbern, wenn der Server nicht erreichbar ist
 
-GUTTER PRO
+SpinRack Pro
 Ein Kauf deckt alle künftigen Versionen ab. Nie ein Abo.
 • Geführter Zoom: Gehe eine Seite Panel für Panel durch, ebenso Doppelseiten. Die Panels werden auf deinem Gerät erkannt, deshalb funktioniert es auch mit Komga und Kavita. Dein erster Comic öffnet sich mit eingeschaltetem geführten Zoom. In deinen ersten 3 Comics ist er kostenlos, Doppelseiten inklusive
 • Offline-Downloads: Nimm Ausgaben von deinem Server mit. Deine ersten 3 Downloads sind kostenlos
@@ -31,6 +31,8 @@ Ein Kauf deckt alle künftigen Versionen ab. Nie ein Abo.
 • Lesestatistiken: Seiten pro Tag, Streaks und mehr, mit einer Karte zum Teilen. Die Karte zeigt deine Zahlen, nie, was du liest
 
 DATENSCHUTZ
-Gutter erfasst nichts. Keine Konten, keine Analysen, keine Werbung, kein Tracking. Die App spricht nur mit den Servern, die du hinzufügst.
+SpinRack erfasst nichts. Keine Konten, keine Analysen, keine Werbung, kein Tracking. Die App spricht nur mit den Servern, die du hinzufügst.
 
-Gutter verkauft keine Comics. Abgesehen vom kostenlosen Beispiel brauchst du eigene CBZ-Dateien oder einen eigenen Komga-, Kavita-, OPDS- oder Gutter-Server. Der Gutter-Server ist kostenlos und Open Source: github.com/rthaines211/gutter-server
+SpinRack verkauft keine Comics. Abgesehen vom kostenlosen Beispiel brauchst du eigene CBZ-Dateien oder einen eigenen Komga-, Kavita-, OPDS- oder Gutter-Server. Der Gutter-Server ist kostenlos und Open Source: github.com/rthaines211/gutter-server
+
+SpinRack hieß vor Version 1.0.9 Gutter.
