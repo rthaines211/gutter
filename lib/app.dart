@@ -12,7 +12,7 @@ import 'screens/onboarding_screen.dart';
 import 'services/breadcrumb_route_observer.dart';
 import 'widgets/app_shell.dart';
 import 'widgets/connectivity_overlay.dart';
-import 'widgets/longbox_splash.dart';
+import 'widgets/spinrack_splash.dart';
 
 /// Lets code outside the widget tree (notification taps) push routes.
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -45,7 +45,7 @@ class ComicReaderApp extends ConsumerWidget {
       // No server yet (every fresh store install) reads as offline: skip the
       // offline strip while onboarding.
       builder: (context, child) {
-        final splash = LongboxSplash(child: child ?? const SizedBox.shrink());
+        final splash = SpinRackSplash(child: child ?? const SizedBox.shrink());
         return needsServer ? splash : ConnectivityOverlay(child: splash);
       },
       // Saving a URL in onboarding rebuilds this into the shell.

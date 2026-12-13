@@ -6,7 +6,7 @@ const privacyPolicyUrl =
     'https://github.com/rthaines211/gutter/blob/main/PRIVACY.md';
 
 const privacyPolicyText =
-    'Gutter collects no data. It talks only to the servers you add, keeps '
+    'SpinRack collects no data. It talks only to the servers you add, keeps '
     'its settings, reading progress and downloads on your device, and has no '
     'analytics, ads or tracking. Nothing is sent to the developer.\n\n'
     'Questions or problems: open an issue at '

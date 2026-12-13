@@ -109,6 +109,19 @@ class AppTheme {
     return TextStyle(fontWeight: FontWeight.w800, fontSize: fontSize);
   }
 
+  /// The app's name as a wordmark: splash, Settings → About, share card.
+  ///
+  /// Both builds set it in Sora SemiBold
+  /// (`assets/fonts/Sora-SemiBold.ttf`, SIL OFL).
+  static TextStyle wordmarkStyle(ComicTokens comic, {required double fontSize}) {
+    return TextStyle(
+      fontFamily: 'Sora',
+      fontWeight: FontWeight.w600,
+      fontSize: fontSize,
+      letterSpacing: fontSize * 0.01,
+    );
+  }
+
   static ThemeData themeData(Scheme scheme) {
     return (scheme.dark ? ThemeData.dark() : ThemeData.light()).copyWith(
       scaffoldBackgroundColor: scheme.bg,

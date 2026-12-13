@@ -1629,7 +1629,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         takeZoomTrialOffer(prefs)) {
       reason = zoomTrialLast;
     } else if (takeFinishOffer(prefs, pro: pro)) {
-      reason = "You've finished ${ReviewPrompt.finishedCount(prefs)} issues in Gutter.";
+      reason = "You've finished ${ReviewPrompt.finishedCount(prefs)} issues in $appName.";
     } else {
       return;
     }

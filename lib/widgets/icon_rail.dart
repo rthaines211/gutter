@@ -6,7 +6,7 @@ import '../config/scheme.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/review_provider.dart';
-import 'longbox_mark.dart';
+import 'spinrack_mark.dart';
 
 /// 76pt-wide iPad navigation rail — the tablet shell's default navigation.
 ///
@@ -47,9 +47,9 @@ class IconRail extends ConsumerWidget {
       child: Column(
         children: [
           SizedBox(height: MediaQuery.of(context).padding.top + 12),
-          // The Longbox mark, on its Ink tile — the same geometry that
+          // The SpinRack mark, on its Ink tile — the same geometry that
           // generates the app icon, so the two cannot drift.
-          LongboxMark(
+          SpinRackMark(
             size: 32,
             accent: accent,
             background: const Color(0xFF1B1720),

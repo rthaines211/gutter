@@ -21,7 +21,7 @@ void main() {
   });
 
   test('store identity and predictive back', () {
-    expect(manifest, contains('android:label="Gutter"'));
+    expect(manifest, contains('android:label="SpinRack"'));
     expect(manifest, contains('android:enableOnBackInvokedCallback="true"'));
     expect(File('android/app/build.gradle.kts').readAsStringSync(),
         contains('applicationId = "com.ryanhaines.gutter"'));

@@ -5,7 +5,7 @@
          Backup rules keep downloads and covers (GBs, re-fetchable) out of Auto Backup.
          enableOnBackInvokedCallback: predictive back (Android 13+). -->
     <application
-        android:label="Gutter"
+        android:label="SpinRack"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:networkSecurityConfig="@xml/network_security_config"
