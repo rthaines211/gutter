@@ -8,6 +8,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../config/app_theme.dart';
 import '../config/comic_style.dart';
 import '../config/layout_breakpoint.dart';
+import '../config/reading_estimate.dart';
 import '../config/scheme.dart';
 import '../models/series.dart';
 import '../services/mirror/library_view.dart' show splitCreators;
@@ -66,29 +67,21 @@ class SeriesDetailHeader extends ConsumerWidget {
     required this.progress,
   });
 
+  /// Whole-series reading time at the app's one pace ([kMinutesPerPage]).
+  /// Issues whose page count isn't known yet take the average of the known
+  /// ones, or [kTypicalIssuePages] when none is known.
   String _estimateReadTime(SeriesDetail detail) {
-    int totalPages = 0;
+    int knownPages = 0;
     int counted = 0;
     for (final issue in detail.issues) {
       if (issue.totalPages != null) {
-        totalPages += issue.totalPages!;
+        knownPages += issue.totalPages!;
         counted++;
       }
     }
-
-    int minutes;
-    if (counted > 0) {
-      final avgPages = totalPages / counted;
-      final estimatedTotal = (avgPages * detail.issueCount).round();
-      minutes = (estimatedTotal * 15 / 60).round(); // 15s per page
-    } else {
-      minutes = detail.issueCount * 12; // fallback: 12min/issue
-    }
-
-    if (minutes >= 60) {
-      return '~${minutes ~/ 60}h ${minutes % 60}m';
-    }
-    return '~${minutes}m';
+    final avgPages = counted > 0 ? knownPages / counted : kTypicalIssuePages;
+    final time = formatReadingTime((avgPages * detail.issueCount).round());
+    return time.isEmpty ? '' : '~$time';
   }
 
   /// Derives the series status caption from read progress.

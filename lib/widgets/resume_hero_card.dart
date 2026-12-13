@@ -78,10 +78,7 @@ List<TrustedChapter> trustedChapters(List<ComicInfoChapter> chapters) {
 }
 
 @visibleForTesting
-String timeLeftLabel(int pagesLeft) {
-  final minutes = (pagesLeft * kMinutesPerPage).ceil();
-  return minutes < 90 ? '$minutes MIN' : '${(minutes / 60).round()} HR';
-}
+String timeLeftLabel(int pagesLeft) => formatReadingTime(pagesLeft).toUpperCase();
 
 String _thousands(int n) =>
     n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
@@ -192,11 +189,11 @@ class ResumeHeroCard extends ConsumerWidget {
         ? (tablet
               ? (
                   'CH ${chIdx! + 1} OF ${chapters.length}',
-                  'P.${page + 1} · $left LEFT',
+                  left.isEmpty ? 'P.${page + 1}' : 'P.${page + 1} · $left LEFT',
                 )
               : ('CH ${chIdx! + 1}/${chapters.length}', left))
         : (tablet
-              ? ('PAGE ${page + 1} OF ${_thousands(total)}', '$left LEFT')
+              ? ('PAGE ${page + 1} OF ${_thousands(total)}', left.isEmpty ? '' : '$left LEFT')
               : ('${page + 1}/${_thousands(total)}', left));
 
     final (cellCount, cellCur) = progressCells(
