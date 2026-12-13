@@ -6,14 +6,22 @@ import '../config/flavor.dart';
 import '../config/comic_style.dart';
 import '../config/scheme.dart';
 import '../providers/accent_provider.dart';
+import '../providers/splash_covers_provider.dart';
 import 'spinrack_mark.dart';
 
 /// Cold-launch splash built from the SpinRack mark.
 ///
 /// The pole and base draw in, the three shelves open, then the rack turns
-/// once with its comics on and eases to a stop with the accent comic facing
-/// out, so the animation ends on the exact app icon (both paint with
-/// [SpinRackPainter]). The wordmark follows and the overlay fades out.
+/// once with its comics on and eases to a stop. The wordmark follows and the
+/// overlay fades out.
+///
+/// The comics are the reader's own covers when the device has some saved
+/// ([splashCoversProvider]): series being read first, so the rack stops with
+/// the most recent one facing out on the middle shelf, and it ends on those
+/// covers. With none saved yet (first launch, no server) it shows the drawn
+/// comics and ends on the exact app icon, accent comic facing out (both paint
+/// with [SpinRackPainter]). Covers that load after the comics appear fade in
+/// over the drawn ones.
 ///
 /// The app is built underneath from the first frame, so this never delays
 /// launch sync or the first screen. Taps on the overlay skip to the fade and
@@ -53,6 +61,15 @@ class _SpinRackSplashState extends ConsumerState<SpinRackSplash>
 
   bool _done = false;
   bool _started = false;
+
+  /// Where the run was ([_c] value) when the covers arrived.
+  double? _coversAt;
+
+  /// When the comics start to fade in.
+  static const _comicsStart = 0.18;
+
+  /// How long late covers take to fade in over the drawn comics, in run.
+  static const _coverFadeLength = 0.08;
 
   @override
   void didChangeDependencies() {
@@ -98,6 +115,8 @@ class _SpinRackSplashState extends ConsumerState<SpinRackSplash>
         children: [widget.child],
       );
     }
+    final covers = ref.watch(splashCoversProvider).value ?? const [];
+    if (covers.isNotEmpty) _coversAt ??= _c.value;
     final scheme = context.scheme;
     final accent = ref.watch(accentProvider).value ?? AppTheme.accent;
     final comic = ComicTokens.watch(ref, context, accent);
@@ -122,6 +141,12 @@ class _SpinRackSplashState extends ConsumerState<SpinRackSplash>
                   curve.transform(((t - a) / (b - a)).clamp(0.0, 1.0));
 
               final word = iv(0.66, 0.80, Curves.easeOut);
+              // Covers in by the time the comics appear come in with them;
+              // later ones fade in over the drawn comics.
+              final coversAt = _coversAt;
+              final coverFade = coversAt == null || coversAt <= _comicsStart
+                  ? 1.0
+                  : ((t - coversAt) / _coverFadeLength).clamp(0.0, 1.0);
               // Whatever is on screen owns the taps: the splash swallows them
               // (a tap skips to the fade) until the fade starts.
               return IgnorePointer(
@@ -146,10 +171,12 @@ class _SpinRackSplashState extends ConsumerState<SpinRackSplash>
                                   iv(0.11, 0.29, Curves.easeOutBack),
                                   iv(0.14, 0.32, Curves.easeOutBack),
                                 ],
-                                comics: iv(0.18, 0.34, Curves.easeOut),
+                                comics: iv(_comicsStart, 0.34, Curves.easeOut),
                                 spin: _spinAt(t),
                                 accent: accent,
                                 rack: rack,
+                                covers: covers,
+                                coverFade: coverFade,
                               ),
                             ),
                             SizedBox(height: tablet ? 0 : 18),

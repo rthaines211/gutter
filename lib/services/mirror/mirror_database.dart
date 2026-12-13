@@ -616,6 +616,31 @@ class MirrorDatabase extends _$MirrorDatabase {
                 t.coverSyncedAt.equalsExp(t.updatedAt).not()))
           .get();
 
+  /// Series ids for the start-up rack, most relevant first: series with a
+  /// comic in progress (most recently read first), then other series read
+  /// before (most recently read first), then the newest added. The caller
+  /// keeps the ones whose cover file is on the device.
+  Future<List<String>> recentSeriesIds({int limit = 60}) async {
+    final rows = await customSelect('''
+      SELECT s.id AS id,
+        MAX(CASE WHEN p.current_page < p.total_pages THEN p.updated_at END)
+          AS reading_at,
+        MAX(p.updated_at) AS read_at,
+        COALESCE(json_extract(s.payload, '\$.created_at'), s.updated_at)
+          AS added_at
+      FROM series_rows s
+      LEFT JOIN issue_rows i ON i.series_id = s.id
+      LEFT JOIN progress_rows p ON p.comic_id = i.id
+      GROUP BY s.id
+      ORDER BY reading_at IS NULL, reading_at DESC,
+               read_at IS NULL, read_at DESC,
+               added_at DESC, s.id
+      LIMIT ?
+    ''', variables: [Variable.withInt(limit)],
+        readsFrom: {seriesRows, issueRows, progressRows}).get();
+    return [for (final r in rows) r.read<String>('id')];
+  }
+
   Future<void> markCoverSynced(String seriesId, String updatedAt) =>
       (update(seriesRows)..where((t) => t.id.equals(seriesId)))
           .write(SeriesRowsCompanion(coverSyncedAt: Value(updatedAt)));

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -78,6 +79,15 @@ class SpinRackPainter extends CustomPainter {
   /// Opacity of the comics, 0 to 1.
   final double comics;
 
+  /// Real covers to put on the rack in place of the drawn comics, most
+  /// relevant first: the first faces out on the middle shelf, then the front
+  /// of the other shelves, then outwards round the rack ([coverSlots]). Slots
+  /// past the end keep their drawn comic. Empty paints the plain mark.
+  final List<ui.Image> covers;
+
+  /// How far the covers have faded in over the drawn comics, 0 to 1.
+  final double coverFade;
+
   const SpinRackPainter({
     required this.accent,
     required this.rack,
@@ -85,7 +95,21 @@ class SpinRackPainter extends CustomPainter {
     this.pole = 1,
     this.shelves = const [1, 1, 1],
     this.comics = 1,
+    this.covers = const [],
+    this.coverFade = 1,
   });
+
+  /// The order covers fill the rack, as (shelf, slot): the middle shelf's
+  /// front slot (where the accent comic sits), the other shelves' front slots,
+  /// then each ring of slots outwards from the front, alternating sides, so
+  /// the first covers are the ones facing out when the rack stops.
+  static final List<(int, int)> coverSlots = [
+    for (final slot in const [0, 1, 9, 2, 8, 3, 7, 4, 6, 5])
+      for (final shelf in const [accentShelf, 0, 2]) (shelf, slot),
+  ];
+
+  /// Aspect (width / height) of a comic facing out.
+  static const _frontAspect = 20 / 27;
 
   /// The grid the geometry is authored on.
   static const grid = 120.0;
@@ -124,6 +148,10 @@ class SpinRackPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final k = size.width / grid;
+    final coverAt = <(int, int), ui.Image>{
+      for (var i = 0; i < covers.length && i < coverSlots.length; i++)
+        coverSlots[i]: covers[i],
+    };
     final wire = Paint()
       ..color = rack
       ..style = PaintingStyle.stroke
@@ -162,18 +190,26 @@ class SpinRackPainter extends CustomPainter {
         final w = _lerpKeys(_width, a);
         final cx = 60 + _lerpKeys(_offset, a) * (f.deg < 0 ? -1 : 1);
         final isAccent = s == accentShelf && f.slot == 0;
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(
-              (cx - w / 2) * k,
-              (_lerpKeys(_top, a) + dy) * k,
-              w * k,
-              _lerpKeys(_height, a) * k,
-            ),
-            Radius.circular(_lerpKeys(_radius, a) * k),
+        final box = RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            (cx - w / 2) * k,
+            (_lerpKeys(_top, a) + dy) * k,
+            w * k,
+            _lerpKeys(_height, a) * k,
           ),
-          Paint()..color = (isAccent ? accent : rack).withValues(alpha: alpha),
+          Radius.circular(_lerpKeys(_radius, a) * k),
         );
+        final cover = coverAt[(s, f.slot)];
+        final fade = cover == null ? 0.0 : coverFade.clamp(0.0, 1.0);
+        if (fade < 1) {
+          canvas.drawRRect(
+            box,
+            Paint()
+              ..color = (isAccent ? accent : rack)
+                  .withValues(alpha: alpha * (1 - fade)),
+          );
+        }
+        if (cover != null && fade > 0) _drawCover(canvas, box, cover, alpha * fade);
       }
 
       // The far half of the shelf sits behind every comic but the one
@@ -215,6 +251,32 @@ class SpinRackPainter extends CustomPainter {
     }
   }
 
+  /// Paints [cover] into a comic's box. The cover is cropped to a front-facing
+  /// comic's shape (top kept, where the title is) and squeezed into narrower
+  /// boxes, so a turned comic reads as a cover seen at an angle.
+  static void _drawCover(Canvas canvas, RRect box, ui.Image cover, double alpha) {
+    final iw = cover.width.toDouble();
+    final ih = cover.height.toDouble();
+    final Rect src;
+    if (iw / ih > _frontAspect) {
+      final w = ih * _frontAspect;
+      src = Rect.fromLTWH((iw - w) / 2, 0, w, ih);
+    } else {
+      src = Rect.fromLTWH(0, 0, iw, iw / _frontAspect);
+    }
+    canvas.save();
+    canvas.clipRRect(box);
+    canvas.drawImageRect(
+      cover,
+      src,
+      box.outerRect,
+      Paint()
+        ..color = Color.fromRGBO(255, 255, 255, alpha)
+        ..filterQuality = FilterQuality.medium,
+    );
+    canvas.restore();
+  }
+
   @override
   bool shouldRepaint(SpinRackPainter old) =>
       old.accent != accent ||
@@ -222,6 +284,8 @@ class SpinRackPainter extends CustomPainter {
       old.spin != spin ||
       old.pole != pole ||
       old.comics != comics ||
+      old.coverFade != coverFade ||
+      !identical(old.covers, covers) ||
       !_sameList(old.shelves, shelves);
 
   static bool _sameList(List<double> a, List<double> b) {
