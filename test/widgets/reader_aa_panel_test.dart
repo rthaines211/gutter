@@ -186,6 +186,31 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('Thumb tap zones add the holding hand; Left mirrors them', (t) async {
+    Future<void> openMore() async {
+      await t.ensureVisible(find.text('More reader settings'));
+      await t.tap(find.text('More reader settings'));
+      await t.pump();
+      await t.scrollUntilVisible(find.text('Page turn'), 200);
+    }
+
+    await pump(t);
+    await openMore();
+    expect(find.text('Holding hand'), findsNothing);
+
+    await t.pumpWidget(const SizedBox()); // a fresh panel, collapsed again
+    await pump(t, settings: const ReaderSettings(tapZoneLayout: 'thumb'));
+    await openMore();
+    expect(find.text('Holding hand'), findsOneWidget);
+    final left = find.descendant(
+        of: find.byKey(const Key('settings.thumbHand')), matching: find.text('Left'));
+    await t.ensureVisible(left);
+    await t.tap(left);
+    expect(changed?.thumbHand, 'left');
+    expect(changed?.tapZoneLayout, 'thumb');
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('rebuild with the same settings object keeps earlier edits', (
     t,
   ) async {

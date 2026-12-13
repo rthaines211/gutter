@@ -12,13 +12,15 @@ Future<void> _pump(
   required VoidCallback onDismiss,
   String layout = 'standard',
   bool rtl = false,
+  bool leftHand = false,
   ThemeData? theme,
 }) async {
   await tester.pumpWidget(ProviderScope(
     child: MaterialApp(
       theme: theme,
       home: Scaffold(
-        body: TapZoneOnboarding(onDismiss: onDismiss, layout: layout, rtl: rtl),
+        body: TapZoneOnboarding(
+            onDismiss: onDismiss, layout: layout, rtl: rtl, leftHand: leftHand),
       ),
     ),
   ));
@@ -68,6 +70,19 @@ void main() {
     final mid = tester.getSize(find.byType(Scaffold)).width / 2;
     expect(tester.getCenter(find.text('Next Page')).dx, lessThan(mid));
     expect(tester.getCenter(find.text('Previous Page')).dx, greaterThan(mid));
+  });
+
+  testWidgets('thumb: zones sit on the held edge and the hint points to the hold', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await _pump(tester, onDismiss: () {}, layout: 'thumb');
+    final mid = tester.getSize(find.byType(Scaffold)).width / 2;
+    expect(tester.getCenter(find.text('Next Page')).dx, greaterThan(mid));
+    expect(find.text('Hold the page for controls'), findsOneWidget);
+    expect(find.text('Swipe up for controls'), findsNothing);
+
+    await _pump(tester, onDismiss: () {}, layout: 'thumb', leftHand: true);
+    expect(tester.getCenter(find.text('Next Page')).dx, lessThan(mid));
+    expect(tester.getCenter(find.text('Previous Page')).dx, lessThan(mid));
   });
 
   testWidgets('RTL leaves the thumb strip (back/forward) alone', (tester) async {

@@ -22,6 +22,7 @@ import '../widgets/page_reader.dart';
 import '../widgets/scroll_reader.dart';
 import '../widgets/tap_zone_overlay.dart';
 import '../widgets/tap_zone_onboarding.dart';
+import '../widgets/one_hand_menu.dart';
 import '../widgets/reader_toolbar.dart';
 import '../providers/rail_side_provider.dart';
 import '../services/page_prefetcher.dart';
@@ -203,6 +204,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   /// iPad popover or the phone bottom sheet. One flag rather than two so the
   /// tune button's highlight cannot disagree with what is on screen.
   bool _quickSettingsOpen = false;
+
+  /// One-handed controls are open; where the thumb pressed for them.
+  Offset? _oneHandAt;
   bool _moreOpen = false;
   Route<void>? _moreRoute;
 
@@ -1082,8 +1086,53 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   /// Long-press swaps a popped-out balloon with the next. It does not clip a
   /// panel: a thumb resting on the page while carrying the iPad set that off.
   /// Clipping is ⋯ → Clip a panel (the armed tap) only.
+  ///
+  /// With the one-handed Thumb layout it opens the thumb's controls instead,
+  /// balloon steps included. A resting thumb can open them too, which is why
+  /// they act only on a tap and close on a tap anywhere else; the other
+  /// layouts keep the long press to balloons.
   void _handleLongPress(ReaderSettings settings, Offset pos) {
+    if (settings.tapZoneLayout == 'thumb' && settings.readingMode == 'page') {
+      _openOneHandMenu(pos);
+      return;
+    }
     _handleBubbleLongPress(settings);
+  }
+
+  // ponytail: one-handed reading is free. A Pro gate would go here, the
+  // one place the menu opens (and on the Thumb option in ControlsGroup).
+  void _openOneHandMenu(Offset pos) {
+    hideChrome();
+    setState(() => _oneHandAt = pos);
+  }
+
+  void _closeOneHandMenu() {
+    if (_oneHandAt != null) setState(() => _oneHandAt = null);
+  }
+
+  /// The menu's Panels button: guided zoom on or off. Turning it on is
+  /// gated as the Aa panel's ZOOM row is (Pro, or a free trial issue).
+  void _toggleOneHandPanels(ReaderSettings settings) {
+    _closeOneHandMenu();
+    if (settings.zoomMode != 'off') {
+      _saveSettings(settings.copyWith(zoomMode: 'off'), settings);
+      return;
+    }
+    if (!ref.read(proProvider) &&
+        !zoomTrialCovers(ref.read(sharedPrefsProvider), _comicId)) {
+      showProSheet(context, reason: zoomTrialOver);
+      return;
+    }
+    _saveSettings(settings.copyWith(zoomMode: 'panels'), settings);
+  }
+
+  void _openSettingsFromMenu(ReaderSettings settings) {
+    _closeOneHandMenu();
+    if (LayoutBreakpoint.isTablet(context)) {
+      setState(() => _quickSettingsOpen = true);
+    } else {
+      _showQuickSettings(context, settings);
+    }
   }
 
   bool _handleBubbleLongPress(ReaderSettings settings) {
@@ -2473,6 +2522,8 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
             readerState.currentPage < readerState.info!.pageCount)
           TapZoneOverlay(
             layout: settings.tapZoneLayout,
+            leftHand: settings.leftHand,
+            compact: !isTablet,
             onLeft: () => _handleLeft(settings),
             onRight: () => _handleRight(settings),
             onBack: _handleVolumeDown,
@@ -2511,6 +2562,8 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
             accent: accent,
             layout: settings.tapZoneLayout,
             rtl: isRtl,
+            leftHand: settings.leftHand,
+            compact: !isTablet,
             onDismiss: () => setState(() => _showOnboarding = false),
           )
         else if (_peekZones)
@@ -2520,6 +2573,8 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
               accent: accent,
               layout: settings.tapZoneLayout,
               rtl: isRtl,
+              leftHand: settings.leftHand,
+              compact: !isTablet,
               onDismiss: () => setState(() => _peekZones = false),
             ),
           ),
@@ -2701,6 +2756,37 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
           ),
         ],
 
+        // One-handed controls, over everything: they own the screen until a
+        // button or the dimmed page is tapped.
+        if (_oneHandAt case final at? when pageCount > 0)
+          Positioned.fill(
+            child: OneHandMenu(
+              anchor: at,
+              currentPage: readerState.currentPage.clamp(0, pageCount - 1),
+              totalPages: pageCount,
+              pageUrlBuilder: (p) => client.pageUrl(_comicId, p),
+              localPagesPath: _localPagesPath,
+              accent: accent,
+              panelsOn: ref.read(isCustomSourceProvider) || onDevicePanels
+                  ? settings.zoomMode != 'off'
+                  : null,
+              onPanels: () => _toggleOneHandPanels(settings),
+              onBack: () {
+                _closeOneHandMenu();
+                _handleVolumeDown();
+              },
+              onSettings: () => _openSettingsFromMenu(settings),
+              onClose: () {
+                _closeOneHandMenu();
+                _exitReader();
+              },
+              onJump: (page) {
+                _closeOneHandMenu();
+                _jumpToPage(page);
+              },
+              onDismiss: _closeOneHandMenu,
+            ),
+          ),
       ],
     );
 
