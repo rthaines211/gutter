@@ -15,6 +15,10 @@ import '../services/chrome_gesture_policy.dart';
 /// Reader state is passed as getters so it's read at gesture time.
 class TapZoneOverlay extends StatefulWidget {
   final String layout;
+  /// 'thumb' layout only: held in the left hand, so its zones mirror.
+  final bool leftHand;
+  /// 'thumb' layout only: phone-sized zones (the thumb reaches the lower half).
+  final bool compact;
   final VoidCallback? onLeft;
   final VoidCallback? onRight;
   final VoidCallback? onBack;
@@ -31,6 +35,8 @@ class TapZoneOverlay extends StatefulWidget {
   const TapZoneOverlay({
     super.key,
     required this.layout,
+    this.leftHand = false,
+    this.compact = false,
     this.onLeft,
     this.onRight,
     this.onBack,
@@ -62,6 +68,8 @@ class _TapZoneOverlayState extends State<TapZoneOverlay> {
       chromeVisible: visible,
       scrollMode: widget.scrollMode(),
       offStep: widget.offStep(),
+      leftHand: widget.leftHand,
+      compact: widget.compact,
     )) {
       case ChromeTapResult.left:
         widget.onLeft?.call();

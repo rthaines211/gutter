@@ -6,6 +6,10 @@ class ReaderSettings {
   final String readingDirection;
   final String theme;
   final String tapZoneLayout;
+  /// 'right' | 'left': the hand holding the device in the one-handed
+  /// 'thumb' layout; its zones and long-press menu sit on that side.
+  final String thumbHand;
+  bool get leftHand => thumbHand == 'left';
   /// 'off' | 'panels' | 'bubbles'.
   final String zoomMode;
   /// Panels mode: darken the page around the current panel.
@@ -24,6 +28,7 @@ class ReaderSettings {
     this.readingDirection = 'ltr',
     this.theme = 'black',
     this.tapZoneLayout = 'standard',
+    this.thumbHand = 'right',
     this.zoomMode = 'off',
     this.panelDim = false,
     this.sleepTimerMin = 15,
@@ -53,6 +58,7 @@ class ReaderSettings {
       readingDirection: json['reading_direction'] as String? ?? 'ltr',
       theme: json['theme'] as String? ?? 'black',
       tapZoneLayout: tapZoneLayout,
+      thumbHand: json['thumb_hand'] == 'left' ? 'left' : 'right',
       zoomMode: zoomMode,
       panelDim: json['panel_dim'] as bool? ?? false,
       sleepTimerMin: snapStartingMin(json['sleep_timer_min'] as int? ?? 0),
@@ -76,6 +82,7 @@ class ReaderSettings {
       'theme': theme,
       'tap_zone_layout': tapZoneLayout,
       'tap_zones': tapZoneLayout != 'disabled',
+      'thumb_hand': thumbHand,
       'zoom_mode': zoomMode,
       'panel_dim': panelDim,
       'bubble_zoom': bubbleZoom,
@@ -94,6 +101,7 @@ class ReaderSettings {
     String? readingDirection,
     String? theme,
     String? tapZoneLayout,
+    String? thumbHand,
     String? zoomMode,
     bool? panelDim,
     int? sleepTimerMin,
@@ -109,6 +117,7 @@ class ReaderSettings {
       readingDirection: readingDirection ?? this.readingDirection,
       theme: theme ?? this.theme,
       tapZoneLayout: tapZoneLayout ?? this.tapZoneLayout,
+      thumbHand: thumbHand ?? this.thumbHand,
       zoomMode: zoomMode ?? this.zoomMode,
       panelDim: panelDim ?? this.panelDim,
       sleepTimerMin: sleepTimerMin ?? this.sleepTimerMin,

@@ -60,6 +60,19 @@ void main() {
     return c;
   }
 
+  test('the holding hand stays on the device, past a server that drops it', () async {
+    final c = make(online: true);
+    final s = await c.read(settingsProvider.future);
+    await c.read(settingsProvider.notifier)
+        .save(s.copyWith(tapZoneLayout: 'thumb', thumbHand: 'left'));
+    // The Gutter server stores the layout but has no column for the hand.
+    server = {...server}..remove('thumb_hand');
+
+    final next = await make(online: true).read(settingsProvider.future);
+    expect(next.tapZoneLayout, 'thumb');
+    expect(next.thumbHand, 'left');
+  });
+
   test('offline launch uses the last settings seen online', () async {
     await make(online: true).read(settingsProvider.future);
     final s = await make(online: false).read(settingsProvider.future);

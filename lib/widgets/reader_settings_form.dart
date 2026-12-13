@@ -406,6 +406,17 @@ class ControlsGroup extends StatelessWidget {
           accent: accent,
           onChanged: (v) => onChanged(settings.copyWith(tapZoneLayout: v)),
         ),
+        // One-handed: which side the zones and the long-press menu sit on.
+        if (settings.tapZoneLayout == 'thumb')
+          SettingsSegRow(
+            key: const Key('settings.thumbHand'),
+            label: 'Holding hand',
+            options: const ['Right', 'Left'],
+            values: const ['right', 'left'],
+            selected: settings.thumbHand,
+            accent: accent,
+            onChanged: (v) => onChanged(settings.copyWith(thumbHand: v)),
+          ),
         SettingsToggleRow(
           label: 'Volume keys',
           sub: 'Hardware buttons for page turns',

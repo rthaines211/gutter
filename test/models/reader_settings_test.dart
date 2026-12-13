@@ -31,6 +31,19 @@ void main() {
       expect(ReaderSettings.fromJson({'zoom_mode': 'sideways'}).zoomMode, 'off');
     });
 
+    test('thumbHand defaults right, round-trips, and reads junk as right', () {
+      expect(const ReaderSettings().thumbHand, 'right');
+      expect(const ReaderSettings().leftHand, isFalse);
+      final json = const ReaderSettings(tapZoneLayout: 'thumb', thumbHand: 'left').toJson();
+      expect(json['thumb_hand'], 'left');
+      final back = ReaderSettings.fromJson(json);
+      expect(back.tapZoneLayout, 'thumb');
+      expect(back.leftHand, isTrue);
+      expect(ReaderSettings.fromJson({'thumb_hand': 'both'}).thumbHand, 'right');
+      expect(ReaderSettings.fromJson({}).thumbHand, 'right');
+      expect(const ReaderSettings().copyWith(thumbHand: 'left').thumbHand, 'left');
+    });
+
     test('pageFit defaults to fitScreen', () {
       const settings = ReaderSettings();
       expect(settings.pageFit, 'fitScreen');
