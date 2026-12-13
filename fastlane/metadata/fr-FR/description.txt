@@ -1,4 +1,4 @@
-Gutter est un lecteur pour les comics que vous possédez déjà : des fichiers CBZ sur votre iPhone ou iPad, ou la bibliothèque de votre propre serveur Komga, Kavita, OPDS ou Gutter. La lecture, l'import de fichiers et la synchronisation de la progression sont gratuits. Pro est un achat unique, jamais un abonnement.
+SpinRack est un lecteur pour les comics que vous possédez déjà : des fichiers CBZ sur votre iPhone ou iPad, ou la bibliothèque de votre propre serveur Komga, Kavita, OPDS ou Gutter. La lecture, l'import de fichiers et la synchronisation de la progression sont gratuits. Pro est un achat unique, jamais un abonnement.
 
 ESSAYEZ EN QUELQUES SECONDES
 Pas encore de comics ? Touchez « Try a sample comic » sur le premier écran et commencez à lire. Vous avez des fichiers CBZ ? Touchez « Import comics from Files » et choisissez-les. Aucun compte, rien à configurer.
@@ -23,7 +23,7 @@ VOTRE BIBLIOTHÈQUE
 • Files de lecture pour prévoir vos prochaines lectures
 • Votre bibliothèque reste consultable quand le serveur est injoignable
 
-GUTTER PRO
+SpinRack Pro
 Un seul achat couvre toutes les versions futures. Jamais d'abonnement.
 • Zoom guidé : parcourez une page case par case, ainsi que les doubles pages. Les cases sont détectées sur votre appareil, donc cela fonctionne aussi avec Komga et Kavita. Votre premier comic s'ouvre avec le zoom guidé activé. Il est gratuit dans vos 3 premiers comics, doubles pages comprises
 • Téléchargements hors ligne : emportez les numéros de votre serveur avec vous. Vos 3 premiers téléchargements sont gratuits
@@ -31,6 +31,8 @@ Un seul achat couvre toutes les versions futures. Jamais d'abonnement.
 • Statistiques de lecture : pages par jour, séries de jours consécutifs et plus encore, avec une carte à partager. La carte montre vos chiffres, jamais ce que vous lisez
 
 CONFIDENTIALITÉ
-Gutter ne collecte rien. Pas de compte, pas d'outils d'analyse, pas de publicité, pas de pistage. L'app ne communique qu'avec les serveurs que vous ajoutez.
+SpinRack ne collecte rien. Pas de compte, pas d'outils d'analyse, pas de publicité, pas de pistage. L'app ne communique qu'avec les serveurs que vous ajoutez.
 
-Gutter ne vend aucun comic. À part l'exemple gratuit, il vous faut vos propres fichiers CBZ, ou votre propre serveur Komga, Kavita, OPDS ou Gutter. Le serveur Gutter est gratuit et open source : github.com/rthaines211/gutter-server
+SpinRack ne vend aucun comic. À part l'exemple gratuit, il vous faut vos propres fichiers CBZ, ou votre propre serveur Komga, Kavita, OPDS ou Gutter. Le serveur Gutter est gratuit et open source : github.com/rthaines211/gutter-server
+
+SpinRack s'appelait Gutter avant la version 1.0.9.

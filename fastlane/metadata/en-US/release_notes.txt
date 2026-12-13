@@ -1,1 +1,5 @@
-New: guided zoom is now free in your first 3 comics, two-page spreads included, and your first 3 downloads from your server are free too. Gutter Pro is still one purchase, never a subscription.
+Gutter is now SpinRack, with a new icon. Same app: your library, progress, downloads and Pro carry over.
+
+New: one-handed reading. In the reader, open Aa > More, set Tap zones to Thumb and pick your hand. Long-press the page for Back, Panels, Pages and Settings right under your thumb.
+
+The start-up screen now shows covers from your own library.

@@ -1,1 +1,5 @@
-Nuevo: el zoom guiado ahora es gratis en tus primeros 3 cómics, páginas dobles incluidas, y tus primeras 3 descargas de tu servidor también. Gutter Pro sigue siendo una sola compra, nunca una suscripción.
+Gutter ahora se llama SpinRack y tiene un ícono nuevo. Es la misma app: tu biblioteca, tu progreso, tus descargas y Pro se conservan.
+
+Nuevo: lectura con una mano. En el lector, abre Aa > More, pon Tap zones en Thumb y elige tu mano. Mantén presionada la página para ver Back, Panels, Pages y Settings bajo tu pulgar.
+
+La pantalla de inicio ahora muestra portadas de tu propia biblioteca.

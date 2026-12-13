@@ -1,16 +1,17 @@
-# Gutter
+# SpinRack
 
 A comic reader for iPad and iPhone for self-hosted comic libraries. Built with
 Flutter. An Android build is in preparation.
 
-[Gutter on the App Store](https://apps.apple.com/us/app/gutter-comic-reader/id6831270255)
+[SpinRack on the App Store](https://apps.apple.com/app/id6831270255). SpinRack was
+called Gutter before version 1.0.9; the repository keeps the old name.
 
 - Connects to [Komga](https://komga.org), [Kavita](https://www.kavitareader.com)
   (0.9+) or the [Gutter server](https://github.com/rthaines211/gutter-server),
   with two-way progress sync
 - Local-first library mirror, so the library and reading progress work offline
 - Fit modes, page or vertical scroll, left-to-right or right-to-left
-- Gutter Pro (one-time purchase): offline downloads, guided zoom panel by
+- SpinRack Pro (one-time purchase): offline downloads, guided zoom panel by
   panel and through two-page spreads, more than one server, reading stats.
   Panels are found on the device, so guided zoom works with Komga and Kavita
 
