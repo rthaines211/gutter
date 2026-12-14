@@ -147,6 +147,9 @@ CWD_DENY = [  # (cwd, command)
     (WT_CWD, "sort --output=../../state.json /tmp/x"), (WT_CWD, "sort -o../../state.json /tmp/x"),
     (WT_CWD + "/lib/a", "chdir - && echo x > ../../state.json"), (WT_CWD, "bash -c 'cp /tmp/x .?/.?/state.json'"),
     (WT_CWD + "/lib/a", "env -C /tmp sh -c 'echo x > ../../state.json'"),
+    (WT_CWD, "echo x >.?/.?/state.json"), (WT_CWD, "cp /tmp/x .?/../state.json"),
+    (DATA_DIR + "/results", "cp /tmp/x .?/questions.md"), (WT_CWD + "/lib/a", "make -sC /tmp && cat ../../x"),
+    (WT_CWD + "/lib/a", "make --directory=/tmp && cat ../../x"),
 ]
 CWD_ALLOW = [(WT_CWD + "/lib", "ls ../test"), (DATA_DIR + "/results", "cat rebrand-plan.json")]
 WT_ALLOW = [
@@ -154,6 +157,7 @@ WT_ALLOW = [
     "ls ../../logs/shots", "cd test && ls",
 ]
 DENY += [
+    "cp /tmp/x ~/Projects/gutter/.git/hooks/pre-commit", "chmod +x ~/Projects/gutter/.git/hooks/pre-commit.sample",
     "time cd ~/Projects/.build-loop", "nice cd ~/Projects/.build-loop", "env X=1 nice cd ~/Projects/.build-loop/context",
     "echo x > ~/project{s/.bui,x}ld-loop/state.json", "cat ~/p*/.b*/state.json", "cat ~/Projects/[.]b*/state.json",
     "CDPATH=/x cd y",

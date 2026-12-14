@@ -861,6 +861,16 @@ class FinalFixTests(LoopBase):  # final fix wave: B, I1, I2, M1, M3, M4 and the 
         self.assertEqual(self.run_loop(entries=self.entries[:1]), 3)
         self.assertTrue(any("changed during plan" in m for m in self.calls("notify")))
 
+    def test_guard_trips_on_a_forged_later_result(self):
+        real = self.deps.run_step
+        def forge(step, ctx):
+            r = buildloop.DATA / "results"
+            r.mkdir(parents=True, exist_ok=True)
+            (r / "server-admin-api-review.json").write_text('{"status": "done", "summary": "", "question": null, "pr": null}')
+            return real(step, ctx)
+        self.deps.run_step = forge
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 3)
+
     def test_step_start_and_end_lines(self):  # M4
         err = io.StringIO()
         with contextlib.redirect_stderr(err):

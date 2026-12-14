@@ -39,7 +39,9 @@
       "Edit(//Users/ryanhaines/Projects/.build-loop/bin/**)",
       "Edit(//Users/ryanhaines/Projects/.build-loop/githooks/**)",
       "Edit(//Users/ryanhaines/Projects/gutter/.git/worktrees/**)",
-      "Edit(//Users/ryanhaines/Projects/gutter-server/.git/worktrees/**)"
+      "Edit(//Users/ryanhaines/Projects/gutter-server/.git/worktrees/**)",
+      "Edit(//Users/ryanhaines/Projects/gutter/.git/hooks/**)",
+      "Edit(//Users/ryanhaines/Projects/gutter-server/.git/hooks/**)"
     ]
   }
 }

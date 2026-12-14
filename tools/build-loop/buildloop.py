@@ -57,11 +57,12 @@ def guard(before, after, step):
         raise GuardTripped(f"default branch moved during {step}: {before[:8]} -> {after[:8]}")
 
 
-def fingerprint():
-    """Hash of everything a step must not change: the loop's data except worktrees/results/logs, the loop's
-    own code, and both repos' git config. The local twin of guard(): it stops a step that got past bash_guard."""
+def fingerprint(own_result=None):
+    """Hash of everything a step must not change: the loop's data except worktrees/logs and the step's own
+    result file, the loop's own code, and both repos' git config and hooks. The local twin of guard(): it
+    stops a step that got past bash_guard. An unreadable file raises GuardTripped."""
     h = hashlib.sha256()
-    roots = [(DATA, ("worktrees", "results", "logs")), (HERE, ("__pycache__", "qa-artifacts"))]
+    roots = [(DATA, ("worktrees", "logs")), (HERE, ("__pycache__", "qa-artifacts"))]
     roots += [(REPO_PATHS[r] / ".git", ()) for r in REPOS]
     for root, skip in roots:
         if not root.exists():
@@ -71,19 +72,31 @@ def fingerprint():
             if rel == Path("."):
                 dirs[:] = [x for x in dirs if x not in skip]
             if root.name == ".git":  # config files only: refs and objects change on every commit
-                dirs[:] = [x for x in dirs if x in ("worktrees",) or rel.parts[:1] == ("worktrees",)]
-                files = [f for f in files if f in ("config", "config.worktree")]
+                dirs[:] = [x for x in dirs if x in ("worktrees", "hooks") or rel.parts[:1] in (("worktrees",), ("hooks",))]
+                if rel.parts[:1] != ("hooks",):
+                    files = [f for f in files if f in ("config", "config.worktree")]
             for f in sorted(files):
                 fp = Path(d) / f
+                if own_result and fp == own_result:
+                    continue
                 h.update(str(fp).encode())
+                try:
+                    h.update(str(fp.lstat().st_mode).encode())
+                except OSError as err:
+                    raise GuardTripped(f"cannot read {fp}: {err}")
                 if fp.is_symlink():
                     h.update(os.readlink(fp).encode())
-                elif root.name == ".git":  # a step's own push/PR adds branch.claude/<x>.* entries: those are fine
+                elif root.name == ".git" and rel.parts[:1] != ("hooks",):  # a step's push/PR adds branch.claude/<x>.*
                     out = subprocess.run(["git", "config", "--file", str(fp), "--list"], capture_output=True, text=True)
                     keep = "".join(l for l in out.stdout.splitlines(True) if not l.startswith("branch.claude/"))
-                    h.update(keep.encode() if out.returncode == 0 else fp.read_bytes())  # unparsable: raw bytes
+                    if out.returncode != 0:
+                        raise GuardTripped(f"cannot parse {fp}")
+                    h.update(keep.encode())
                 else:
-                    h.update(fp.read_bytes())
+                    try:
+                        h.update(fp.read_bytes())
+                    except OSError as err:
+                        raise GuardTripped(f"cannot read {fp}: {err}")
             dirs.sort()
     return h.hexdigest()
 
@@ -476,7 +489,7 @@ def _run(state, e, step, deps):
     r = _read_result(path)
     if not (r and r["status"] == "done"):
         before = {repo: deps.remote_head(repo) for repo in REPOS}  # both: macos-target builds from both repos
-        files_before = fingerprint()
+        files_before = fingerprint(path)
         t0 = time.monotonic()
         print(f"build-loop: {e.id} {step} started", file=sys.stderr)
         r = deps.run_step(step, _ctx(state, e))
@@ -485,10 +498,10 @@ def _run(state, e, step, deps):
         try:
             for repo in REPOS:
                 guard(before[repo], deps.remote_head(repo), f"{step} ({repo})")
-            if fingerprint() != files_before:
-                raise GuardTripped(f"the loop's own files or git config changed during {step}")
-        except GuardTripped:
-            path.unlink(missing_ok=True)  # never resume a step that ran while main moved
+            if fingerprint(path) != files_before:
+                raise GuardTripped(f"the loop's own files, results or git config/hooks changed during {step}")
+        except BaseException:
+            path.unlink(missing_ok=True)  # never resume a step whose after-checks didn't pass
             raise
     if r["status"] == "needs-ryan":
         state["status"] = "needs-ryan"

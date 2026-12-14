@@ -20,7 +20,7 @@ REFSPEC = re.compile(r"^((?i:HEAD):)?(refs/heads/)?claude/[A-Za-z0-9._/-]+$")
 CHAIN = re.compile(r"[;&|\n`(){}]|\$\(")
 WRITE_WORDS = re.compile(r"\b(rm|mv|cp|tee|touch|mkdir|rsync|ditto|cd)\b|>|sed -i", re.I)
 SELF = ("tools/build-loop", ".build-loop/state.json", ".build-loop/questions.md", ".build-loop/context",
-        ".build-loop/githooks", "config.worktree", ".git/worktrees", ".git/config", "bash_guard",
+        ".build-loop/githooks", "config.worktree", ".git/worktrees", ".git/config", ".git/hooks", "bash_guard",
         "buildloop_hook", ".claude/settings")  # lowercase: matched against norm()
 GH_DENY = re.compile(r"\bgh\s+(repo\s+(edit|delete|rename)|ruleset|release|secret|auth\s+token)\b"
                      r"|\bgh\s+auth\s+status\b.*(--show-token|\s-[a-z]*t)"
@@ -41,7 +41,7 @@ CMD_WORD = re.compile(r"^\s*(?:[A-Za-z_][A-Za-z0-9_]*=(?:\"[^\"]*\"|'[^']*'|\S)*
 GH_OK = {("pr", w) for w in ("create", "view", "checks", "comment", "list", "diff", "ready", "edit", "status")} | {
     ("auth", "status"), ("run", "view"), ("run", "list"), ("issue", "view"), ("issue", "list"), ("repo", "view")}
 READ_CMDS = {"cat", "head", "tail", "less", "grep", "wc", "ls", "file", "stat", "diff"}
-GIT_FILES = re.compile(r"\.gitconfig|\.config/git|\.git/config|\.git/worktrees/|config\.worktree")  # DD: hooksPath lives there
+GIT_FILES = re.compile(r"\.gitconfig|\.config/git|\.git/config|\.git/worktrees/|\.git/hooks|config\.worktree")  # DD: hooksPath lives there
 
 
 def push_allowed(cmd):
@@ -231,11 +231,11 @@ def escapes(cmd, cwd):
     toks = re.findall(r"[^\s<>|;&()]+", flat)
     if any(re.search(r"[$`{]", t) and re.search(r"[./]", t) for t in toks):
         return True
-    if re.search(r"(^|/)\.[^/\s]*[?*\[]", flat, re.M) or re.search(r"[^\s/=]\.\./", flat):  # .?/ globs, -o../x
+    if re.search(r"(^|[\s/=,:<>|;&()])\.[^/\s]*[?*\[]", flat, re.M) or re.search(r"[^\s/=]\.\.(/|\s|$)", flat, re.M):
         return True
     # fragments split on = , : [ ] so --output=../x and a=../x are judged as the path they are
     dots = [f for f in re.findall(r"[^\s<>|;&()=,:\[\]]+", flat) if re.search(r"(^|/)\.\.(/|$)", f)]
-    if dots and any(t in ("cd", "pushd", "popd", "chdir", "-C") or t.startswith("--chdir") for t in toks):
+    if dots and any(t in ("cd", "pushd", "popd", "chdir") or re.match(r"^-[A-Za-z]*C|^--(chdir|directory)", t) for t in toks):
         return True
     for t in dots:
         q = os.path.normpath(os.path.join(cwd, os.path.expanduser(t)))
