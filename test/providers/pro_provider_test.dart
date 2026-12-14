@@ -188,4 +188,28 @@ void main() {
       expect(useFreeDownloads(p, ['s/1', 's/2', 's/3']), FreeDownload.last);
     });
   });
+
+  group('curl trial', () {
+    test('first issue is covered and claimed; a second is not', () async {
+      SharedPreferences.setMockInitialValues({});
+      final p = await SharedPreferences.getInstance();
+      expect(inCurlTrial(p, 'a'), isFalse);
+      expect(curlTrialCovers(p, 'a'), isTrue);
+      expect(p.getStringList(curlTrialKey), ['a']);
+      expect(curlTrialCovers(p, 'a'), isTrue);
+      expect(curlTrialCovers(p, 'b'), isFalse);
+      expect(isLastCurlTrialIssue(p, 'a'), isTrue);
+    });
+    test('independent of the zoom trial', () async {
+      SharedPreferences.setMockInitialValues({zoomTrialKey: ['x', 'y', 'z']});
+      final p = await SharedPreferences.getInstance();
+      expect(curlTrialCovers(p, 'a'), isTrue);
+    });
+    test('offer is taken once', () async {
+      SharedPreferences.setMockInitialValues({});
+      final p = await SharedPreferences.getInstance();
+      expect(takeCurlTrialOffer(p), isTrue);
+      expect(takeCurlTrialOffer(p), isFalse);
+    });
+  });
 }

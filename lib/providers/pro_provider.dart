@@ -88,6 +88,44 @@ bool takeZoomTrialOffer(SharedPreferences prefs) {
   return true;
 }
 
+/// Page curl without Pro works in this many issues.
+const curlTrialIssues = 1;
+const curlTrialKey = 'curl_trial_comics';
+
+List<String> _curlTrialComics(SharedPreferences prefs) =>
+    prefs.getStringList(curlTrialKey) ?? const [];
+
+/// True if [comicId] is one of the free curl issues. Claims nothing.
+bool inCurlTrial(SharedPreferences prefs, String comicId) =>
+    _curlTrialComics(prefs).contains(comicId);
+
+/// Page curl without Pro: true for a free issue, and claims one if there is room.
+bool curlTrialCovers(SharedPreferences prefs, String comicId) {
+  final trial = _curlTrialComics(prefs);
+  if (trial.contains(comicId)) return true;
+  if (trial.length >= curlTrialIssues) return false;
+  prefs.setStringList(curlTrialKey, [...trial, comicId]);
+  return true;
+}
+
+bool isLastCurlTrialIssue(SharedPreferences prefs, String comicId) {
+  final trial = _curlTrialComics(prefs);
+  return trial.length >= curlTrialIssues && trial.last == comicId;
+}
+
+const curlTrialNote = 'Page curl is free for this issue. It is part of Pro.';
+const curlTrialOver = 'Page curl was free for one issue. It is part of Pro.';
+const curlTrialLast =
+    'That was your free issue of page curl. Pro keeps it in every comic.';
+
+/// True once: the first time the curl trial ends.
+bool takeCurlTrialOffer(SharedPreferences prefs) {
+  const key = 'curl_trial_offer_shown';
+  if (prefs.getBool(key) ?? false) return false;
+  prefs.setBool(key, true);
+  return true;
+}
+
 /// How many server downloads work without Pro.
 const freeDownloads = 3;
 
