@@ -172,4 +172,59 @@ void main() {
     await disposeReader(tester);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('back curl to a page never shown slides instead', (tester) async {
+    server.settings = {'page_fit': 'fitHeight', 'page_animation': 'curl'};
+    final h = await pumpReader(tester, server: server, tempDir: env, initialPage: 2);
+    await settleImages(tester);
+    await tester.tapAt(const Offset(40, 300));
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(overlay, findsNothing, reason: 'page 1 was never shown: no curl');
+    }
+    expect(h.stateOf(tester).currentPage, 1);
+    expect(pageOnScreen(tester), 1);
+    await disposeReader(tester);
+  });
+
+  // fitScreen zooms a portrait page on the landscape surface: several steps,
+  // first one at the top of the page, last one at the bottom.
+  testWidgets('a cancelled back curl does not land the next page on its last step',
+      (tester) async {
+    final h = await open(tester, extra: {'page_fit': 'fitScreen'});
+    Rect pageRect(int page) {
+      final e = find
+          .descendant(of: find.byType(PageView), matching: find.byType(CachedNetworkImage))
+          .evaluate()
+          .firstWhere((e) => (e.widget as CachedNetworkImage).imageUrl.contains('pages/$page'));
+      return tester.getRect(find.descendant(
+          of: find.byWidget(e.widget), matching: find.byType(Image)).first);
+    }
+    Future<void> tapUntil(double x, int page) async {
+      for (var i = 0; i < 12 && h.stateOf(tester).currentPage != page; i++) {
+        await tapAt(tester, x);
+        await settleImages(tester, rounds: 8);
+      }
+      expect(h.stateOf(tester).currentPage, page);
+    }
+
+    await tapUntil(700, 1); // page 0 shown and ready
+    final firstStepTop = pageRect(1).top;
+    await tapAt(tester, 40); // first step of page 1: back curl to page 0
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+    await tester.pump(const Duration(milliseconds: 100));
+    // Same orientation, new size: cancels the curl, no step rebuild.
+    tester.view.physicalSize = const Size(900, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await settleImages(tester);
+    expect(overlay, findsNothing);
+    expect(h.stateOf(tester).currentPage, 1);
+
+    await tapUntil(700, 2);
+    expect(pageRect(2).top, moreOrLessEquals(firstStepTop, epsilon: 2),
+        reason: 'page 2 opens on its first step, not its last');
+    await disposeReader(tester);
+  });
 }

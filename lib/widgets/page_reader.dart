@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 import '../providers/providers.dart';
@@ -23,7 +24,6 @@ class _Curl {
   double dy;
   double dragDx = 0;
   bool ready = false;
-  double? pendingVelocity; // endCurl before the overlay was ready
 
   ui.Image? sheet; // the page being turned
   ui.Image? cover; // back turns: the current view, shown while [to] renders
@@ -140,6 +140,9 @@ class PageReaderState extends State<PageReader>
   _Curl? _curl;
   bool _curlBusy = false; // from the first request to the end, prep included
   bool get isCurling => _curlBusy;
+  // endCurl called before the overlay was ready: applied once it is.
+  double? _pendingVelocity;
+  Completer<bool>? _pendingEnd;
   Size? _curlScreen;
   final _viewKey = GlobalKey(); // RepaintBoundary round the PageView
   final _sheetKey = GlobalKey(); // back turns: the target page, offscreen
@@ -210,24 +213,26 @@ class PageReaderState extends State<PageReader>
   int get _lastIndex =>
       widget.endCardBuilder != null ? widget.pageCount : widget.pageCount - 1;
 
-  /// Curl to [page] (420 ms). Returns when the page has turned, or at once
-  /// when a curl is already running. Without a snapshot it slides instead.
-  Future<void> curlToPage(int page) async {
-    if (_curlBusy || _curlController == null) return;
+  /// Curl to [page] (420 ms). Without a snapshot, or back to a page not
+  /// yet shown, it slides instead. True when the page turned (curl or
+  /// slide); false when a curl was already running, or it was cancelled.
+  Future<bool> curlToPage(int page) async {
+    if (_curlBusy || _curlController == null) return false;
     final from = _currentPage;
-    if (page == from || page < 0 || page > _lastIndex) return;
+    if (page == from || page < 0 || page > _lastIndex) return false;
     final dir = page > from ? CurlDirection.forward : CurlDirection.back;
     final ready = await _prepareCurl(from, page, dir, 0);
     if (ready == false) {
+      if (!mounted) return false;
       await widget.controller.animateToPage(page,
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeInOutCubic);
-      return;
+      return true;
     }
-    if (ready == null) return;
-    if (await _animateCurl(dir == CurlDirection.forward ? 1 : 0)) {
-      _finishCurl(turned: true);
-    }
+    if (ready == null) return false;
+    if (!await _animateCurl(dir == CurlDirection.forward ? 1 : 0)) return false;
+    _finishCurl(turned: true);
+    return true;
   }
 
   /// Start a finger-driven curl. [dy] is the finger's offset from the page's
@@ -240,12 +245,17 @@ class PageReaderState extends State<PageReader>
     _prepareCurl(from, to, d, dy).then((ready) {
       final c = _curl;
       if (ready != true || c == null) {
-        return; // ponytail: no snapshot → no interactive turn; the gesture is lost.
+        // ponytail: no snapshot → no interactive turn; the gesture is lost.
+        _completePendingEnd(false);
+        return;
       }
       c.ready = true;
       _applyDrag(c);
-      final v = c.pendingVelocity;
-      if (v != null) endCurl(v);
+      final v = _pendingVelocity;
+      final done = _pendingEnd;
+      _pendingVelocity = null;
+      _pendingEnd = null;
+      if (v != null) endCurl(v).then(done!.complete);
     });
   }
 
@@ -259,18 +269,24 @@ class PageReaderState extends State<PageReader>
   }
 
   /// Finish a finger-driven curl: turn, or spring back with no page change.
-  Future<void> endCurl(double velocityPxPerS) async {
+  /// True only when the page turned; false on a spring-back or cancel.
+  /// Called before the overlay is ready, it completes once that end has
+  /// run. A caller that set a landing flag for the turn (ReaderScreen's
+  /// `_landAtEnd`) clears it on false.
+  Future<bool> endCurl(double velocityPxPerS) async {
     final c = _curl;
-    if (c == null) return;
+    if (c == null) return false;
     if (!c.ready) {
-      c.pendingVelocity = velocityPxPerS;
-      return;
+      _pendingVelocity = velocityPxPerS;
+      return (_pendingEnd ??= Completer<bool>()).future;
     }
     final geo = _dragGeometry(c);
     final v = _curlController!.value;
     final turn = geo.shouldComplete(c.forward ? v : 1 - v, velocityPxPerS);
     final end = c.forward == turn ? 1.0 : 0.0;
-    if (await _animateCurl(end)) _finishCurl(turned: turn);
+    if (!await _animateCurl(end)) return false;
+    _finishCurl(turned: turn);
+    return turn;
   }
 
   /// Drop the curl at once; the page does not change.
@@ -281,7 +297,15 @@ class PageReaderState extends State<PageReader>
   }
 
   /// [cancelCurl] without the rebuild, for lifecycle hooks a build follows.
+  void _completePendingEnd(bool turned) {
+    final done = _pendingEnd;
+    _pendingEnd = null;
+    _pendingVelocity = null;
+    if (done != null && !done.isCompleted) done.complete(turned);
+  }
+
   void _dropCurl() {
+    _completePendingEnd(false);
     _curlController?.stop();
     _curl?.dispose();
     _curl = null;
@@ -314,6 +338,12 @@ class PageReaderState extends State<PageReader>
   /// true = ready; false = no snapshot (caller may slide); null = cancelled.
   Future<bool?> _prepareCurl(
       int from, int to, CurlDirection dir, double dy) async {
+    // A back sheet is a picture of [to]; one never shown is still at
+    // opacity 0 (or loading), so it would curl in blank. Slide instead.
+    final endCard = widget.endCardBuilder != null && to == widget.pageCount;
+    if (dir == CurlDirection.back && !endCard && !widget.readyPages.contains(to)) {
+      return false;
+    }
     _curlBusy = true;
     _curlScreen = MediaQuery.sizeOf(context);
     final c = _curl = _Curl(from, to, dir, dy);

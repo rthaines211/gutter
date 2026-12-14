@@ -1380,7 +1380,10 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     } else if (settings.pageAnimation == 'curl') {
       final reader = _pageReaderKey.currentState;
       if (reader == null || reader.isCurling) return false;
-      reader.curlToPage(target);
+      // A cancelled curl never calls onPageChanged: drop _turnPageBack's flag.
+      reader.curlToPage(target).then((turned) {
+        if (!turned) _landAtEnd = false;
+      });
     } else if (settings.pageAnimation == 'none') {
       _pageController.jumpToPage(target);
     } else {
