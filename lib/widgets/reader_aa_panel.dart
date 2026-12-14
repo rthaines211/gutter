@@ -55,6 +55,18 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
         reason: id == null ? 'Guided zoom is part of Pro.' : zoomTrialOver);
     return false;
   }
+
+  /// Page curl: Pro, or this is the free curl issue; otherwise the paywall.
+  bool _curlAllowed() {
+    if (ref.read(proProvider)) return true;
+    final id = widget.comicId;
+    if (id != null && curlTrialCovers(ref.read(sharedPrefsProvider), id)) {
+      return true;
+    }
+    showProSheet(context, reason: curlTrialOver);
+    return false;
+  }
+
   double _brightness = 0.5;
   bool _more = false;
 
@@ -254,12 +266,21 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
               children: [
                 SettingsSegRow(
                   label: 'Page turn',
-                  options: const ['Slide', 'Fade', 'None'],
-                  values: const ['slide', 'fade', 'none'],
+                  options: const ['Slide', 'Curl', 'Fade', 'None'],
+                  values: const ['slide', 'curl', 'fade', 'none'],
                   selected: _s.pageAnimation,
                   accent: accent,
-                  onChanged: (v) => _update(_s.copyWith(pageAnimation: v)),
+                  onChanged: (v) {
+                    if (v == 'curl' && !_curlAllowed()) return;
+                    _update(_s.copyWith(pageAnimation: v));
+                  },
                 ),
+                if (_s.pageAnimation == 'curl')
+                  SettingsToggleRow(
+                    label: 'Page sound',
+                    value: _s.pageSound,
+                    onChanged: (v) => _update(_s.copyWith(pageSound: v)),
+                  ),
               ],
             ),
           ],

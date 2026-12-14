@@ -423,6 +423,29 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
           });
         }
       }
+      // Page curl without Pro: one free issue, opt-in (nothing turns it on).
+      // Elsewhere it goes back to Slide. After the zoom block, which returns
+      // when it saves, so two saves never race on a stale copy.
+      if (b.pageAnimation == 'curl' && !ref.read(proProvider)) {
+        final prefs = ref.read(sharedPrefsProvider);
+        final wasFree = inCurlTrial(prefs, _comicId);
+        if (!curlTrialCovers(prefs, _comicId)) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            final now = ref.read(settingsProvider).value ?? b;
+            ref.read(settingsProvider.notifier).save(now.copyWith(pageAnimation: 'slide'));
+            if (takeCurlTrialOffer(prefs)) {
+              showProSheet(context, reason: curlTrialOver);
+            } else {
+              _clipHint(curlTrialOver);
+            }
+          });
+        } else if (!wasFree || (a != null && a.pageAnimation != 'curl')) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _clipHint(curlTrialNote);
+          });
+        }
+      }
       final zoomChanged = (a?.zoomMode ?? 'off') != b.zoomMode; // dim is read at build; no re-step
       final lockChanged = (a?.zoomLock ?? false) != b.zoomLock && (b.zoomMode != 'off' || (a?.zoomMode ?? 'off') != 'off');
       if (zoomChanged || lockChanged) _refreshBubbleSteps();
@@ -1682,21 +1705,25 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
 
   /// Leaves a finished issue, then asks for a rating when due, or else
   /// offers Pro once (never both on one exit): first when this was the last
-  /// free guided-zoom issue, else after the 3rd finished issue.
+  /// free guided-zoom issue, then the free curl issue, else after the 3rd
+  /// finished issue.
   Future<void> _leaveFinished() async {
     await _markCurrentCompletedAndFlushSession();
     if (!mounted) return;
     final nav = Navigator.of(context);
     final pro = ref.read(proProvider);
     final prefs = ref.read(sharedPrefsProvider);
-    final zoomOn = (ref.read(settingsProvider).value?.zoomMode ?? 'off') != 'off';
+    final settings = ref.read(settingsProvider).value;
+    final zoomOn = (settings?.zoomMode ?? 'off') != 'off';
+    final curlOn = settings?.pageAnimation == 'curl';
     nav.pop();
     if (await ReviewPrompt.maybeAsk()) return;
     final String reason;
-    if (isStore && !pro && zoomOn &&
-        isLastZoomTrialIssue(prefs, _comicId) &&
-        takeZoomTrialOffer(prefs)) {
-      reason = zoomTrialLast;
+    final trial = isStore && !pro
+        ? trialExitOffer(prefs, _comicId, zoomOn: zoomOn, curlOn: curlOn)
+        : null;
+    if (trial != null) {
+      reason = trial;
     } else if (takeFinishOffer(prefs, pro: pro)) {
       reason = "You've finished ${ReviewPrompt.finishedCount(prefs)} issues in $appName.";
     } else {

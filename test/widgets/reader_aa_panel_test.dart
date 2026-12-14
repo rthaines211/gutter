@@ -8,6 +8,7 @@ import 'package:comic_reader_app/models/reader_settings.dart';
 import 'package:comic_reader_app/providers/pro_provider.dart';
 import 'package:comic_reader_app/providers/providers.dart' show isCustomSourceProvider, sharedPrefsProvider;
 import 'package:comic_reader_app/widgets/reader_aa_panel.dart';
+import 'package:comic_reader_app/widgets/reader_settings_form.dart' show SettingsToggleRow;
 
 import '../providers/pro_provider_test.dart' show FakeProStore;
 
@@ -168,6 +169,51 @@ void main() {
     await pump(t);
     await t.tap(find.text('RTL'));
     expect(changed?.readingDirection, 'rtl');
+  });
+
+  Future<void> openPages(WidgetTester t) async {
+    await t.ensureVisible(find.text('More reader settings'));
+    await t.tap(find.text('More reader settings'));
+    await t.pump();
+    await t.scrollUntilVisible(find.text('Page turn'), 200);
+  }
+
+  testWidgets('Curl sets pageAnimation and shows Page sound', (t) async {
+    await pump(t);
+    await openPages(t);
+    expect(find.text('Page sound'), findsNothing);
+    await t.tap(find.text('Curl'));
+    await t.pump();
+    expect(changed?.pageAnimation, 'curl');
+    await t.scrollUntilVisible(find.text('Page sound'), 100);
+    await t.tap(find.descendant(
+        of: find.widgetWithText(SettingsToggleRow, 'Page sound'),
+        matching: find.byType(Switch)));
+    expect(changed?.pageSound, isFalse);
+    expect(changed?.pageAnimation, 'curl');
+  });
+
+  testWidgets('store: Curl is free in the first issue', (t) async {
+    isStore = true;
+    addTearDown(() => isStore = false);
+    await pump(t, comicId: 'c1');
+    await openPages(t);
+    await t.tap(find.text('Curl'));
+    await t.pump();
+    expect(changed?.pageAnimation, 'curl');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList(curlTrialKey), ['c1']);
+  });
+
+  testWidgets('Curl segment opens Pro sheet when no free issue', (t) async {
+    isStore = true;
+    addTearDown(() => isStore = false);
+    await pump(t, comicId: 'c1', prefsValues: {curlTrialKey: ['a']});
+    await openPages(t);
+    await t.tap(find.text('Curl'));
+    await t.pumpAndSettle();
+    expect(changed, isNull);
+    expect(find.text(curlTrialOver), findsOneWidget);
   });
 
   testWidgets('More reader settings reveals tap zones; sleep lives in Settings', (

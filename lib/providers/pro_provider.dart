@@ -126,6 +126,19 @@ bool takeCurlTrialOffer(SharedPreferences prefs) {
   return true;
 }
 
+/// The trial offer for leaving finished issue [comicId], or null. One per
+/// exit: the zoom offer first, then curl; the one not shown waits.
+String? trialExitOffer(SharedPreferences prefs, String comicId,
+    {required bool zoomOn, required bool curlOn}) {
+  if (zoomOn && isLastZoomTrialIssue(prefs, comicId) && takeZoomTrialOffer(prefs)) {
+    return zoomTrialLast;
+  }
+  if (curlOn && isLastCurlTrialIssue(prefs, comicId) && takeCurlTrialOffer(prefs)) {
+    return curlTrialLast;
+  }
+  return null;
+}
+
 /// How many server downloads work without Pro.
 const freeDownloads = 3;
 
