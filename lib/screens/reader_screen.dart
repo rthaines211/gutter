@@ -1377,6 +1377,10 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
 
     if (settings.pageAnimation == 'fade') {
       _pageReaderKey.currentState?.fadeToPage(target);
+    } else if (settings.pageAnimation == 'curl') {
+      final reader = _pageReaderKey.currentState;
+      if (reader == null || reader.isCurling) return false;
+      reader.curlToPage(target);
     } else if (settings.pageAnimation == 'none') {
       _pageController.jumpToPage(target);
     } else {
@@ -2329,6 +2333,11 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
             if (pageReaderState != null && !pageReaderState.isFading) {
               pageReaderState.fadeToPage(readerState.currentPage);
             }
+          } else if (settings.pageAnimation == 'curl') {
+            final reader = _pageReaderKey.currentState;
+            if (reader != null && !reader.isCurling) {
+              reader.curlToPage(readerState.currentPage);
+            }
           } else if (settings.pageAnimation == 'slide') {
             _pageController.animateToPage(
               readerState.currentPage,
@@ -2441,6 +2450,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
             onZoomChanged: _onZoomChanged,
             readyPages: _readyPages,
             pageAnimation: settings.pageAnimation,
+            background: _bgColor(settings.theme),
             onTransformEnd: _onTransformEnd,
             onPageChanged: (page) {
               ref.read(readerProvider(_readerKey).notifier).goToPage(page);
@@ -2467,8 +2477,8 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
                 final dims = _imageDimensions[page];
                 if (dims != null) {
                   // Slide hides the identity→fitted move under the page
-                  // slide. Fade and none land in a single frame, so the
-                  // fitted transform must be there in that same frame.
+                  // slide. Fade, curl and none land in a single frame, so
+                  // the fitted transform must be there in that same frame.
                   final instant = settings.pageAnimation != 'slide';
                   _recalculateTransforms(page, dims.$1, dims.$2, instant: instant);
                 }

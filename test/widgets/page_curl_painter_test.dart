@@ -34,9 +34,11 @@ void main() {
     final sheet = (await tester.runAsync(_image))!;
     const geo = CurlGeometry(
         size: Size(800, 600), rtl: false, direction: CurlDirection.forward);
+    final shader = program.fragmentShader();
+    addTearDown(shader.dispose);
     PageCurlPainter make({double progress = 0.3, double dy = 0}) =>
         PageCurlPainter(
-          program: program,
+          shader: shader,
           sheet: sheet,
           geometry: geo,
           progress: progress,
@@ -71,7 +73,7 @@ void main() {
         Future<ByteData> render(double progress) async {
           final r = ui.PictureRecorder();
           PageCurlPainter(
-            program: program,
+            shader: program.fragmentShader(),
             sheet: sheet,
             geometry: CurlGeometry(
                 size: size, rtl: rtl, direction: CurlDirection.forward),

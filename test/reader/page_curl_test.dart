@@ -1,0 +1,175 @@
+import 'dart:io';
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:comic_reader_app/providers/settings_provider.dart';
+import 'package:comic_reader_app/widgets/page_curl_painter.dart';
+import 'package:comic_reader_app/widgets/page_reader.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fake_comic_server.dart';
+import 'harness.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory env;
+  late FakeComicServer server;
+
+  setUpAll(() async => env = await initReaderTestEnv());
+  useComicServer(
+    () => FakeComicServer()..comics['c1'] = List.filled(4, portraitPage),
+    (s) => server = s,
+    () => server,
+  );
+  tearDown(() => PageCurlShader.debugForceNull = false);
+
+  final overlay = find.byKey(const Key('reader.curlOverlay'));
+
+  /// The page the PageView shows at the centre of the screen.
+  int pageOnScreen(WidgetTester tester) {
+    for (final e in find
+        .descendant(
+            of: find.byType(PageView), matching: find.byType(CachedNetworkImage))
+        .evaluate()) {
+      if (tester.getRect(find.byWidget(e.widget)).contains(const Offset(400, 300))) {
+        final url = (e.widget as CachedNetworkImage).imageUrl;
+        return int.parse(RegExp(r'pages/(\d+)').firstMatch(url)!.group(1)!);
+      }
+    }
+    fail('no page covers the centre');
+  }
+
+  Future<ReaderHarness> open(WidgetTester tester,
+      {Map<String, dynamic> extra = const {}}) async {
+    server.settings = {
+      'page_fit': 'fitHeight',
+      'page_animation': 'curl',
+      ...extra,
+    };
+    final h = await pumpReader(tester, server: server, tempDir: env);
+    await settleImages(tester);
+    return h;
+  }
+
+  Future<void> tapAt(WidgetTester tester, double x) async {
+    await tester.tapAt(Offset(x, 300));
+    await tester.pump(const Duration(milliseconds: 260)); // tap timer
+  }
+
+  testWidgets('tap turns exactly one page with curl', (tester) async {
+    final h = await open(tester);
+    await tapAt(tester, 700);
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 1);
+    expect(pageOnScreen(tester), 1);
+    expect(overlay, findsNothing);
+    await disposeReader(tester);
+  });
+
+  testWidgets('second tap during a curl does not double-turn', (tester) async {
+    final h = await open(tester);
+    await tester.tapAt(const Offset(700, 300));
+    await tester.pump(const Duration(milliseconds: 260));
+    await tester.tapAt(const Offset(700, 300));
+    await tester.pump(const Duration(milliseconds: 260));
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 1);
+    expect(pageOnScreen(tester), 1);
+    expect(overlay, findsNothing);
+    await disposeReader(tester);
+  });
+
+  testWidgets('a programmatic curl shows the overlay mid-turn', (tester) async {
+    final h = await open(tester);
+    PageReaderState reader() => tester.state(find.byType(PageReader));
+    final done = reader().curlToPage(1);
+    expect(reader().isCurling, isTrue);
+    // Let the snapshot and shader resolve, then stop inside the 420 ms turn.
+    for (var i = 0; i < 10 && overlay.evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(overlay, findsOneWidget);
+    expect(h.stateOf(tester).currentPage, 0, reason: 'page changes at the end');
+    await settleImages(tester);
+    await tester.runAsync(() => done);
+    expect(reader().isCurling, isFalse);
+    expect(h.stateOf(tester).currentPage, 1);
+    await disposeReader(tester);
+  });
+
+  testWidgets('back curl lands on the previous page', (tester) async {
+    final h = await open(tester);
+    await tapAt(tester, 700);
+    await settleImages(tester);
+    await tapAt(tester, 40);
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 0);
+    expect(pageOnScreen(tester), 0);
+    expect(overlay, findsNothing);
+    await disposeReader(tester);
+  });
+
+  testWidgets('RTL tap curls the other way', (tester) async {
+    final h = await open(tester, extra: {'reading_direction': 'rtl'});
+    // The right zone turns to index 1 in RTL in every mode today (left
+    // zone → _handleVolumeUp → _turnPage(-1)); the curl just mirrors.
+    await tapAt(tester, 700);
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 1);
+    expect(pageOnScreen(tester), 1);
+    expect(overlay, findsNothing);
+    await disposeReader(tester);
+  });
+
+  testWidgets('no shader falls back to slide', (tester) async {
+    PageCurlShader.debugForceNull = true;
+    final h = await open(tester);
+    await tapAt(tester, 700);
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 1);
+    expect(pageOnScreen(tester), 1);
+    expect(overlay, findsNothing);
+    await disposeReader(tester);
+  });
+
+  testWidgets('resize mid-curl cancels to a settled page', (tester) async {
+    final h = await open(tester);
+    await tapAt(tester, 700);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+    await tester.pump(const Duration(milliseconds: 100));
+    tester.view.physicalSize = const Size(600, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await settleImages(tester);
+    expect(overlay, findsNothing);
+    expect(h.stateOf(tester).currentPage, anyOf(0, 1));
+    expect(tester.takeException(), isNull);
+    await disposeReader(tester);
+  });
+
+  testWidgets('switching to slide mid-curl is safe', (tester) async {
+    final h = await open(tester);
+    await tapAt(tester, 700);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+    await tester.pump(const Duration(milliseconds: 100));
+    final container = h.containerOf(tester);
+    final s = container.read(settingsProvider).value!;
+    // Not awaited: save() PUTs /settings, which only completes inside runAsync.
+    container.read(settingsProvider.notifier).save(s.copyWith(pageAnimation: 'slide'));
+    await settleImages(tester);
+    expect(overlay, findsNothing);
+    expect(h.stateOf(tester).currentPage, anyOf(0, 1));
+    expect(tester.takeException(), isNull);
+    await disposeReader(tester);
+  });
+
+  testWidgets('leaving the reader mid-curl is safe', (tester) async {
+    await open(tester);
+    await tapAt(tester, 700);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+    await tester.pump(const Duration(milliseconds: 100));
+    await disposeReader(tester);
+    expect(tester.takeException(), isNull);
+  });
+}

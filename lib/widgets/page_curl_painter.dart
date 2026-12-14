@@ -12,11 +12,17 @@ class PageCurlShader {
   @visibleForTesting
   static bool debugForceNull = false;
 
-  static Future<ui.FragmentProgram?>? _program;
+  // The program, not a Future of it: a completed Future from another zone
+  // (a previous widget test's fake clock) never delivers.
+  static ui.FragmentProgram? _program;
+  static bool _failed = false;
 
-  static Future<ui.FragmentProgram?> load() {
-    if (debugForceNull) return Future.value(null);
-    return _program ??= _load();
+  static Future<ui.FragmentProgram?> load() async {
+    if (debugForceNull || _failed) return null;
+    // ponytail: two first calls at once both load; fromAsset caches anyway.
+    final p = _program ??= await _load();
+    _failed = p == null;
+    return p;
   }
 
   static Future<ui.FragmentProgram?> _load() async {
@@ -34,10 +40,11 @@ class PageCurlShader {
 }
 
 /// Paints [sheet] (the page being turned) curled at [progress] (0 = flat,
-/// 1 = gone). Transparent where the sheet has lifted off.
+/// 1 = gone). Transparent where the sheet has lifted off. [shader] comes from
+/// [PageCurlShader.load]; the caller owns it (one per curl) and disposes it.
 class PageCurlPainter extends CustomPainter {
   PageCurlPainter({
-    required this.program,
+    required this.shader,
     required this.sheet,
     required this.geometry,
     required this.progress,
@@ -45,7 +52,7 @@ class PageCurlPainter extends CustomPainter {
     required this.paper,
   });
 
-  final ui.FragmentProgram program;
+  final ui.FragmentShader shader;
   final ui.Image sheet;
   final CurlGeometry geometry;
   final double progress;
@@ -58,6 +65,7 @@ class PageCurlPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    assert(size == geometry.size, 'geometry must be built for the paint size');
     final p = progress.clamp(0.0, 1.0);
     final fold = geometry.foldPoint(p, dy: dy);
     // Tilt eases in from the flat start and out with the radius near the end,
@@ -68,7 +76,7 @@ class PageCurlPainter extends CustomPainter {
         geometry.size.width * curlRadiusFraction * math.min(1.0, 4 * (1 - p));
     // The shader mirrors x for a left-edge fold, which mirrors the tilt too,
     // so the angle goes in unchanged (foldAngle's sign comes from dy only).
-    final shader = program.fragmentShader()
+    shader
       ..setFloat(0, size.width)
       ..setFloat(1, size.height)
       ..setFloat(2, fold.dx)
@@ -88,7 +96,7 @@ class PageCurlPainter extends CustomPainter {
       old.progress != progress ||
       old.dy != dy ||
       old.sheet != sheet ||
-      old.program != program ||
+      old.shader != shader ||
       old.paper != paper ||
       old.geometry.size != geometry.size ||
       old.geometry.rtl != geometry.rtl ||

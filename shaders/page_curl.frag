@@ -4,7 +4,7 @@
 // uDir = -1 mirrors x, so a left-edge fold is the mirror image, tilt included.
 #include <flutter/runtime_effect.glsl>
 
-precision mediump float;
+precision highp float;
 
 uniform vec2 uSize;
 uniform vec2 uFold;
@@ -60,7 +60,8 @@ void main() {
     float a = asin(d / r);
     vec2 upper = base + n * (r * (PI - a)); // back side, on top
     if (inSheet(upper)) {
-      fragColor = back(upper, 0.7 + 0.3 * cos(a));
+      // 0.85 at the crest (d = 0), matching the flat back beside it.
+      fragColor = back(upper, 0.85 - 0.15 * (d / r));
       return;
     }
     vec2 lower = base + n * (r * a); // front side, bending away
