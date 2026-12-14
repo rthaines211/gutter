@@ -7,7 +7,8 @@ Flutter. An Android build is in preparation.
 called Gutter before version 1.0.9; the repository keeps the old name.
 
 - Connects to [Komga](https://komga.org), [Kavita](https://www.kavitareader.com)
-  (0.9+) or the [Gutter server](https://github.com/rthaines211/gutter-server),
+  (0.9+) or [LCS: Local Comic Server](https://github.com/rthaines211/gutter-server)
+  (formerly Gutter Server),
   with two-way progress sync
 - Local-first library mirror, so the library and reading progress work offline
 - Fit modes, page or vertical scroll, left-to-right or right-to-left
