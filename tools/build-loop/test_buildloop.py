@@ -79,7 +79,7 @@ class RunStepTests(unittest.TestCase):
         return dict(entry_id="rebrand", repo="gutter", repo_path="/r", worktree=str(tmp / "wt"), repo_full="rthaines211/gutter",
                     branch="claude/rebrand", scope="s", done_when="d", spec_path="spec.md",
                     roadmap_path="roadmap.md", result_path="", answers="none", pr=None,
-                    comment=None, log_dir="", split_note="")
+                    comment=None, log_dir="", split_note="", lcs_check="/data/bin/lcs-check")
 
     def fake(self, mode):
         f = self.tmp / "claude"
@@ -94,6 +94,12 @@ class RunStepTests(unittest.TestCase):
         r = run_step("build", self.ctx, claude=self.fake("done"))
         self.assertEqual(r["status"], "done")
         self.assertTrue((self.tmp / "data" / "logs" / "rebrand-build-1.log").exists())
+
+    def test_prove_prompt_has_no_tools_build_loop(self):  # the hook denies that path
+        text = render_prompt("prove", self.ctx)
+        self.assertNotIn("tools/build-loop", text)
+        self.assertIn("/data/bin/lcs-check " + self.ctx["worktree"], text)
+        self.assertIn("/data/bin/lcs-check --keep", text)
 
     def test_usage_limit_retries_same_step(self):
         slept = []
@@ -548,6 +554,14 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(ctx["roadmap_path"], str(self.tmp / "context" / "roadmap.md"))
         self.assertEqual((self.tmp / "context" / "spec.md").read_text(), "THE SPEC")
         self.assertIn("## 1. server-admin-api", (self.tmp / "context" / "roadmap.md").read_text())
+
+    def test_steps_get_lcs_check_installed(self):  # S1
+        self.run_loop(entries=self.entries[:1])
+        f = self.tmp / "bin" / "lcs-check"
+        self.assertTrue(f.is_file())
+        self.assertTrue(f.stat().st_mode & 0o111)
+        self.assertEqual(f.read_text(), (buildloop.HERE / "lcs-check").read_text())
+        self.assertEqual(self.ctxs[0]["lcs_check"], str(f))
 
     def test_roadmap_reread_between_entries(self):  # P2
         later = self.entries[:1] + [Entry("added", "gutter", [], "s", "d")]

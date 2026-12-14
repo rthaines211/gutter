@@ -372,17 +372,24 @@ def _context_dir():
     return DATA / "context"
 
 
+def _lcs_check():
+    return DATA / "bin" / "lcs-check"
+
+
 def write_context(spec, roadmap):
     _context_dir().mkdir(parents=True, exist_ok=True)
     (_context_dir() / "spec.md").write_text(spec)
     (_context_dir() / "roadmap.md").write_text(roadmap)
+    DATA.joinpath("bin").mkdir(parents=True, exist_ok=True)  # the hook blocks tools/build-loop, so steps run this copy
+    shutil.copy(HERE / "lcs-check", _lcs_check())
+    _lcs_check().chmod(0o755)
 
 
 def _ctx(state, e):
     return dict(entry_id=e.id, repo=e.repo, repo_path=str(REPO_PATHS[e.repo]),
                 worktree=state.get("worktree") or str(_wt(e.id)), branch=state.get("branch") or f"claude/{e.id}",
                 scope=e.scope, done_when=e.done_when, spec_path=str(_context_dir() / "spec.md"),
-                roadmap_path=str(_context_dir() / "roadmap.md"), answers=answers_for(e.id), pr=state.get("pr"),
+                roadmap_path=str(_context_dir() / "roadmap.md"), lcs_check=str(_lcs_check()), answers=answers_for(e.id), pr=state.get("pr"),
                 comment=state.get("comment"), split_note=_split_note(state, e.id))
 
 

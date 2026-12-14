@@ -32,6 +32,8 @@ ALLOW = [
     "gh pr create --base main --head claude/x --title t --body-file f", "gh pr view 3 --json state,comments",
     "gh pr comment 3 --body-file f", "gh pr checks 3", "gh api repos/o/r/pulls/3/comments", "gh pr ready 3",
     "git log --oneline", "git diff origin/main...HEAD", "go test ./...", "flutter test",
+    "/Users/ryanhaines/Projects/.build-loop/bin/lcs-check /Users/ryanhaines/Projects/.build-loop/worktrees/x",
+    "/Users/ryanhaines/Projects/.build-loop/bin/lcs-check --keep",
 ]
 
 
