@@ -5,9 +5,9 @@ import android.media.SoundPool
 import android.os.Build
 import android.os.StatFs
 import android.os.storage.StorageManager
+import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.embedding.engine.loader.FlutterLoader
 import io.flutter.plugin.common.MethodChannel
 
 // iOS's other channels are skipped here: `panels` (Core ML model, not ported
@@ -38,19 +38,32 @@ class MainActivity : FlutterActivity() {
     private var soundReady = false
 
     // One lazily loaded SoundPool stream; silent unless the ringer is normal.
+    // A failed load drops the pool so the next call tries again.
     private fun playPageSound(asset: String) {
-        val am = getSystemService(AudioManager::class.java)
-        if (am.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
-        if (pool == null) {
-            val p = SoundPool.Builder().setMaxStreams(1).build()
-            p.setOnLoadCompleteListener { sp, id, status ->
-                if (status == 0) { soundReady = true; sp.play(id, 1f, 1f, 1, 0, 1f) }
+        try {
+            val am = getSystemService(AudioManager::class.java)
+            if (am.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+            if (pool == null) {
+                val p = SoundPool.Builder().setMaxStreams(1).build()
+                pool = p
+                p.setOnLoadCompleteListener { sp, id, status ->
+                    if (status == 0) {
+                        soundReady = true
+                        sp.play(id, 1f, 1f, 1, 0, 1f)
+                    } else {
+                        sp.release()
+                        if (pool === sp) pool = null
+                    }
+                }
+                val key = FlutterInjector.instance().flutterLoader().getLookupKeyForAsset(asset)
+                soundId = assets.openFd(key).use { p.load(it, 1) }
+            } else if (soundReady) {
+                pool?.play(soundId, 1f, 1f, 1, 0, 1f)
             }
-            val key = FlutterLoader().getLookupKeyForAsset(asset)
-            soundId = assets.openFd(key).use { p.load(it, 1) }
-            pool = p
-        } else if (soundReady) {
-            pool?.play(soundId, 1f, 1f, 1, 0, 1f)
+        } catch (e: Exception) {
+            pool?.release()
+            pool = null
+            soundReady = false
         }
     }
 
