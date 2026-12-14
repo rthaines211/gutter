@@ -6,7 +6,7 @@ from unittest import mock
 from pathlib import Path
 
 import buildloop
-from buildloop import GuardTripped, guard, parse_roadmap, load_state, save_state, run_step, render_prompt, STEPS
+from buildloop import GuardTripped, guard, remote_head, notify, parse_roadmap, load_state, save_state, run_step, render_prompt, STEPS
 
 ROADMAP = Path(__file__).parent / "roadmap.md"
 
@@ -61,11 +61,12 @@ class RunStepTests(unittest.TestCase):
         td = tempfile.TemporaryDirectory()
         self.addCleanup(td.cleanup)
         self.tmp = Path(td.name)
-        p = mock.patch.object(buildloop, "BASE", self.tmp)
+        p = mock.patch.object(buildloop, "DATA", self.tmp / "data")
         p.start()
         self.addCleanup(p.stop)
+        (self.tmp / "wt").mkdir()
         self.counter = self.tmp / "calls"
-        self.ctx = dict(entry_id="rebrand", repo="gutter", repo_path="/r", worktree=str(self.tmp),
+        self.ctx = dict(entry_id="rebrand", repo="gutter", repo_path="/r", worktree=str(self.tmp / "wt"), repo_full="rthaines211/gutter",
                         branch="claude/rebrand", scope="s", done_when="d", spec_path="spec.md",
                         roadmap_path="roadmap.md", result_path="", answers="none", pr=None,
                         comment=None, log_dir="")
@@ -82,7 +83,7 @@ class RunStepTests(unittest.TestCase):
     def test_run_step_reads_result(self):
         r = run_step("build", self.ctx, claude=self.fake("done"))
         self.assertEqual(r["status"], "done")
-        self.assertTrue((self.tmp / "logs" / "rebrand-build-1.log").exists())
+        self.assertTrue((self.tmp / "data" / "logs" / "rebrand-build-1.log").exists())
 
     def test_usage_limit_retries_same_step(self):
         slept = []
@@ -102,8 +103,8 @@ class RunStepTests(unittest.TestCase):
         self.assertEqual(self.fake_calls(), 2)
 
     def test_stale_result_deleted_first(self):
-        stale = self.tmp / "results" / "rebrand-build.json"
-        stale.parent.mkdir()
+        stale = self.tmp / "data" / "results" / "rebrand-build.json"
+        stale.parent.mkdir(parents=True)
         stale.write_text(json.dumps(dict(status="done", summary="stale", question=None, pr=None)))
         r = run_step("build", self.ctx, claude=self.fake("no-result"))
         self.assertEqual(r["status"], "stuck")
@@ -113,13 +114,43 @@ class RunStepTests(unittest.TestCase):
         with self.assertRaises(GuardTripped):
             guard("abc", "def", "build")
 
-    def test_command_adds_results_dir(self):
+    def test_command_adds_exactly_worktree_results_logs(self):
         with mock.patch.object(buildloop.subprocess, "run") as run:
             run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
             run_step("plan", self.ctx, claude="claude")
         cmd = run.call_args_list[0].args[0]
         self.assertEqual([cmd[i + 1] for i, a in enumerate(cmd) if a == "--add-dir"],
-                         [str(self.tmp), str(self.tmp)])
+                         [str(self.tmp / "wt"), str(self.tmp / "data" / "results"), str(self.tmp / "data" / "logs")])
+        self.assertIn("bash_guard.py", run.call_args_list[0].kwargs["env"]["BUILDLOOP_HOOK"])
+
+    def test_remote_head_reads_sha_via_gh(self):
+        with mock.patch.object(buildloop.subprocess, "run") as run:
+            run.return_value = mock.Mock(returncode=0, stdout="abc123\n", stderr="")
+            self.assertEqual(remote_head("gutter"), "abc123")
+        self.assertEqual(run.call_args.args[0][:3], ["gh", "api", "repos/rthaines211/gutter/git/ref/heads/main"])
+        self.assertEqual(run.call_args.kwargs["cwd"], "/")
+
+    def test_remote_head_retries_then_raises(self):
+        sleeps = []
+        with mock.patch.object(buildloop.subprocess, "run") as run:
+            run.return_value = mock.Mock(returncode=1, stdout="", stderr="boom")
+            with self.assertRaises(GuardTripped):
+                remote_head("gutter", sleep=sleeps.append)
+        self.assertEqual(run.call_count, 3)
+        self.assertEqual(sleeps, [30, 30])
+
+    def test_remote_head_empty_sha_raises(self):
+        with mock.patch.object(buildloop.subprocess, "run") as run:
+            run.return_value = mock.Mock(returncode=0, stdout="\n", stderr="")
+            with self.assertRaises(GuardTripped):
+                remote_head("gutter", sleep=lambda s: None)
+
+    def test_notify_argv_escapes_quotes_and_backslashes(self):
+        with mock.patch.object(buildloop.subprocess, "run") as run:
+            notify('say "hi" \\ there')
+        script = run.call_args.args[0][2]
+        self.assertEqual(run.call_args.args[0][:2], ["osascript", "-e"])
+        self.assertEqual(script, 'display notification "say \\"hi\\" \\\\ there" with title "SpinRack loop"')
 
     def test_render_prompt_fills_every_key(self):
         for step in STEPS + ["fix"]:

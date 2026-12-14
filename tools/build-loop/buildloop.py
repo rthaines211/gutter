@@ -12,7 +12,7 @@ REPOS = {"gutter": "rthaines211/gutter", "gutter-server": "rthaines211/gutter-se
 REPO_PATHS = {name: Path.home() / "Projects" / name for name in REPOS}
 
 HERE = Path(__file__).parent
-BASE = HERE  # logs/ and results/ live here; tests patch it
+DATA = Path.home() / "Projects/.build-loop"  # all runtime data (state, results, logs, worktrees); tests patch it
 STEPS = ["plan", "build", "review", "prove", "ship"]
 MODEL = "claude-opus-5-5"
 LIMIT = re.compile(r"(?i)(usage|rate) limit|limit reached|resets at")
@@ -26,10 +26,19 @@ class GuardTripped(Exception):
     pass
 
 
-def remote_head(repo_path, branch="main"):
-    out = subprocess.run(["git", "ls-remote", "origin", f"refs/heads/{branch}"], cwd=repo_path,
-                         capture_output=True, text=True, check=True).stdout.split()
-    return out[0] if out else ""
+def remote_head(repo, branch="main", *, gh="gh", sleep=time.sleep):
+    """Default-branch sha from GitHub; repo is a REPOS key. No local git config involved."""
+    cmd = [gh, "api", f"repos/{REPOS[repo]}/git/ref/heads/{branch}", "--jq", ".object.sha"]
+    for i in range(3):
+        try:
+            p = subprocess.run(cmd, cwd="/", capture_output=True, text=True)
+            if p.returncode == 0 and p.stdout.strip():
+                return p.stdout.strip()
+        except OSError:
+            pass
+        if i < 2:
+            sleep(30)
+    raise GuardTripped(f"cannot read remote head of {repo}@{branch}")
 
 
 def guard(before, after, step):
@@ -121,19 +130,21 @@ def _is_error(stdout):
 def run_step(step, ctx, *, claude="claude", sleep=time.sleep):
     """One `claude -p` call per attempt; returns the Result the call wrote."""
     eid = ctx["entry_id"]
-    result_path = BASE / "results" / f"{eid}-{step}.json"
-    log_dir = BASE / "logs"
+    result_path = DATA / "results" / f"{eid}-{step}.json"
+    log_dir = DATA / "logs"
     result_path.parent.mkdir(parents=True, exist_ok=True)
     log_dir.mkdir(parents=True, exist_ok=True)
-    ctx = {**ctx, "result_path": str(result_path), "log_dir": str(log_dir)}
+    ctx = {**ctx, "repo_full": REPOS[ctx["repo"]], "result_path": str(result_path), "log_dir": str(log_dir)}
     prompt = render_prompt(step, ctx)
     cmd = [claude, "-p", prompt, "--output-format", "json", "--permission-mode", "auto",
-           "--settings", str(HERE / "settings.json"), "--model", MODEL, "--add-dir", ctx["worktree"], "--add-dir", str(BASE)]
+           "--settings", str(HERE / "settings.json"), "--model", MODEL, "--add-dir", ctx["worktree"],
+           "--add-dir", str(DATA / "results"), "--add-dir", str(DATA / "logs")]
+    env = {**os.environ, "BUILDLOOP_HOOK": str(HERE / "hooks" / "bash_guard.py")}
     result_path.unlink(missing_ok=True)
     n = runs = 0
     while True:
         n += 1
-        p = subprocess.run(cmd, cwd=ctx["worktree"], capture_output=True, text=True)
+        p = subprocess.run(cmd, cwd=ctx["worktree"], capture_output=True, text=True, env=env)
         (log_dir / f"{eid}-{step}-{n}.log").write_text(p.stdout + p.stderr)
         if (p.returncode != 0 or _is_error(p.stdout)) and LIMIT.search(p.stdout + p.stderr):
             sleep(LIMIT_SLEEP)  # not counted as an attempt, no cap

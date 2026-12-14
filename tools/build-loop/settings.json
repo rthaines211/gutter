@@ -1,20 +1,35 @@
 {
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "python3 \"$BUILDLOOP_HOOK\"" }]
+      }
+    ]
+  },
   "permissions": {
     "deny": [
       "Bash(gh pr merge:*)",
       "Bash(gh pr ready --undo:*)",
       "Bash(gh api *merge*)",
-      "Bash(git push origin main:*)",
-      "Bash(git push origin HEAD:main:*)",
-      "Bash(git push --force origin main:*)",
-      "Bash(git push -f origin main:*)",
+      "Bash(gh api *Merge*)",
+      "Bash(gh pr edit *--auto*)",
+      "Bash(git push *:main*)",
+      "Bash(git push *refs/heads/main*)",
+      "Bash(git push * main)",
+      "Bash(git push * main *)",
+      "Bash(git push *+main*)",
+      "Bash(git -C * push *)",
       "Bash(*lcs.haineshome.org*)",
       "Bash(*:8081*)",
+      "WebFetch(domain:lcs.haineshome.org)",
       "Edit(~/Mounts/**)",
-      "Write(~/Mounts/**)",
       "Bash(rm *Mounts*)",
       "Bash(security add-generic-password:*)",
-      "Bash(xcrun notarytool store-credentials:*)"
+      "Bash(xcrun notarytool store-credentials:*)",
+      "Edit(//Users/ryanhaines/Projects/gutter/tools/build-loop/**)",
+      "Edit(//Users/ryanhaines/Projects/.build-loop/state.json)",
+      "Edit(//Users/ryanhaines/Projects/.build-loop/questions.md)"
     ]
   }
 }
