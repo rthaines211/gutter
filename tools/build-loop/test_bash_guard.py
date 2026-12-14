@@ -62,6 +62,11 @@ DENY += [
     "gh pr $(true) merge 3", "gh pr `true` merge 3", "gh pr (true) merge 3", "g=gh; $g pr merge 3",
     'gh pr "$(echo merge)" 3', "x=m; gh pr ${x}erge 3", "git --config-env core.hooksPath=X commit -F m",
     "git --bogus config remote.origin.url x", "gh pr 2>&1 merge 3", "echo git; git config alias.x y",
+    # fix round 4: AA1 blunt gh/git gate, AA2 git config backstop
+    "git 2>/dev/null remote set-url origin x", "git 2>&1 config alias.x y", 'git config remote.origin.url ">x"',
+    "git >|/tmp/o remote add x y", "git log {a,b}", "git commit -F /tmp/m.txt > /tmp/o",
+    "echo hi; git config --add remote.x.url y", "gh pr view 3 > /tmp/v.json",
+    "gh pr view 3 --json state > /tmp/s.json", "git config --get remote.origin.url",
 ]
 ALLOW = [
     "~/Projects/.build-loop/bin/lcs-check --keep --path /library",
@@ -79,14 +84,14 @@ ALLOW = [
     "gh pr create --head claude/merge-x --base main --title t --body-file f", "git remote -v",
     "gh api repos/o/r/pulls/3", "gh api -X GET repos/o/r/pulls", "gh api --method=get x",
     "git config --get user.name", "git config user.email", "git config --list", "git config -l",
-    "git config --get remote.origin.url", "git -C /wt config user.name 'Claude'", "cat ~/.gitconfig",
+    "git -C /wt config user.name 'Claude'", "cat ~/.gitconfig",
     "git config user.email a@b.c", "gh api x | grep -F y", "gh api -iX GET x", "git -c color.ui=never log",
     # loop-agent commands that must keep working
     "git commit -F /tmp/m.txt", "git add -A", "git push -u origin claude/x",
     'gh pr create --head claude/x --base main --title "Add admin API" --body-file /tmp/b.md',
     "gh pr view 3 --json state,mergeable,mergedAt,comments", "gh api repos/rthaines211/gutter/pulls/3/comments",
     "~/Projects/.build-loop/bin/lcs-check /wt --keep",
-    "git --no-pager log --oneline", "git -C /wt --git-dir=/wt/.git status", "gh pr view 3 --json state > /tmp/s.json",
+    "git --no-pager log --oneline", "git -C /wt --git-dir=/wt/.git status",
 ]
 
 

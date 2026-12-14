@@ -31,6 +31,8 @@ GIT_GLOBAL_WITH_VALUE = {"-C", "-c", "--config-env", "--attr-source", "--namespa
 GIT_GLOBAL_FLAGS = {"-p", "--paginate", "-P", "--no-pager", "--bare", "--no-replace-objects", "--literal-pathspecs",
                     "--glob-pathspecs", "--noglob-pathspecs", "--icase-pathspecs", "--no-optional-locks", "--no-advice",
                     "--version", "--help", "-h", "--html-path", "--man-path", "--info-path"}
+GIT_LINE_DENY = re.compile(r"\bremote\s+(set-url|add|rename)\b|\bremote\.|\burl\.|pushurl|insteadof|\balias\."
+                           r"|\binclude(if)?\.|core\.(hookspath|sshcommand|fsmonitor|pager)|\bcredential\.")
 GIT_FILES = re.compile(r"\.gitconfig|\.config/git|\.git/config")
 
 
@@ -197,9 +199,13 @@ def reason(cmd):
     if re.search(r"gh_token|github_token|api\.github\.com", low):
         return "no direct GitHub API access"
     flat = collapse(cmd)
-    if re.search(r"\bgh\b", flat.lower()):
-        if "$" in flat or "`" in flat:
-            return "no shell expansion in a line that runs gh"
+    flow = flat.lower()
+    # ponytail: blunt whole-line rules (Ruling AA), no parsing; per-command checks below still run
+    if re.search(r"\b(gh|git)\b", flow) and re.search(r"[$`{}<>]", flow):
+        return "no expansion or redirection on a line that runs gh or git"
+    if re.search(r"\bgit\b", flow) and GIT_LINE_DENY.search(flow):
+        return "git remotes/urls/aliases/includes/hooks/credentials are off limits"
+    if re.search(r"\bgh\b", flow):
         # whole-line backstop: separators, substitutions and redirects can't hide a merge
         line = re.sub(r"(?<!\S)(--head|-H)[ =]claude/[A-Za-z0-9._/-]+(?=\s|$)", "", flat).lower()
         if re.search(r"\bmerge\b|mergepullrequest|enablepullrequestautomerge|--auto", line):
