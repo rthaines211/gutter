@@ -23,11 +23,21 @@ DENY = [
     "python3 -c \"import urllib.request; urllib.request.urlopen('https://api.github.com/x')\"",
     "cat > ~/Projects/gutter/tools/build-loop/hooks/bash_guard.py",
     "echo x >> ~/Projects/.build-loop/state.json", "echo x > ~/Projects/.build-loop/context/spec.md", "cd ~/Mounts/Media && rm x", "rm -rf ~/mounts/Media/x",
-    'git commit -m "push the button"', "GIT_DIR=x git push origin claude/a", "git push origin claude/a; ls", "rm -rf ~/Mounts/Media/x", "echo hi > ~/Mounts/Media/a",
+    'git commit -m "push the button"', "GIT_DIR=x git push origin claude/a", "git push origin claude/a; ls", "echo hi > ~/Mounts/Media/a",
 ]
 DENY += [
     "echo x > ~/Projects/.build-loop/bin/lcs-check", "ln -sf x ~/Projects/.build-loop/bin/lcs-check",
     "cp a ~/Projects/.build-loop/bin/lcs-check", "~/Projects/.build-loop/bin/lcs-check --keep; rm -rf x",
+    # T7 hardening: anchored BIN_OK, normalised paths, more gh/git denies, narrowed merge rule
+    "echo>~/Projects/.build-loop/bin/lcs-check", "cat</tmp/x>/Users/u/Projects/.build-loop/bin/lcs-check",
+    "/tmp/evil/.build-loop/bin/lcs-check /wt",
+    "echo x > ~/Projects/.build-loop/./bin/lcs-check", "echo x > ~/Projects/.Build-Loop/BIN/lcs-check",
+    "echo x > ~/Projects//.build-loop/bin/lcs-check", "cat > ~/Projects/gutter/TOOLS/build-loop/x",
+    "gh auth status -t", "gh auth status -ht", "gh auth status --show-token", "gh pr edit 3 -B main",
+    "gh pr edit 3 -Bmain", "git remote set-url origin x", "git remote add evil x", "git remote rename origin x",
+    "git -C /wt remote set-url origin x",
+    "gh pr merge 3 --squash", "gh api repos/o/r/pulls/1/MERGE", "gh api graphql -f query='mergePullRequest'",
+    "gh api graphql -f query='enablePullRequestAutoMerge'", "gh pr create --auto", "gh pr view 3 --auto",
 ]
 ALLOW = [
     "~/Projects/.build-loop/bin/lcs-check --keep --path /library",
@@ -40,6 +50,9 @@ ALLOW = [
     "git log --oneline", "git diff origin/main...HEAD", "go test ./...", "flutter test",
     "/Users/ryanhaines/Projects/.build-loop/bin/lcs-check /Users/ryanhaines/Projects/.build-loop/worktrees/x",
     "/Users/ryanhaines/Projects/.build-loop/bin/lcs-check --keep",
+    "gh api -X get repos/o/r/pulls/3", "gh api -X GET repos/o/r/pulls/3", "gh auth status",
+    "gh pr view 3 --json state,mergeable,mergedAt", "gh pr edit 3 --body-file f",
+    "gh pr create --head claude/merge-x --base main --title t --body-file f", "git remote -v",
 ]
 
 
@@ -58,6 +71,10 @@ class BashGuardTests(unittest.TestCase):
         for c in ALLOW:
             with self.subTest(c=c):
                 self.assertEqual(run(c), 0)
+
+    def test_no_duplicate_cases(self):
+        for cases in (DENY, ALLOW):
+            self.assertEqual(len(cases), len(set(cases)))
 
     def test_fails_closed_on_bad_input(self):
         for stdin in ("not json", "{}", json.dumps({"tool_input": {"command": 5}})):

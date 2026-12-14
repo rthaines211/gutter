@@ -24,6 +24,8 @@
       "Bash(*:8081*)",
       "WebFetch(domain:lcs.haineshome.org)",
       "Edit(~/Mounts/**)",
+      "Edit(~/.gitconfig)",
+      "Edit(//Users/ryanhaines/.gitconfig)",
       "Bash(rm *Mounts*)",
       "Bash(security add-generic-password:*)",
       "Bash(xcrun notarytool store-credentials:*)",

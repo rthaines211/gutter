@@ -56,7 +56,10 @@ def guard(before, after, step):
 
 def notify(message):
     esc = message.replace("\\", "\\\\").replace('"', '\\"')
-    subprocess.run(["osascript", "-e", f'display notification "{esc}" with title "SpinRack loop"'])
+    try:
+        subprocess.run(["osascript", "-e", f'display notification "{esc}" with title "SpinRack loop"'])
+    except OSError as e:  # no osascript, or it can't start: the message still reaches the terminal
+        print(f"notify failed ({e}): {message}", file=sys.stderr)
 
 
 @dataclass
@@ -304,9 +307,12 @@ def _wt(eid):
 def read_main(rel, *, fetch=True):
     """rel from gutter's origin/main; this checkout's copy until it's merged there."""
     repo = str(REPO_PATHS["gutter"])
-    try:
-        if fetch:
+    if fetch:
+        try:
             subprocess.run(["git", "-C", repo, "fetch", "origin"], check=True, capture_output=True, timeout=300)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
+            print(f"note: fetch of gutter origin failed; reading {rel} from the last-fetched origin/main", file=sys.stderr)
+    try:
         return subprocess.run(["git", "-C", repo, "show", f"origin/main:{rel}"], check=True, capture_output=True,
                               text=True, timeout=60).stdout
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
@@ -460,8 +466,8 @@ def _merged(state, e, deps):
         gone.append(parent)
         cur = parent
     for eid in gone:
-        for f in (DATA / "results").glob(f"{eid}-*.json"):
-            f.unlink(missing_ok=True)
+        for step in STEPS + ["fix"]:  # exact names: a <eid>-* glob would also eat entry "<eid>-x"'s results
+            _result_path(eid, step).unlink(missing_ok=True)
     state.update(entry=None, step=None, pr=None, handoff_at=None, comment=None, summary=None, seen_at=None,
                  worktree=None, branch=None, status="running")
 

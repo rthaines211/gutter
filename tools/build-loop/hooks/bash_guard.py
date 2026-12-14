@@ -19,10 +19,13 @@ REFSPEC = re.compile(r"^(HEAD:)?(refs/heads/)?claude/[A-Za-z0-9._/-]+$")
 CHAIN = re.compile(r"[;&|\n`(){}]|\$\(")
 WRITE_WORDS = re.compile(r"\b(rm|mv|cp|tee|touch|mkdir|rsync|ditto|cd)\b|>|sed -i", re.I)
 SELF = ("tools/build-loop", ".build-loop/state.json", ".build-loop/questions.md", ".build-loop/context", "bash_guard",
-        "BUILDLOOP_HOOK", ".claude/settings")
+        "buildloop_hook", ".claude/settings")  # lowercase: matched against norm()
 GH_DENY = re.compile(r"\bgh\s+(repo\s+(edit|delete|rename)|ruleset|release|secret|auth\s+token)\b"
-                     r"|\bgh\s+auth\s+status\b.*--show-token|\bgh\s+pr\s+edit\b.*(--auto|--base)", re.I)
-GH_API_WRITE = re.compile(r"(-X|--method)[ =]*(?!GET\b)\w+|(^|\s)(-f|-F|--field|--raw-field|--input)\b")
+                     r"|\bgh\s+auth\s+status\b.*(--show-token|\s-[a-z]*t)"
+                     r"|\bgh\s+pr\s+edit\b.*(--auto|--base|\s(?-i:-B))", re.I)
+GH_API_WRITE = re.compile(r"(-X|--method)[ =]*(?!GET\b)\w+|(^|\s)(-f|--field|--raw-field|--input)\b", re.I)
+GH_MERGE = re.compile(r"\bgh\b.*\bpr\s+merge\b|\bgh\s+api\b.*merge|mergepullrequest|enablepullrequestautomerge"
+                      r"|\bgh\b.*--auto\b", re.I)
 
 
 def push_allowed(cmd):
@@ -46,18 +49,28 @@ def push_allowed(cmd):
     return bool(REFSPEC.match(rest[1]))
 
 
-BIN_OK = re.compile(r"^\S*/\.build-loop/bin/lcs-check( [^;&|<>`$\n]*)?$")
+BIN_OK = re.compile(r"^(~|/Users/[A-Za-z0-9._-]+)/Projects/\.build-loop/bin/lcs-check( [^;&|<>`$\n]*)?$")
+
+
+def norm(cmd):
+    """Lowercase and collapse // and /./ so path tricks can't dodge the substring checks."""
+    s = cmd.lower()
+    while "//" in s or "/./" in s:
+        s = s.replace("//", "/").replace("/./", "/")
+    return s
 
 
 def reason(cmd):
-    low = cmd.lower()
-    if ".build-loop/bin" in cmd and not BIN_OK.match(cmd.strip()):
+    low, path = cmd.lower(), norm(cmd)
+    if ".build-loop/bin" in path and not BIN_OK.match(cmd.strip()):
         return "only running DATA/bin/lcs-check is allowed there"
     if re.search(r"\bpush\b", cmd, re.I) and not push_allowed(cmd.strip()):
         return "only `git push origin claude/<branch>` may mention push"
     if re.search(r"\bgit\s+config\b", low) and re.search(r"alias|pushurl|url\.|insteadof", low):
         return "git config of alias/url is not allowed"
-    if "merge" in low and (re.search(r"\bgh\b", low) or "api.github.com" in low):
+    if re.search(r"\bgit\b.*\bremote\s+(set-url|add|rename)\b", low):
+        return "changing git remotes is not allowed"
+    if GH_MERGE.search(cmd):
         return "merging is not allowed"
     if re.search(r"gh_token|github_token|api\.github\.com", low):
         return "no direct GitHub API access"
@@ -65,7 +78,7 @@ def reason(cmd):
         return "gh api is read-only"
     if GH_DENY.search(cmd):
         return "that gh command is not allowed"
-    if any(s in cmd for s in SELF):
+    if any(s in path for s in SELF):
         return "the loop's own files are off limits"
     if "lcs.haineshome.org" in low or ":8081" in low:
         return "the live LCS is off limits"

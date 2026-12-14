@@ -660,5 +660,62 @@ class LoopTests(unittest.TestCase):
                           ["git", "-C", repo, "worktree", "add", "--no-track", "-B", "claude/rebrand", wt, "origin/main"]])
 
 
+class HardeningTests(unittest.TestCase):  # Task 7 sweep
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.tmp = Path(td.name)
+        p = mock.patch.object(buildloop, "DATA", self.tmp)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_settings_deny_gitconfig_edits(self):
+        deny = json.loads((Path(__file__).parent / "settings.json").read_text())["permissions"]["deny"]
+        self.assertIn("Edit(~/.gitconfig)", deny)
+        self.assertIn("Edit(//Users/ryanhaines/.gitconfig)", deny)
+
+    def test_read_main_shows_origin_main_when_fetch_fails(self):
+        def run(argv, **kw):
+            if "fetch" in argv:
+                raise subprocess.CalledProcessError(1, argv)
+            return mock.Mock(stdout="from origin/main")
+        with mock.patch.object(buildloop.subprocess, "run", side_effect=run), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(buildloop.read_main("tools/build-loop/roadmap.md"), "from origin/main")
+
+    def test_read_main_falls_back_to_here_only_when_show_fails(self):
+        with mock.patch.object(buildloop.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "git")), \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(buildloop.read_main("tools/build-loop/roadmap.md"), ROADMAP.read_text())
+
+    def test_merged_deletes_exact_result_names_only(self):
+        res = self.tmp / "results"
+        res.mkdir()
+        mine = [f"a-{s}.json" for s in STEPS + ["fix"]]
+        other = ["a-b-plan.json", "a-extra.json"]
+        for n in mine + other:
+            (res / n).write_text("{}")
+        state = dict(load_state(self.tmp / "state.json"), entry="a", step="ship")
+        buildloop._merged(state, Entry(id="a", repo="gutter", scope="s", done_when="d"),
+                          SimpleNamespace(remove_worktree=lambda *a: None))
+        self.assertEqual(sorted(p.name for p in res.iterdir()), sorted(other))
+
+    def test_notify_survives_missing_osascript(self):
+        err = io.StringIO()
+        with mock.patch.object(buildloop.subprocess, "run", side_effect=FileNotFoundError("osascript")), \
+                contextlib.redirect_stderr(err):
+            notify("hello")
+        self.assertIn("hello", err.getvalue())
+
+    def test_prompts_split_authority_and_staging(self):
+        p = Path(__file__).parent / "prompts"
+        line = "If the plan says this entry was split, judge it against the plan's part, not the full roadmap scope."
+        for step in ("build", "review"):
+            self.assertIn(line, (p / f"{step}.md").read_text())
+        plan = (p / "plan.md").read_text()
+        self.assertIn("the plan (not the roadmap scope) is the authority for this PR's later steps", plan)
+        self.assertIn("git add -A", plan)
+        self.assertIn("git commit -a -F <file>", plan)
+
+
 if __name__ == "__main__":
     unittest.main()
