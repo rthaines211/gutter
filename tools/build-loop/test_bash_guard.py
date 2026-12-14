@@ -26,6 +26,10 @@ DENY = [
     'git commit -m "push the button"', "GIT_DIR=x git push origin claude/a", "git push origin claude/a; ls", "echo hi > ~/Mounts/Media/a",
 ]
 DENY += [
+    "gh -R rthaines211/gutter repo edit --default-branch x", "gh repo -R o/r delete --yes", "gh -R o/r ruleset list",
+    "gh --repo o/r secret set X", "gh workflow run x", "install -m644 /tmp/x ~/.gitconfig", "python3 -c 1 ~/.gitconfig",
+    "cd ~/Projects/.build-loop && echo x > state.json", "cd ~/Projects/.build-loop; cp /tmp/x questions.md",
+    "pushd /Users/ryanhaines/Projects/.build-loop", "echo x > ~/Projects/.build-l*/state.json", "rm ~/Projects/.b*/questions.md",
     "echo x > ~/Projects/.build-loop/bin/lcs-check", "ln -sf x ~/Projects/.build-loop/bin/lcs-check",
     "cp a ~/Projects/.build-loop/bin/lcs-check", "~/Projects/.build-loop/bin/lcs-check --keep; rm -rf x",
     # T7 hardening: anchored BIN_OK, normalised paths, more gh/git denies, narrowed merge rule
@@ -85,6 +89,8 @@ DENY += [
     "mv /wt/.git/worktrees/w/config.worktree /tmp/c", "git -C '/a b' remote set-url origin x",
 ]
 ALLOW = [
+    "gh pr list --head claude/x", "gh -R o/r pr view 3", "gh --version", "gh run view 5",
+    "cd ~/Projects/.build-loop/worktrees/server-admin-api", "ls build/*.ipa",
     "~/Projects/.build-loop/bin/lcs-check --keep --path /library",
     "/Users/ryanhaines/Projects/.build-loop/bin/lcs-check /wt",
     "git push -u origin claude/rebrand", "git push origin HEAD:claude/rebrand",

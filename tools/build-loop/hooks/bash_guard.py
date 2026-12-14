@@ -37,6 +37,9 @@ GIT_LINE_DENY = re.compile(r"\bremote\s+(set-url|add|rename)\b|\bremote\.|\burl\
 GIT_ENV = re.compile(r"(?:^|[\s;&|()])(?:GIT_[A-Za-z0-9_]*|HOME|XDG_CONFIG_HOME)=")
 # a simple command's first word after NAME=value pairs; quotes kept, so a quoted value can hold spaces
 CMD_WORD = re.compile(r"^\s*(?:[A-Za-z_][A-Za-z0-9_]*=(?:\"[^\"]*\"|'[^']*'|\S)*\s+)*(\S*)")
+GH_OK = {("pr", w) for w in ("create", "view", "checks", "comment", "list", "diff", "ready", "edit", "status")} | {
+    ("auth", "status"), ("run", "view"), ("run", "list"), ("issue", "view"), ("issue", "list"), ("repo", "view")}
+READ_CMDS = {"cat", "head", "tail", "less", "grep", "wc", "ls", "file", "stat", "diff"}
 GIT_FILES = re.compile(r"\.gitconfig|\.config/git|\.git/config|\.git/worktrees/|config\.worktree")  # DD: hooksPath lives there
 
 
@@ -157,6 +160,17 @@ def gh_reason(sub):
             return "gh api is read-only"
     if GH_DENY.search(" ".join(sub)):
         return "that gh command is not allowed"
+    # allowlist the subcommand words wherever global flags sit (gh -R o/r repo delete)
+    words, skip = [], False
+    for t in sub[1:]:
+        if skip:
+            skip = False
+        elif t in ("-R", "--repo", "--hostname"):
+            skip = True
+        elif not t.startswith("-"):
+            words.append(t.lower())
+    if words and words[0] != "api" and tuple(words[:2]) not in GH_OK and words[:1] != ["--version"]:
+        return "that gh command is not allowed"
     return None
 
 
@@ -212,8 +226,15 @@ def reason(cmd):
     for seg in re.split(r"[;&|()\n]+", cmd):
         if re.search(r"[$`{}*?\[\]\\]", CMD_WORD.match(seg).group(1)):
             return "a command name may not contain $, `, {}, *, ?, [], or \\"
-    if GIT_FILES.search(path) and WRITE_WORDS.search(cmd):
+    words0 = {a[0].rsplit("/", 1)[-1] for a in cmds + raw_cmds if a}
+    if GIT_FILES.search(path) and (WRITE_WORDS.search(cmd) or words0 - READ_CMDS):
         return "git config files are read-only"
+    for a in cmds + raw_cmds:  # no cd/pushd into the loop's data, except the step's own work dirs
+        if a and a[0] in ("cd", "pushd") and any(".build-loop" in norm(t) and not re.search(
+                r"\.build-loop/(worktrees|results|logs)(/|$)", norm(t)) for t in a[1:]):
+            return "no cd into the loop's data"
+    if re.search(r"[*?\[]", cmd) and re.search(r"\.build|build-l|projects/\.[^/\s]*[*?\[]", path):
+        return "no globs near the loop's files"
     if re.search(r"gh_token|github_token|api\.github\.com", low):
         return "no direct GitHub API access"
     # ponytail: blunt whole-line rules (Ruling AA), no parsing; per-command checks below still run
