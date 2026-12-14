@@ -744,8 +744,11 @@ class PageReaderState extends State<PageReader>
         if (c.forward) _buildStill(c.to),
         LayoutBuilder(builder: (context, constraints) {
           final size = constraints.biggest;
-          final geometry =
-              CurlGeometry(size: size, rtl: widget.rtl, direction: c.direction);
+          // Every curl paints as a forward turn: a back turn is one played
+          // in reverse (progress runs 1 → 0), so the previous page curls back
+          // down under the finger. Only the drag maths uses c.direction.
+          final geometry = CurlGeometry(
+              size: size, rtl: widget.rtl, direction: CurlDirection.forward);
           return AnimatedBuilder(
             animation: _curlController!,
             builder: (context, _) {

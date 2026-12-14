@@ -1,7 +1,10 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:comic_reader_app/screens/reader_screen.dart';
+import 'package:comic_reader_app/services/curl_geometry.dart';
+import 'package:comic_reader_app/widgets/page_curl_painter.dart';
 import 'package:comic_reader_app/widgets/reader_toolbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -103,6 +106,80 @@ void main() {
     expect(overlay, findsNothing);
     await disposeReader(tester);
   });
+
+  // A back turn is a forward turn played in reverse: the previous page lies
+  // flat left of the fold and the fold sits under the finger.
+  for (final rtl in [false, true]) {
+    testWidgets('back curl follows the finger (rtl=$rtl)', (tester) async {
+      server.settings = {
+        'page_fit': 'fitHeight',
+        'page_animation': 'curl',
+        if (rtl) 'reading_direction': 'rtl',
+      };
+      final h = await pumpReader(tester, server: server, tempDir: env);
+      await settleUntil(tester, () => pageReady(tester));
+      await settleImages(tester, rounds: 5);
+      // Forward first, so page 0 has been shown.
+      await drag(tester, Offset(rtl ? 100 : 700, 300), (rtl ? 0.6 : -0.6) * width);
+      await settleImages(tester);
+      expect(h.stateOf(tester).currentPage, 1);
+
+      // Back: start 100 px in from the back edge, travel 240 px.
+      final from = Offset(rtl ? 700 : 100, 300);
+      final dx = rtl ? -240.0 : 240.0;
+      final g = await tester.startGesture(from);
+      PageCurlPainter? painter;
+      for (var i = 1; i <= 12; i++) {
+        await g.moveTo(from + Offset(dx * i / 12, 0));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      for (final e in find.byType(CustomPaint).evaluate()) {
+        final p = (e.widget as CustomPaint).painter;
+        if (p is PageCurlPainter) painter = p;
+      }
+      if (painter == null) {
+        await g.up();
+        await disposeReader(tester);
+        markTestSkipped('flutter_tester could not load the shader');
+        return;
+      }
+      // The fold is 240 px in from the back edge (the finger's travel).
+      final fold = painter.geometry.foldPoint(painter.progress).dx;
+      expect(fold, moreOrLessEquals(rtl ? width - 240 : 240, epsilon: 30));
+
+      // Pixels: a red sheet painted the same way covers the back edge's side
+      // (front or the paper back folded over it) and has lifted off the far
+      // side, where the current page shows.
+      const size = Size(width, 600);
+      final px = await tester.runAsync(() async {
+        final rec = ui.PictureRecorder();
+        Canvas(rec).drawRect(Offset.zero & size, Paint()..color = const Color(0xFFFF0000));
+        final red = await rec.endRecording().toImage(800, 600);
+        final shader = (await PageCurlShader.load())!.fragmentShader();
+        final r = ui.PictureRecorder();
+        PageCurlPainter(
+          shader: shader,
+          sheet: red,
+          geometry: CurlGeometry(
+              size: size, rtl: painter!.geometry.rtl, direction: painter.geometry.direction),
+          progress: painter.progress,
+          dy: painter.dy,
+          paper: Colors.white,
+        ).paint(Canvas(r), size);
+        final img = await r.endRecording().toImage(800, 600);
+        return (await img.toByteData())!;
+      });
+      int at(int x) => (300 * 800 + (rtl ? 799 - x : x)) * 4;
+      expect(px!.getUint8(at(20) + 3), 255, reason: 'sheet at the back edge');
+      expect(px.getUint8(at(20)), 0xFF, reason: 'red sheet, not empty');
+      expect(px.getUint8(at(780) + 3), 0, reason: 'lifted off the far side');
+
+      await g.up();
+      await settleImages(tester);
+      await disposeReader(tester);
+    });
+  }
 
   testWidgets('a drag back to a page never shown still turns (slides)', (tester) async {
     server.settings = {'page_fit': 'fitHeight', 'page_animation': 'curl'};
