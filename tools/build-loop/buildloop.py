@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 import time
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -156,3 +157,102 @@ def run_step(step, ctx, *, claude="claude", sleep=time.sleep):
         result_path.unlink(missing_ok=True)
         if runs == 2:
             return {"status": "stuck", "summary": "no result file after 2 runs", "question": None, "pr": None}
+
+
+RYAN = "rthaines211"
+MARK = "<!-- build-loop -->"
+
+
+def _ts(iso):
+    return datetime.fromisoformat(iso.replace("Z", "+00:00"))
+
+
+def _gh_json(cmd):
+    return json.loads(subprocess.run(cmd, cwd="/", capture_output=True, text=True, check=True).stdout)
+
+
+def pr_snapshot(repo, pr, *, gh="gh"):
+    return _gh_json([gh, "pr", "view", str(pr), "--repo", repo, "--json", "state,comments,reviews,mergedAt"])
+
+
+def new_comments(snap, since_iso):
+    since = _ts(since_iso)
+    out = []
+    for kind, when in (("comments", "createdAt"), ("reviews", "submittedAt")):
+        for c in snap.get(kind) or []:
+            body = (c.get("body") or "").strip()
+            if (c.get("author") or {}).get("login") == RYAN and c.get(when) and _ts(c[when]) > since \
+                    and body and MARK not in body:
+                out.append(body)
+    return out
+
+
+def handoff(repo, pr, summary, *, gh="gh", entry=""):
+    body = (f"{MARK}\n**Ready for you.** What to test:\n{summary}\n\n"
+            "Merge when happy; the loop starts the next entry after the merge.")
+    subprocess.run([gh, "pr", "comment", str(pr), "--repo", repo, "--body", body], cwd="/", check=True)
+    notify(f"{entry} ready, PR #{pr}")
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def wait_for_pr(repo, pr, since_iso, *, gh="gh", sleep=time.sleep, interval=300):
+    fails = 0
+    while True:
+        try:
+            snap = pr_snapshot(repo, pr, gh=gh)
+            fails = 0
+        except (subprocess.CalledProcessError, OSError, ValueError):
+            fails += 1
+            if fails >= 12:
+                raise RuntimeError(f"cannot read {repo}#{pr} after 12 tries")
+            sleep(interval)
+            continue
+        if snap.get("state") == "MERGED":
+            return "merged", None
+        if snap.get("state") == "CLOSED":
+            return "closed", None
+        found = new_comments(snap, since_iso)
+        if found:
+            return "comment", "\n\n".join(found)
+        sleep(interval)
+
+
+def _questions():
+    return DATA / "questions.md"
+
+
+def _parsed_questions():
+    try:
+        text = _questions().read_text()
+    except OSError:
+        return []
+    out = []
+    for m in re.finditer(r"^## Q(\d+) \((.*?)\)\n(.*?)(?=^## Q\d+ \(|\Z)", text, re.M | re.S):
+        q, _, a = m.group(3).partition("Answer:")
+        out.append((int(m.group(1)), m.group(2), q.strip(), a.strip()))
+    return out
+
+
+def ask(entry_id, question, where):
+    n = max((q[0] for q in _parsed_questions()), default=0) + 1
+    DATA.mkdir(parents=True, exist_ok=True)
+    with _questions().open("a") as f:
+        f.write(f"## Q{n} ({entry_id})\n{question}\n\nAnswer:\n\n")
+    notify(f"{entry_id} has a question, see {where}")
+    return n
+
+
+def answers_for(entry_id):
+    got = [f"Q{n}: {q}\nA: {a}" for n, eid, q, a in _parsed_questions() if eid == entry_id and a]
+    return "\n\n".join(got) or "none yet"
+
+
+def requires_met(refs, *, gh="gh"):
+    for ref in refs:
+        repo, num = ref.rsplit("#", 1)
+        try:
+            if pr_snapshot(repo, num, gh=gh).get("state") != "MERGED":
+                return False
+        except (subprocess.CalledProcessError, OSError, ValueError):
+            return False
+    return True

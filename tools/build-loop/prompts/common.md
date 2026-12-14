@@ -9,6 +9,7 @@ Global constraints. These are absolute:
 - Ryan's GitHub login is rthaines211. Any comment you post on GitHub must carry the marker <!-- build-loop -->.
 - Use nothing beyond what is on this Mac: python3, claude, gh, git, go, flutter, xcodebuild, coderabbit, pr-wait.
 - State, logs, results and questions.md live in ~/Projects/.build-loop/. They are the loop's, not yours to edit; never commit them.
+- Commit with `git commit -F <file>` (write the message to a file first); keep the word 'push' out of every other command, or the safety hook will refuse it.
 
 Where you work:
 - Roadmap entry: {entry_id} (repo {repo}, checkout {repo_path})

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import buildloop
 from buildloop import GuardTripped, guard, remote_head, notify, parse_roadmap, load_state, save_state, run_step, render_prompt, STEPS
+from buildloop import pr_snapshot, new_comments, handoff, wait_for_pr, ask, answers_for, requires_met
 
 ROADMAP = Path(__file__).parent / "roadmap.md"
 
@@ -66,10 +67,14 @@ class RunStepTests(unittest.TestCase):
         self.addCleanup(p.stop)
         (self.tmp / "wt").mkdir()
         self.counter = self.tmp / "calls"
-        self.ctx = dict(entry_id="rebrand", repo="gutter", repo_path="/r", worktree=str(self.tmp / "wt"), repo_full="rthaines211/gutter",
-                        branch="claude/rebrand", scope="s", done_when="d", spec_path="spec.md",
-                        roadmap_path="roadmap.md", result_path="", answers="none", pr=None,
-                        comment=None, log_dir="")
+        self.ctx = self.ctx_for(self.tmp)
+
+    @staticmethod
+    def ctx_for(tmp):
+        return dict(entry_id="rebrand", repo="gutter", repo_path="/r", worktree=str(tmp / "wt"), repo_full="rthaines211/gutter",
+                    branch="claude/rebrand", scope="s", done_when="d", spec_path="spec.md",
+                    roadmap_path="roadmap.md", result_path="", answers="none", pr=None,
+                    comment=None, log_dir="")
 
     def fake(self, mode):
         f = self.tmp / "claude"
@@ -156,6 +161,106 @@ class RunStepTests(unittest.TestCase):
         for step in STEPS + ["fix"]:
             self.assertNotIn("{", render_prompt(step, self.ctx).replace("{{", ""))
         self.assertIn("RESULT_PATH:", render_prompt("build", self.ctx))
+
+class HandoffTests(unittest.TestCase):
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.tmp = Path(td.name)
+        p = mock.patch.object(buildloop, "DATA", self.tmp)
+        p.start()
+        self.addCleanup(p.stop)
+        q = mock.patch.object(buildloop, "notify")
+        q.start()
+        self.addCleanup(q.stop)
+
+    def fake_gh(self, state, comments=(), fail=False):
+        snap = dict(state=state.upper(), comments=list(comments), reviews=[], mergedAt=None)
+        f = self.tmp / "gh"
+        f.write_text(f"#!{sys.executable}\nimport json, sys\n"
+                     + ("sys.exit(1)\n" if fail else f"print(json.dumps({snap!r}))\n"))
+        f.chmod(0o755)
+        return str(f)
+
+    def test_comment_filter(self):
+        snap = {"comments": [
+            {"author": {"login": "rthaines211"}, "createdAt": "2026-12-15T10:00:00Z", "body": "the sidebar is cut off"},
+            {"author": {"login": "rthaines211"}, "createdAt": "2026-12-15T09:00:00Z", "body": "old"},
+            {"author": {"login": "rthaines211"}, "createdAt": "2026-12-15T10:05:00Z", "body": "<!-- build-loop -->\nReady"},
+            {"author": {"login": "coderabbitai"}, "createdAt": "2026-12-15T10:06:00Z", "body": "nit"}],
+            "reviews": [{"author": {"login": "rthaines211"}, "submittedAt": "2026-12-15T10:07:00Z", "body": ""}]}
+        self.assertEqual(new_comments(snap, "2026-12-15T09:30:00Z"), ["the sidebar is cut off"])
+
+    def test_pr_snapshot_argv(self):
+        with mock.patch.object(buildloop.subprocess, "run") as run:
+            run.return_value = mock.Mock(returncode=0, stdout='{"state": "OPEN"}', stderr="")
+            self.assertEqual(pr_snapshot("r/x", 3), {"state": "OPEN"})
+        self.assertEqual(run.call_args.args[0], ["gh", "pr", "view", "3", "--repo", "r/x", "--json", "state,comments,reviews,mergedAt"])
+
+    def test_handoff_posts_marked_comment_and_notifies(self):
+        with mock.patch.object(buildloop.subprocess, "run") as run:
+            n = buildloop.notify
+            run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+            at = handoff("r/x", 3, "click the thing", entry="rebrand")
+        argv = run.call_args.args[0]
+        self.assertEqual(argv[:6], ["gh", "pr", "comment", "3", "--repo", "r/x"])
+        body = argv[argv.index("--body") + 1]
+        self.assertEqual(body, "<!-- build-loop -->\n**Ready for you.** What to test:\nclick the thing\n\n"
+                               "Merge when happy; the loop starts the next entry after the merge.")
+        n.assert_called_once_with("rebrand ready, PR #3")
+        self.assertTrue(at.endswith("+00:00"))
+
+    def test_wait_returns_merged(self):
+        self.assertEqual(wait_for_pr("r/x", 3, "2026-12-15T00:00:00Z", gh=self.fake_gh("merged"), sleep=lambda s: None), ("merged", None))
+
+    def test_wait_returns_closed(self):
+        self.assertEqual(wait_for_pr("r/x", 3, "2026-12-15T00:00:00Z", gh=self.fake_gh("closed"), sleep=lambda s: None), ("closed", None))
+
+    def test_wait_returns_comments_joined(self):
+        c = [{"author": {"login": "rthaines211"}, "createdAt": f"2026-12-15T10:0{i}:00Z", "body": b} for i, b in enumerate("ab")]
+        self.assertEqual(wait_for_pr("r/x", 3, "2026-12-15T09:00:00Z", gh=self.fake_gh("open", c), sleep=lambda s: None), ("comment", "a\n\nb"))
+
+    def test_wait_polls_until_something_happens(self):
+        outs = iter(['{"state":"OPEN","comments":[],"reviews":[]}', '{"state":"MERGED","comments":[],"reviews":[]}'])
+        sleeps = []
+        with mock.patch.object(buildloop.subprocess, "run") as run:
+            run.side_effect = lambda *a, **k: mock.Mock(returncode=0, stdout=next(outs), stderr="")
+            self.assertEqual(wait_for_pr("r/x", 3, "2026-12-15T00:00:00Z", sleep=sleeps.append), ("merged", None))
+        self.assertEqual(sleeps, [300])
+
+    def test_wait_survives_blips_then_raises_after_12(self):
+        sleeps = []
+        with self.assertRaises(RuntimeError):
+            wait_for_pr("r/x", 3, "2026-12-15T00:00:00Z", gh=self.fake_gh("open", fail=True), sleep=sleeps.append)
+        self.assertEqual(len(sleeps), 11)
+
+    def test_questions_roundtrip(self):
+        n = ask("rebrand", "Keep the old icon?", "questions.md")
+        m = ask("other", "Other?", "PR #4")
+        self.assertEqual((n, m), (1, 2))
+        self.assertEqual(answers_for("rebrand"), "none yet")
+        qf = self.tmp / "questions.md"
+        qf.write_text(qf.read_text().replace("Answer:\n\n## Q2", "Answer:\nNo, use the new one\n\n## Q2"))
+        self.assertEqual(answers_for("rebrand"), "Q1: Keep the old icon?\nA: No, use the new one")
+        self.assertEqual(answers_for("other"), "none yet")
+
+    def test_answers_for_missing_file(self):
+        self.assertEqual(answers_for("x"), "none yet")
+
+    def test_ask_notifies_where(self):
+        n = buildloop.notify
+        ask("rebrand", "q?", "PR #4")
+        self.assertIn("PR #4", n.call_args.args[0])
+
+    def test_requires_met(self):
+        self.assertTrue(requires_met([], gh="x"))
+        self.assertTrue(requires_met(["rthaines211/gutter-server#15"], gh=self.fake_gh("merged")))
+        self.assertFalse(requires_met(["rthaines211/gutter-server#15"], gh=self.fake_gh("open")))
+        self.assertFalse(requires_met(["rthaines211/gutter-server#15"], gh=self.fake_gh("merged", fail=True)))
+
+    def test_prompt_tells_claude_to_commit_from_file(self):
+        ctx = RunStepTests.ctx_for(self.tmp)
+        self.assertIn("git commit -F", render_prompt("build", ctx))
 
 
 if __name__ == "__main__":
