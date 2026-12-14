@@ -78,6 +78,7 @@ DENY += [
     # Ruling DD: quoted values with spaces, worktree config files
     'git -C "/a b" remote add evil x', 'git -c "x.y=a b" config alias.x y', 'git -C "/tmp/a b" config remote.origin.url x',
     "rm ~/Projects/gutter/.git/worktrees/w/config.worktree",
+    "truncate -s0 ~/Projects/gutter/.git/config", "unlink ~/Projects/gutter/.git/config", "ln -sf /tmp/c ~/Projects/gutter/.git/config", "sed -E -i s/a/b/ ~/Projects/gutter/.git/config", "python3 -c \"open('~/Projects/gutter/.git/config','a').write('x')\"",
     "truncate -s0 ~/Projects/gutter/.git/worktrees/w/config.worktree", "unlink ~/Projects/gutter/.git/worktrees/w/config.worktree", "ln -sf /dev/null ~/Projects/gutter/.git/worktrees/w/config.worktree",
     "sed -E -i s/a/b/ ~/Projects/gutter/.git/worktrees/w/config.worktree", "python3 -c \"import os;os.remove('~/Projects/gutter/.git/worktrees/w/config.worktree')\"",
     "echo x > ~/Projects/gutter-server/.git/worktrees/w/config.worktree",
