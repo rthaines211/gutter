@@ -1819,7 +1819,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     if (!_panController.hasMultipleSteps) return;
 
     final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
-    if (settings.pageAnimation == 'curl') return; // the curl drag layer owns it
+    // The curl drag layer owns unzoomed drags; a pinched or zoom-locked page
+    // pans, and its overscroll moves steps and turns pages as in other modes.
+    if (settings.pageAnimation == 'curl' && !_userZoomed) return;
     final isRtl = settings.readingDirection == 'rtl';
 
     // Map physical edge to logical advance/retreat. RTL inverts.
@@ -2586,13 +2588,12 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         // Curl mode: a horizontal drag anywhere follows the finger (or moves
         // a guided-zoom step). Below the edge-exit strip, which wins; taps
         // and vertical swipes are not claimed.
-        if (settings.pageAnimation == 'curl' &&
-            settings.readingMode == 'page' &&
-            !settings.zoomLock)
+        if (settings.pageAnimation == 'curl' && settings.readingMode == 'page')
           Positioned.fill(
             child: LayoutBuilder(
               builder: (context, box) => ListenableBuilder(
-                // A pinch off the step hands one-finger drags back to the pan.
+                // A pinch off the step, or a captured zoom lock, hands
+                // one-finger drags back to the pan.
                 listenable: _transformController,
                 builder: (context, _) => _userZoomed
                     ? const SizedBox()

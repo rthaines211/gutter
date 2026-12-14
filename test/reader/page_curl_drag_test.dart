@@ -159,6 +159,54 @@ void main() {
     await disposeReader(tester);
   });
 
+  testWidgets('zoom lock on, nothing locked yet: a drag still curls', (tester) async {
+    server.settings = {'page_fit': 'fitHeight', 'page_animation': 'curl', 'zoom_lock': true};
+    final h = await pumpReader(tester, server: server, tempDir: env);
+    await settleUntil(tester, () => pageReady(tester));
+    expect(await drag(tester, const Offset(700, 300), -0.6 * width), isTrue);
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 1);
+    expect(pageOnScreen(tester), 1);
+    await disposeReader(tester);
+  });
+
+  // A pinch is set straight on the transform (as a pinch would leave it):
+  // two-finger pinches are not reliable in the harness.
+  testWidgets('after a pinch a drag pans, and its overscroll moves a step', (tester) async {
+    final h = await open(tester, fit: 'fitScreen');
+    final ctrl = tester
+        .widget<InteractiveViewer>(find.byType(InteractiveViewer).first)
+        .transformationController!;
+    final stepScale = ctrl.value.entry(0, 0);
+    ctrl.value = Matrix4.identity()..scaleByDouble(stepScale * 2, stepScale * 2, 1, 1);
+    await tester.pump();
+    expect(find.byKey(const Key('reader.curlDrag')), findsNothing,
+        reason: 'off the step: the layer steps aside');
+
+    // A slow drag pans; no curl.
+    final before = ctrl.value.getTranslation().x;
+    expect(await drag(tester, const Offset(500, 300), -150,
+        step: const Duration(milliseconds: 120)), isFalse);
+    await settleImages(tester, rounds: 5);
+    expect(ctrl.value.getTranslation().x, lessThan(before - 50), reason: 'it panned');
+    expect(h.stateOf(tester).currentPage, 0);
+
+    // Pan to the right edge, then fling on: the overscroll moves to the
+    // next step (back at the step's scale), as in the other modes.
+    for (var i = 0; i < 6; i++) {
+      await tester.dragFrom(const Offset(700, 300), const Offset(-600, 0));
+      await tester.pump();
+    }
+    // ZoomWrapper times the fling on the real clock: space the moves out.
+    await drag(tester, const Offset(700, 300), -300, steps: 6);
+    await settleImages(tester);
+    expect(ctrl.value.entry(0, 0), moreOrLessEquals(stepScale, epsilon: 0.01),
+        reason: 'overscroll animated to a step');
+    expect(overlay, findsNothing);
+    expect(h.stateOf(tester).currentPage, lessThanOrEqualTo(1), reason: 'one turn at most');
+    await disposeReader(tester);
+  });
+
   testWidgets('edge-exit strip still leaves the reader', (tester) async {
     await open(tester);
     await tester.dragFrom(const Offset(10, 300), const Offset(120, 0));
