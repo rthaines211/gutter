@@ -5,7 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 /// The app is SpinRack. Longbox and Gutter-as-the-app-name must not come back
 /// in user-visible strings. "Gutter server" (the server software) is fine.
 void main() {
-  final literal = RegExp(r'''(?:'[^'\n]*'|"[^"\n]*")''');
+  // ponytail: one-line literals only; multi-line ''' strings aren't scanned.
+  final literal = RegExp(r'''(?:'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*")''');
+  // The SourceType label names the server, not the app (server_source.dart).
+  const sourceLabel = "custom('Gutter')";
   final longbox = RegExp(r'\bLongbox\b');
   final gutter = RegExp(r'\bGutter\b');
   final serverForms = RegExp(r'Gutter[ -][Ss]erver|getgutter');
@@ -18,10 +21,10 @@ void main() {
       final lines = f.readAsLinesSync();
       for (var i = 0; i < lines.length; i++) {
         if (lines[i].trimLeft().startsWith('//')) continue;
-        for (final m in literal.allMatches(lines[i])) {
+        for (final m in literal.allMatches(lines[i].replaceAll(sourceLabel, ''))) {
           final s = m.group(0)!;
           final bad = longbox.hasMatch(s) ||
-              (s != "'Gutter'" && gutter.hasMatch(s.replaceAll(serverForms, '')));
+              gutter.hasMatch(s.replaceAll(serverForms, ''));
           if (bad) offenders.add('${f.path}:${i + 1}: $s');
         }
       }
