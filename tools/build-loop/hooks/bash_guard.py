@@ -182,7 +182,20 @@ def gh_reason(sub):
 
 
 GIT_READ = {"status", "log", "diff", "show", "rev-parse", "ls-files", "cat-file"}
-GIT_FILE_WRITERS = {"archive", "format-patch", "bundle", "bugreport", "diagnose"}  # the steps never need these
+# allowlist: what the steps and their review skills use. Everything else (checkout-index, init, clone, archive,
+# bundle, format-patch, submodule, filter-branch, ...) is refused.
+GIT_ALLOWED = GIT_READ | {"merge-base", "check-ignore", "blame", "grep", "rev-list", "ls-tree", "describe", "shortlog",
+                          "branch", "switch", "checkout", "restore", "reset", "add", "rm", "mv", "commit", "fetch",
+                          "push", "pull", "merge", "rebase", "cherry-pick", "revert", "stash", "worktree", "config",
+                          "remote", "apply", "clean", "version", "help"}
+GIT_C_OK = re.compile(r"^(color\.|advice\.)|^(user\.name|user\.email|core\.quotepath)$")  # -c keys: deny by default
+
+
+def _bad_dest(val):
+    """A path a writing git command must not touch: a .git folder, or the loop's data outside its work dirs."""
+    p = norm(val)
+    return bool(re.search(r"(^|/)\.git(/|$)", p) or ".build-loop" in p and not re.search(
+        r"\.build-loop/(worktrees|results|logs)(/|$)", p))
 OUTPUT_OPT = re.compile(r"^--o(u(t(p(u(t[\w-]*)?)?)?)?)?(=|$)")  # git takes --outp=x as --output=x
 
 
@@ -195,9 +208,11 @@ def git_reason(sub):
         val = nxt if t in ("-C", "--git-dir") else t.split("=", 1)[1] if t.startswith("--git-dir=") else ""
         if re.search(r"(^|/)\.git(/|$)", norm(val)):
             into_git = True
+        elif _bad_dest(val):
+            return "git -C/--git-dir may not point into the loop's data"
         key = nxt if t in ("-c", "--config-env") else t[len("--config-env="):] if t.startswith("--config-env=") else None
-        if key is not None and (GIT_CONFIG_KEY.search(key.split("=", 1)[0].lower()) or GIT_LINE_DENY.search(key.lower())):
-            return "git -c of remotes/urls/aliases/includes/hooks/credentials is not allowed"
+        if key is not None and not GIT_C_OK.search(key.split("=", 1)[0].lower()):
+            return "git -c only takes color/advice/user.name/user.email/core.quotepath"
         if t in GIT_GLOBAL_WITH_VALUE:
             j += 2
         elif t in GIT_GLOBAL_FLAGS or t.split("=", 1)[0] in GIT_GLOBAL_WITH_VALUE and "=" in t:
@@ -207,8 +222,10 @@ def git_reason(sub):
     cmd = sub[j:]
     if into_git and cmd[:1] and cmd[0] not in GIT_READ:
         return "git pointed at a .git folder may only read"
-    if cmd[:1] and cmd[0] in GIT_FILE_WRITERS:
+    if cmd[:1] and cmd[0] not in GIT_ALLOWED:
         return f"git {cmd[0]} is not allowed"
+    if cmd[:1] and cmd[0] not in GIT_READ and any(_bad_dest(a.split("=", 1)[-1]) for a in cmd[1:]):
+        return "a writing git command may not name a .git folder or the loop's data"
     if any(OUTPUT_OPT.match(a) for a in cmd):
         return "git may not write files with --output"
     # M8: only config/remote commands (and -c values above) get this, so `git add lib/remote.dart` works

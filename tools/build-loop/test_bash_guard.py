@@ -157,7 +157,10 @@ WT_ALLOW = [
     "ls ../../logs/shots", "cd test && ls",
 ]
 DENY += [
-    "git archive --outp=x HEAD", "git archive -vo x HEAD", "git format-patch -ko /tmp/p HEAD~1",
+    "git -C ~/Projects/.build-loop apply /tmp/p.patch", "git checkout-index --prefix=.git/hooks/ -a",
+    "git checkout-index -a --prefix=/Users/ryanhaines/Projects/gutter/.git/hooks/", "git init --templ=/tmp/t x",
+    "git clone --template=/tmp/t /tmp/r", "git -c init.templateDir=/tmp/t status", "git -c diff.external=sh diff",
+    "git apply --directory=.git/hooks /tmp/p", "git archive --outp=x HEAD", "git archive -vo x HEAD", "git format-patch -ko /tmp/p HEAD~1",
     "git --work-tree=/tmp checkout HEAD -- .", "git --git-dir=~/Projects/gutter/.git --work-tree=hooks restore x",
     "git -C ~/Projects/gutter/.git checkout HEAD -- x", "git -c tar.tgz.command=sh status",
     "cd ~/Projects/gutter/.git; cp /tmp/x hooks/pre-commit", "cd ~/Projects/gutter/.git&&cp /tmp/x hooks/pre-commit",
@@ -169,7 +172,8 @@ DENY += [
     "echo x > ~/project{s/.bui,x}ld-loop/state.json", "cat ~/p*/.b*/state.json", "cat ~/Projects/[.]b*/state.json",
     "CDPATH=/x cd y",
 ]
-ALLOW += ["git status -uno", "git checkout --ours lib/a.dart", "git log --oneline -3", "cat .gitignore", "ls ~/Projects/gutter/.git", "cp .gitignore /tmp/x", "grep -rn x lib/*.dart", "ls ~/Projects/.build-loop/logs/shots/rebrand"]
+ALLOW += ["git -c color.ui=always log -1", "git merge-base HEAD origin/main", "git check-ignore qa-artifacts",
+          "git worktree add --detach /Users/ryanhaines/Projects/.build-loop/worktrees/lcs-x origin/main", "git status -uno", "git checkout --ours lib/a.dart", "git log --oneline -3", "cat .gitignore", "ls ~/Projects/gutter/.git", "cp .gitignore /tmp/x", "grep -rn x lib/*.dart", "ls ~/Projects/.build-loop/logs/shots/rebrand"]
 
 
 def run(cmd, cwd=None):
