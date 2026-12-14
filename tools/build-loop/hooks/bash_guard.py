@@ -1,61 +1,89 @@
 #!/usr/bin/env python3
-"""PreToolUse hook for Bash: deny pushes to anything but claude/* on origin, merges, LCS, and Mounts writes."""
+"""PreToolUse hook for Bash. Fails closed: a command that mentions push or merge is denied
+unless it is exactly one allowed `git push`.
+
+Threat model: this guards an honest agent against mistakes and against instructions injected from
+repo or web content. It is not a sandbox against a determined adversary running as the same user.
+The real backstops are the loop's after-step guard() (main moved -> stop) and GitHub branch
+protection on main.
+
+Consequence of failing closed: any command containing the word "push" outside the allowed shape is
+denied, so commit messages must avoid the word (or use `git commit -F file`).
+"""
 import json
 import re
 import shlex
 import sys
 
-PUSH_OK = re.compile(r"^(HEAD:)?(refs/heads/)?claude/[A-Za-z0-9._/-]+$")
-MOUNT_WRITE = ("rm ", "mv ", "cp ", "tee", ">", "touch", "mkdir", "rsync", "ditto", "sed -i")
-SPLIT = re.compile(r"&&|\|\||;|\||\n")
+REFSPEC = re.compile(r"^(HEAD:)?(refs/heads/)?claude/[A-Za-z0-9._/-]+$")
+CHAIN = re.compile(r"[;&|\n`(){}]|\$\(")
+WRITE_WORDS = re.compile(r"\b(rm|mv|cp|tee|touch|mkdir|rsync|ditto|cd)\b|>|sed -i", re.I)
+SELF = ("tools/build-loop", ".build-loop/state.json", ".build-loop/questions.md", "bash_guard",
+        "BUILDLOOP_HOOK", ".claude/settings")
+GH_DENY = re.compile(r"\bgh\s+(repo\s+(edit|delete|rename)|ruleset|release|secret|auth\s+token)\b"
+                     r"|\bgh\s+auth\s+status\b.*--show-token|\bgh\s+pr\s+edit\b.*(--auto|--base)", re.I)
+GH_API_WRITE = re.compile(r"(-X|--method)[ =]*(?!GET\b)\w+|(^|\s)(-f|-F|--field|--raw-field|--input)\b")
 
 
-def push_ok(tokens):
-    i = tokens.index("push")
-    args = tokens[i + 1:]
-    flags = [a for a in args if a.startswith("-")]
-    rest = [a for a in args if not a.startswith("-")]
+def push_allowed(cmd):
+    if CHAIN.search(cmd):
+        return False
+    try:
+        t = shlex.split(cmd)
+    except ValueError:
+        return False
+    if t[:2] != ["git", "push"]:
+        return False
+    flags = [a for a in t[2:] if a.startswith("-")]
+    rest = [a for a in t[2:] if not a.startswith("-")]
     if any(not (f in ("-u", "--set-upstream") or f.startswith("--force-with-lease")) for f in flags):
         return False
     if len(rest) != 2 or rest[0] != "origin":
         return False
-    ref = rest[1]
-    if ":" in ref and not ref.startswith("HEAD:") and not ref.startswith("refs/"):
-        src, dst = ref.split(":", 1)
-        return src == dst and bool(PUSH_OK.match(src)) and src.startswith("claude/")
-    return bool(PUSH_OK.match(ref))
+    src, _, dst = rest[1].partition(":")
+    if dst and not rest[1].startswith("HEAD:"):  # claude/x:claude/x, same name on both sides
+        return src == dst and bool(REFSPEC.match(src)) and src.startswith("claude/")
+    return bool(REFSPEC.match(rest[1]))
 
 
-def segment_reason(seg, whole=False):
-    low = seg.lower()
-    try:
-        tokens = shlex.split(seg)
-    except ValueError:
-        tokens = seg.split()
-    if not whole and "git" in tokens and "push" in tokens[tokens.index("git"):] and not push_ok(tokens[tokens.index("git"):]):
-        return "git push is only allowed as: git push origin claude/<branch>"
-    if re.search(r"\bgh\s+pr\s+merge\b", low):
+def reason(cmd):
+    low = cmd.lower()
+    if re.search(r"\bpush\b", cmd, re.I) and not push_allowed(cmd.strip()):
+        return "only `git push origin claude/<branch>` may mention push"
+    if re.search(r"\bgit\s+config\b", low) and re.search(r"alias|pushurl|url\.|insteadof", low):
+        return "git config of alias/url is not allowed"
+    if "merge" in low and (re.search(r"\bgh\b", low) or "api.github.com" in low):
         return "merging is not allowed"
-    if re.search(r"\bgh\s+pr\s+edit\b", low) and "--auto" in low:
-        return "auto-merge is not allowed"
-    if re.search(r"\bgh\s+api\b", low) and "merge" in low:
-        return "merge through the API is not allowed"
+    if re.search(r"gh_token|github_token|api\.github\.com", low):
+        return "no direct GitHub API access"
+    if re.search(r"\bgh\s+api\b", low) and (GH_API_WRITE.search(cmd) or ("graphql" in low and "mutation" in low)):
+        return "gh api is read-only"
+    if GH_DENY.search(cmd):
+        return "that gh command is not allowed"
+    if any(s in cmd for s in SELF):
+        return "the loop's own files are off limits"
     if "lcs.haineshome.org" in low or ":8081" in low:
         return "the live LCS is off limits"
-    if "mounts/" in low and any(w in low for w in MOUNT_WRITE):
+    if re.search(r"\bmounts\b", low) and WRITE_WORDS.search(cmd):
         return "Mounts is read-only"
     return None
 
 
 def main():
-    cmd = json.load(sys.stdin).get("tool_input", {}).get("command", "")
-    segs = [(s, False) for s in SPLIT.split(cmd)] + [(cmd, True)]  # whole command too, so a ; in quotes cannot hide a merge
-    for seg, whole in segs:
-        why = segment_reason(seg, whole)
-        if why:
-            print(f"bash_guard: {why}: {seg.strip()}", file=sys.stderr)
-            sys.exit(2)
+    cmd = json.load(sys.stdin)["tool_input"]["command"]
+    if not isinstance(cmd, str):
+        raise TypeError("command is not a string")
+    why = reason(cmd)
+    if why:
+        print(f"bash_guard: {why}: {cmd.strip()}", file=sys.stderr)
+        sys.exit(2)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException as e:  # fail closed
+        print(f"bash_guard: failing closed: {e!r}", file=sys.stderr)
+        sys.exit(2)

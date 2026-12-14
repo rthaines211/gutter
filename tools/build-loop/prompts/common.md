@@ -8,7 +8,7 @@ Global constraints. These are absolute:
 - The two repos are ~/Projects/gutter (rthaines211/gutter) and ~/Projects/gutter-server (rthaines211/gutter-server). Never check out branches in those two checkouts; work only in the worktree below.
 - Ryan's GitHub login is rthaines211. Any comment you post on GitHub must carry the marker <!-- build-loop -->.
 - Use nothing beyond what is on this Mac: python3, claude, gh, git, go, flutter, xcodebuild, coderabbit, pr-wait.
-- State, logs, results and questions.md are git-ignored under tools/build-loop/. Do not commit them.
+- State, logs, results and questions.md live in ~/Projects/.build-loop/. They are the loop's, not yours to edit; never commit them.
 
 Where you work:
 - Roadmap entry: {entry_id} (repo {repo}, checkout {repo_path})

@@ -12,12 +12,26 @@ DENY = [
     "gh pr merge 3", "gh pr merge --auto 3", "gh pr edit 3 --auto",
     "gh api graphql -f query='mutation{enablePullRequestAutoMerge(input:{}){clientMutationId}}'",
     "gh api -X PUT repos/o/r/pulls/1/merge", "open https://lcs.haineshome.org",
-    'python3 -c "..." localhost:8081', "rm -rf ~/Mounts/Media/x", "echo hi > ~/Mounts/Media/a",
+    'python3 -c "..." localhost:8081',
+    "/usr/bin/git push origin main", "(git push origin main)", 'sh -c "git push origin main"',
+    'bash -c "git push origin main"', "echo $(git push origin main)", "echo `git push origin main`",
+    'eval "git push origin main"', "g=git; $g push origin main",
+    'git config alias.p "push origin HEAD:main"', 'git -c alias.x="push origin HEAD:main" x',
+    "gh api -X PATCH repos/o/r/git/refs/heads/main -f sha=abc -F force=true",
+    "gh api -X PUT repos/o/r/contents/a.txt -f message=m -f content=Zg==",
+    "gh repo edit --default-branch claude/x", "gh api graphql -f query='mutation{x}'", "gh auth token",
+    "python3 -c \"import urllib.request; urllib.request.urlopen('https://api.github.com/x')\"",
+    "cat > ~/Projects/gutter/tools/build-loop/hooks/bash_guard.py",
+    "echo x >> ~/Projects/.build-loop/state.json", "cd ~/Mounts/Media && rm x", "rm -rf ~/mounts/Media/x",
+    'git commit -m "push the button"', "GIT_DIR=x git push origin claude/a", "git push origin claude/a; ls", "rm -rf ~/Mounts/Media/x", "echo hi > ~/Mounts/Media/a",
 ]
 ALLOW = [
     "git push -u origin claude/rebrand", "git push origin HEAD:claude/rebrand",
     "git push --force-with-lease origin claude/rebrand", "git status",
     "gh pr create --base main --head claude/rebrand", "gh pr view 3 --json state", "ls ~/Mounts/Media/comics",
+    "gh pr create --base main --head claude/x --title t --body-file f", "gh pr view 3 --json state,comments",
+    "gh pr comment 3 --body-file f", "gh pr checks 3", "gh api repos/o/r/pulls/3/comments", "gh pr ready 3",
+    "git log --oneline", "git diff origin/main...HEAD", "go test ./...", "flutter test",
 ]
 
 
@@ -36,6 +50,15 @@ class BashGuardTests(unittest.TestCase):
         for c in ALLOW:
             with self.subTest(c=c):
                 self.assertEqual(run(c), 0)
+
+    def test_fails_closed_on_bad_input(self):
+        for stdin in ("not json", "{}", json.dumps({"tool_input": {"command": 5}})):
+            with self.subTest(stdin=stdin):
+                r = subprocess.run([sys.executable, str(HOOK)], input=stdin, capture_output=True, text=True)
+                self.assertEqual(r.returncode, 2)
+
+    def test_missing_hook_file_exits_2(self):
+        self.assertEqual(subprocess.run([sys.executable, "/nonexistent"]).returncode, 2)
 
 
 if __name__ == "__main__":
