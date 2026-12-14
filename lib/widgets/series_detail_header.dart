@@ -9,6 +9,7 @@ import '../config/app_theme.dart';
 import '../config/comic_style.dart';
 import '../config/layout_breakpoint.dart';
 import '../config/reading_estimate.dart';
+import '../providers/reading_pace_provider.dart';
 import '../config/scheme.dart';
 import '../models/series.dart';
 import '../services/mirror/library_view.dart' show splitCreators;
@@ -67,10 +68,10 @@ class SeriesDetailHeader extends ConsumerWidget {
     required this.progress,
   });
 
-  /// Whole-series reading time at the app's one pace ([kMinutesPerPage]).
+  /// Whole-series reading time at the reader's pace ([readingPaceProvider]).
   /// Issues whose page count isn't known yet take the average of the known
   /// ones, or [kTypicalIssuePages] when none is known.
-  String _estimateReadTime(SeriesDetail detail) {
+  String _estimateReadTime(SeriesDetail detail, double secondsPerPage) {
     int knownPages = 0;
     int counted = 0;
     for (final issue in detail.issues) {
@@ -80,7 +81,8 @@ class SeriesDetailHeader extends ConsumerWidget {
       }
     }
     final avgPages = counted > 0 ? knownPages / counted : kTypicalIssuePages;
-    final time = formatReadingTime((avgPages * detail.issueCount).round());
+    final time = formatReadingTime((avgPages * detail.issueCount).round(),
+        secondsPerPage: secondsPerPage);
     return time.isEmpty ? '' : '~$time';
   }
 
@@ -439,8 +441,13 @@ class SeriesDetailHeader extends ConsumerWidget {
         const SizedBox(width: 14),
         Icon(Icons.access_time_rounded, size: 11, color: context.scheme.t3),
         const SizedBox(width: 4),
-        Text(_estimateReadTime(detail), style: context.monoCaption.copyWith(
-          fontSize: fontSize, fontWeight: FontWeight.w600, color: context.scheme.t2)),
+        Consumer(
+          builder: (context, ref, _) => Text(
+            _estimateReadTime(detail, ref.watch(readingPaceProvider)),
+            style: context.monoCaption.copyWith(
+                fontSize: fontSize, fontWeight: FontWeight.w600, color: context.scheme.t2),
+          ),
+        ),
       ],
     );
   }

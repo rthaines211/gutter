@@ -14,6 +14,7 @@ import '../config/string_utils.dart';
 import '../models/comic_info.dart';
 import '../models/reading_progress.dart';
 import '../providers/providers.dart';
+import '../providers/reading_pace_provider.dart';
 import 'halftone_overlay.dart';
 import 'cover_flight_route.dart';
 
@@ -78,7 +79,9 @@ List<TrustedChapter> trustedChapters(List<ComicInfoChapter> chapters) {
 }
 
 @visibleForTesting
-String timeLeftLabel(int pagesLeft) => formatReadingTime(pagesLeft).toUpperCase();
+String timeLeftLabel(int pagesLeft,
+        {double secondsPerPage = kDefaultSecondsPerPage}) =>
+    formatReadingTime(pagesLeft, secondsPerPage: secondsPerPage).toUpperCase();
 
 String _thousands(int n) =>
     n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
@@ -184,7 +187,8 @@ class ResumeHeroCard extends ConsumerWidget {
       lead = 'MEANWHILE, ON PAGE ${page + 1}…';
     }
 
-    final left = timeLeftLabel((total - page - 1).clamp(0, total));
+    final left = timeLeftLabel((total - page - 1).clamp(0, total),
+        secondsPerPage: ref.watch(readingPaceProvider));
     final (String lblMain, String lblSide) = chapter != null
         ? (tablet
               ? (
