@@ -33,13 +33,14 @@ void main() {
   });
 
   test('native app names say SpinRack', () {
-    final plist = File('ios/Runner/Info.plist').readAsStringSync();
-    final manifest =
-        File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    final plist =
+        File('ios/Runner/Info.plist').readAsStringSync().replaceAll(comment, '');
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync()
+        .replaceAll(comment, '');
     expect(plist,
         contains(RegExp(r'<key>CFBundleName</key>\s*<string>SpinRack</string>')));
-    for (final x in [plist, manifest]) {
-      final s = x.replaceAll(comment, '');
+    for (final s in [plist, manifest]) {
       expect(longbox.hasMatch(s), isFalse);
       expect(gutter.hasMatch(s), isFalse);
     }
