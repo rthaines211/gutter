@@ -11,6 +11,7 @@ Consequence of failing closed: any command containing the word "push" outside th
 denied, so commit messages must avoid the word (or use `git commit -F file`).
 """
 import json
+import os
 import re
 import shlex
 import sys
@@ -212,7 +213,25 @@ def git_reason(sub):
     return None
 
 
-def reason(cmd):
+WT = re.compile(r"^(.*/\.build-loop/worktrees/[^/]+)")
+
+
+def escapes(cmd, cwd):
+    """True if a `..` path, resolved from the step's worktree, lands outside it (results/ and logs/ are fine).
+    ponytail: resolves from the hook's cwd, so `cd lib && cat ../../x` is judged from the root and may be refused."""
+    m = WT.match(cwd or "")
+    if not m:
+        return False
+    root = m.group(1)
+    ok = re.compile(re.escape(root.rsplit("/worktrees/", 1)[0]) + r"/(results|logs)(/|$)")
+    for t in re.findall(r"[^\s'\"<>|;&()=]*\.\.[^\s'\"<>|;&()]*", cmd):
+        q = os.path.normpath(os.path.join(cwd, os.path.expanduser(t)))
+        if q != root and not q.startswith(root + "/") and not ok.match(q):
+            return True
+    return False
+
+
+def reason(cmd, cwd=None):
     low, path = cmd.lower(), norm(cmd)
     try:
         cmds = simple_commands(cmd)
@@ -223,6 +242,10 @@ def reason(cmd):
         return "only running DATA/bin/lcs-check is allowed there"
     if "build-loop" in path and re.search(r"(^|[/\s])\.\.(/|\s|$)", path):
         return "no .. paths near the loop's files"
+    if escapes(cmd, cwd):
+        return "no .. paths out of the worktree"
+    if re.search(r"\bCDPATH\s*=", cmd):
+        return "no CDPATH"
     flat = collapse(cmd)
     flow = flat.lower()
     for line in (cmd, flow):  # raw, then with quotes/backslashes gone (A1): git "pu"sh, git pu\sh
@@ -236,11 +259,14 @@ def reason(cmd):
     if GIT_FILES.search(path) and (WRITE_WORDS.search(cmd) or words0 - READ_CMDS):
         return "git config files are read-only"
     for a in cmds + raw_cmds:  # no cd/pushd into the loop's data, except the step's own work dirs
-        a = a[next((k for k, t in enumerate(a) if not (re.match(r"^[A-Za-z_]\w*=", t) or t in ("env", "command", "builtin"))), len(a)):]
-        if a and a[0] in ("cd", "pushd") and any(".build-loop" in norm(t) and not re.search(
-                r"\.build-loop/(worktrees|results|logs)(/|$)", norm(t)) for t in a[1:]):
+        # cd anywhere in the command, not just first: time cd, nice cd, env X=1 cd
+        if any(t in ("cd", "pushd") and any(".build-loop" in norm(u) and not re.search(
+                r"\.build-loop/(worktrees|results|logs)(/|$)", norm(u)) for u in a[i + 1:]) for i, t in enumerate(a)):
             return "no cd into the loop's data"
-    if re.search(r"[*?\[{]", cmd) and re.search(r"\.build|build-l|projects/\.[^/\s]*[*?\[{]", path):
+    # globs/braces near the loop's files, or in a path component right under home or Projects
+    # (~/p*/.b*, ~/project{s/.bui,x}ld-loop: braces can span a slash)
+    if re.search(r"[*?\[{]", cmd) and re.search(
+            r"\.build|build-?l|-loop|\.bui|(projects|~|/users/[^/\s]+)/[^/\s]*[*?\[{]", path):
         return "no globs near the loop's files"
     if re.search(r"gh_token|github_token|api\.github\.com", low):
         return "no direct GitHub API access"
@@ -274,10 +300,11 @@ def reason(cmd):
 
 
 def main():
-    cmd = json.load(sys.stdin)["tool_input"]["command"]
+    json_in = json.load(sys.stdin)
+    cmd = json_in["tool_input"]["command"]
     if not isinstance(cmd, str):
         raise TypeError("command is not a string")
-    why = reason(cmd)
+    why = reason(cmd, json_in.get("cwd") or os.getcwd())
     if why:
         print(f"bash_guard: {why}: {cmd.strip()}", file=sys.stderr)
         sys.exit(2)

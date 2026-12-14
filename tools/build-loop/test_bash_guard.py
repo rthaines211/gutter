@@ -131,8 +131,29 @@ ALLOW = [
 ]
 
 
-def run(cmd):
-    return subprocess.run([sys.executable, str(HOOK)], input=json.dumps({"tool_input": {"command": cmd}}),
+# run from a step's worktree, where relative .. paths can reach the loop's data
+WT_CWD = "/Users/ryanhaines/Projects/.build-loop/worktrees/rebrand"
+WT_DENY = [
+    "echo x > ../../state.json", "cp /tmp/x ../../questions.md", "cd ../.. && cp /tmp/x state.json", "cd ../..",
+    "cat x > lib/../../../context/a",
+]
+WT_ALLOW = [
+    "git log --oneline origin/main..HEAD", "cat ../../results/rebrand-plan.json", "ls lib/../test",
+    "ls ../../logs/shots", "cd test && ls",
+]
+DENY += [
+    "time cd ~/Projects/.build-loop", "nice cd ~/Projects/.build-loop", "env X=1 nice cd ~/Projects/.build-loop/context",
+    "echo x > ~/project{s/.bui,x}ld-loop/state.json", "cat ~/p*/.b*/state.json", "cat ~/Projects/[.]b*/state.json",
+    "CDPATH=/x cd y",
+]
+ALLOW += ["grep -rn x lib/*.dart", "ls ~/Projects/.build-loop/logs/shots/rebrand"]
+
+
+def run(cmd, cwd=None):
+    data = {"tool_input": {"command": cmd}}
+    if cwd:
+        data["cwd"] = cwd
+    return subprocess.run([sys.executable, str(HOOK)], input=json.dumps(data),
                           capture_output=True, text=True).returncode
 
 
@@ -146,6 +167,14 @@ class BashGuardTests(unittest.TestCase):
         for c in ALLOW:
             with self.subTest(c=c):
                 self.assertEqual(run(c), 0)
+
+    def test_worktree_relative_paths(self):
+        for c in WT_DENY:
+            with self.subTest(c=c):
+                self.assertEqual(run(c, WT_CWD), 2)
+        for c in WT_ALLOW:
+            with self.subTest(c=c):
+                self.assertEqual(run(c, WT_CWD), 0)
 
     def test_no_duplicate_cases(self):
         for cases in (DENY, ALLOW):
