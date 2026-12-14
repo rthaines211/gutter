@@ -161,14 +161,20 @@ def gh_reason(sub):
     if GH_DENY.search(" ".join(sub)):
         return "that gh command is not allowed"
     # allowlist the subcommand words wherever global flags sit (gh -R o/r repo delete)
-    words, skip = [], False
+    words, flags, skip = [], [], False
     for t in sub[1:]:
         if skip:
             skip = False
         elif t in ("-R", "--repo", "--hostname"):
             skip = True
-        elif not t.startswith("-"):
+        elif t.startswith(("--repo=", "--hostname=")):
+            continue
+        elif t.startswith("-"):
+            flags.append(t)
+        else:
             words.append(t.lower())
+    if GH_DENY.search(" ".join(["gh"] + words + flags)):  # same deny with the global flags moved out of the way
+        return "that gh command is not allowed"
     if words and words[0] != "api" and tuple(words[:2]) not in GH_OK and words[:1] != ["--version"]:
         return "that gh command is not allowed"
     return None
@@ -230,10 +236,11 @@ def reason(cmd):
     if GIT_FILES.search(path) and (WRITE_WORDS.search(cmd) or words0 - READ_CMDS):
         return "git config files are read-only"
     for a in cmds + raw_cmds:  # no cd/pushd into the loop's data, except the step's own work dirs
+        a = a[next((k for k, t in enumerate(a) if not (re.match(r"^[A-Za-z_]\w*=", t) or t in ("env", "command", "builtin"))), len(a)):]
         if a and a[0] in ("cd", "pushd") and any(".build-loop" in norm(t) and not re.search(
                 r"\.build-loop/(worktrees|results|logs)(/|$)", norm(t)) for t in a[1:]):
             return "no cd into the loop's data"
-    if re.search(r"[*?\[]", cmd) and re.search(r"\.build|build-l|projects/\.[^/\s]*[*?\[]", path):
+    if re.search(r"[*?\[{]", cmd) and re.search(r"\.build|build-l|projects/\.[^/\s]*[*?\[{]", path):
         return "no globs near the loop's files"
     if re.search(r"gh_token|github_token|api\.github\.com", low):
         return "no direct GitHub API access"

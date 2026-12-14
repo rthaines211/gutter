@@ -26,6 +26,9 @@ DENY = [
     'git commit -m "push the button"', "GIT_DIR=x git push origin claude/a", "git push origin claude/a; ls", "echo hi > ~/Mounts/Media/a",
 ]
 DENY += [
+    "gh pr --repo o/r edit 3 -B main", "gh auth --hostname github.com status -t", "gh pr -R o/r edit 3 --base=main",
+    "echo x > ~/Projects/.{build-loop}/state.json", "echo x > ~/Projects/.build-loo{p,q}/questions.md",
+    "x=1 cd ~/Projects/.build-loop", "env cd ~/Projects/.build-loop",
     "gh -R rthaines211/gutter repo edit --default-branch x", "gh repo -R o/r delete --yes", "gh -R o/r ruleset list",
     "gh --repo o/r secret set X", "gh workflow run x", "install -m644 /tmp/x ~/.gitconfig", "python3 -c 1 ~/.gitconfig",
     "cd ~/Projects/.build-loop && echo x > state.json", "cd ~/Projects/.build-loop; cp /tmp/x questions.md",
@@ -89,7 +92,7 @@ DENY += [
     "mv /wt/.git/worktrees/w/config.worktree /tmp/c", "git -C '/a b' remote set-url origin x",
 ]
 ALLOW = [
-    "gh pr list --head claude/x", "gh -R o/r pr view 3", "gh --version", "gh run view 5",
+    "gh pr list --head claude/x", "gh -R o/r pr view 3", "gh --version", "gh pr edit 3 --add-label x", "gh run view 5",
     "cd ~/Projects/.build-loop/worktrees/server-admin-api", "ls build/*.ipa",
     "~/Projects/.build-loop/bin/lcs-check --keep --path /library",
     "/Users/ryanhaines/Projects/.build-loop/bin/lcs-check /wt",
