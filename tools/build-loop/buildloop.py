@@ -2,6 +2,7 @@
 """Drives headless Claude Code through tools/build-loop/roadmap.md."""
 import argparse
 import copy
+import hashlib
 import json
 import os
 import re
@@ -54,6 +55,37 @@ def remote_head(repo, branch="main", *, gh="gh", sleep=time.sleep):
 def guard(before, after, step):
     if before != after:
         raise GuardTripped(f"default branch moved during {step}: {before[:8]} -> {after[:8]}")
+
+
+def fingerprint():
+    """Hash of everything a step must not change: the loop's data except worktrees/results/logs, the loop's
+    own code, and both repos' git config. The local twin of guard(): it stops a step that got past bash_guard."""
+    h = hashlib.sha256()
+    roots = [(DATA, ("worktrees", "results", "logs")), (HERE, ("__pycache__", "qa-artifacts"))]
+    roots += [(REPO_PATHS[r] / ".git", ()) for r in REPOS]
+    for root, skip in roots:
+        if not root.exists():
+            continue
+        for d, dirs, files in os.walk(root):
+            rel = Path(d).relative_to(root)
+            if rel == Path("."):
+                dirs[:] = [x for x in dirs if x not in skip]
+            if root.name == ".git":  # config files only: refs and objects change on every commit
+                dirs[:] = [x for x in dirs if x in ("worktrees",) or rel.parts[:1] == ("worktrees",)]
+                files = [f for f in files if f in ("config", "config.worktree")]
+            for f in sorted(files):
+                fp = Path(d) / f
+                h.update(str(fp).encode())
+                if fp.is_symlink():
+                    h.update(os.readlink(fp).encode())
+                elif root.name == ".git":  # a step's own push/PR adds branch.claude/<x>.* entries: those are fine
+                    out = subprocess.run(["git", "config", "--file", str(fp), "--list"], capture_output=True, text=True)
+                    keep = "".join(l for l in out.stdout.splitlines(True) if not l.startswith("branch.claude/"))
+                    h.update(keep.encode() if out.returncode == 0 else fp.read_bytes())  # unparsable: raw bytes
+                else:
+                    h.update(fp.read_bytes())
+            dirs.sort()
+    return h.hexdigest()
 
 
 def notify(message):
@@ -444,6 +476,7 @@ def _run(state, e, step, deps):
     r = _read_result(path)
     if not (r and r["status"] == "done"):
         before = {repo: deps.remote_head(repo) for repo in REPOS}  # both: macos-target builds from both repos
+        files_before = fingerprint()
         t0 = time.monotonic()
         print(f"build-loop: {e.id} {step} started", file=sys.stderr)
         r = deps.run_step(step, _ctx(state, e))
@@ -452,6 +485,8 @@ def _run(state, e, step, deps):
         try:
             for repo in REPOS:
                 guard(before[repo], deps.remote_head(repo), f"{step} ({repo})")
+            if fingerprint() != files_before:
+                raise GuardTripped(f"the loop's own files or git config changed during {step}")
         except GuardTripped:
             path.unlink(missing_ok=True)  # never resume a step that ran while main moved
             raise

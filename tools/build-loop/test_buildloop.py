@@ -852,6 +852,15 @@ class FinalFixTests(LoopBase):  # final fix wave: B, I1, I2, M1, M3, M4 and the 
         self.assertEqual(self.run_loop(entries=self.entries[:1]), 3)  # a gutter-server entry; gutter moved
         self.assertTrue(any("gutter" in m and "moved" in m for m in self.calls("notify")))
 
+    def test_guard_trips_when_loop_files_change(self):
+        real = self.deps.run_step
+        def tamper(step, ctx):
+            (buildloop.DATA / "questions.md").write_text("planted")
+            return real(step, ctx)
+        self.deps.run_step = tamper
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 3)
+        self.assertTrue(any("changed during plan" in m for m in self.calls("notify")))
+
     def test_step_start_and_end_lines(self):  # M4
         err = io.StringIO()
         with contextlib.redirect_stderr(err):

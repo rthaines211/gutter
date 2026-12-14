@@ -144,6 +144,9 @@ CWD_DENY = [  # (cwd, command)
     (WT_CWD, "d=.; echo x > $d.$d/$d.$d/state.json"), (WT_CWD, "echo x > .{.,x}/.{.,x}/state.json"),
     (WT_CWD + "/lib/a", "cd " + WT_CWD + " && echo x > ../../state.json"),
     (WT_CWD + "/lib/a/b", "cd ../../.. && echo x > ../../state.json"),
+    (WT_CWD, "sort --output=../../state.json /tmp/x"), (WT_CWD, "sort -o../../state.json /tmp/x"),
+    (WT_CWD + "/lib/a", "chdir - && echo x > ../../state.json"), (WT_CWD, "bash -c 'cp /tmp/x .?/.?/state.json'"),
+    (WT_CWD + "/lib/a", "env -C /tmp sh -c 'echo x > ../../state.json'"),
 ]
 CWD_ALLOW = [(WT_CWD + "/lib", "ls ../test"), (DATA_DIR + "/results", "cat rebrand-plan.json")]
 WT_ALLOW = [

@@ -227,11 +227,15 @@ def escapes(cmd, cwd):
     w = WT.match(cwd)
     root = w.group(1) if w else None
     ok = re.compile(re.escape(m.group(1)) + r"/(results|logs)(/|$)")
-    toks = re.findall(r"[^\s<>|;&()]+", collapse(cmd))  # quotes and backslashes gone: .\./ reads as ../
+    flat = collapse(cmd)  # quotes and backslashes gone: .\./ reads as ../
+    toks = re.findall(r"[^\s<>|;&()]+", flat)
     if any(re.search(r"[$`{]", t) and re.search(r"[./]", t) for t in toks):
         return True
-    dots = [re.sub(r"^[A-Za-z_]\w*=", "", t) for t in toks if ".." in t]
-    if dots and any(t in ("cd", "pushd") for t in toks):
+    if re.search(r"(^|/)\.[^/\s]*[?*\[]", flat, re.M) or re.search(r"[^\s/=]\.\./", flat):  # .?/ globs, -o../x
+        return True
+    # fragments split on = , : [ ] so --output=../x and a=../x are judged as the path they are
+    dots = [f for f in re.findall(r"[^\s<>|;&()=,:\[\]]+", flat) if re.search(r"(^|/)\.\.(/|$)", f)]
+    if dots and any(t in ("cd", "pushd", "popd", "chdir", "-C") or t.startswith("--chdir") for t in toks):
         return True
     for t in dots:
         q = os.path.normpath(os.path.join(cwd, os.path.expanduser(t)))
