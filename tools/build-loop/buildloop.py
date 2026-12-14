@@ -194,6 +194,12 @@ def _sha(path):
         return None
 
 
+def _forget(state, path):
+    """Delete a result and its verified mark together, so identical bytes written back later aren't trusted."""
+    Path(path).unlink(missing_ok=True)
+    state.setdefault("verified", {}).pop(Path(path).name, None)
+
+
 def _result_path(eid, step):
     return DATA / "results" / f"{eid}-{step}.json"
 
@@ -497,6 +503,7 @@ def _run(state, e, step, deps):
     # resume only from a result this loop checked: not one a killed step, or a forged write, left behind
     if not (r and r["status"] == "done" and state["verified"].get(path.name) == _sha(path)):
         before = {repo: deps.remote_head(repo) for repo in REPOS}  # both: macos-target builds from both repos
+        state["verified"].pop(path.name, None)  # single use: this run must earn its own mark
         files_before = fingerprint(path)
         t0 = time.monotonic()
         print(f"build-loop: {e.id} {step} started", file=sys.stderr)
@@ -509,7 +516,7 @@ def _run(state, e, step, deps):
             if fingerprint(path) != files_before:
                 raise GuardTripped(f"the loop's own files, results or git config/hooks changed during {step}")
         except BaseException:
-            path.unlink(missing_ok=True)  # never resume a step whose after-checks didn't pass
+            _forget(state, path)  # never resume a step whose after-checks didn't pass
             raise
         if path.exists():
             state["verified"][path.name] = _sha(path)
@@ -555,7 +562,7 @@ def _merged(state, e, deps):
     for eid in gone:
         state["attempts"].pop(eid, None)
         for step in STEPS + ["fix"]:  # exact names: a <eid>-* glob would also eat entry "<eid>-x"'s results
-            _result_path(eid, step).unlink(missing_ok=True)
+            _forget(state, _result_path(eid, step))
     state.update(entry=None, step=None, pr=None, handoff_at=None, comment=None, summary=None, seen_at=None,
                  worktree=None, branch=None, status="running")
 
@@ -591,7 +598,7 @@ def _tick(state, entries, deps):
             state["step"] = STEPS[STEPS.index(step) + 1]
     elif step == "fix":
         r = _run(state, e, "fix", deps)
-        _result_path(e.id, "fix").unlink(missing_ok=True)  # the next comment's fix must run, not resume
+        _forget(state, _result_path(e.id, "fix"))  # the next comment's fix must run, not resume
         state["attempts"][e.id] = state["attempts"].get(e.id, 0) + 1
         state.update(summary=r.get("summary"), comment=None, step="handoff")
     elif step == "handoff":
@@ -644,7 +651,7 @@ def tick(state, entries, deps):
 def loop(state, deps, path):
     if state.get("status") in ("needs-ryan", "stuck"):
         if state.get("entry") and state.get("step"):
-            _result_path(state["entry"], state["step"]).unlink(missing_ok=True)
+            _forget(state, _result_path(state["entry"], state["step"]))
         state["status"] = "running"
     texts = None
     try:

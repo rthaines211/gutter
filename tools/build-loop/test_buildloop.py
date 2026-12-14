@@ -877,6 +877,15 @@ class FinalFixTests(LoopBase):  # final fix wave: B, I1, I2, M1, M3, M4 and the 
         self.run_loop(entries=self.entries[:1])
         self.assertEqual(self.calls("run_step")[0], "plan")
 
+    def test_fix_result_written_back_is_not_trusted(self):  # verified marks are single use
+        p = buildloop._result_path("server-admin-api", "plan")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("{}")
+        state = {"verified": {p.name: buildloop._sha(p)}}
+        buildloop._forget(state, p)
+        self.assertFalse(p.exists())
+        self.assertEqual(state["verified"], {})
+
     def test_step_start_and_end_lines(self):  # M4
         err = io.StringIO()
         with contextlib.redirect_stderr(err):

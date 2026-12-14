@@ -157,6 +157,9 @@ WT_ALLOW = [
     "ls ../../logs/shots", "cd test && ls",
 ]
 DENY += [
+    "cd ~/Projects/gutter/.git; cp /tmp/x hooks/pre-commit", "cd ~/Projects/gutter/.git&&cp /tmp/x hooks/pre-commit",
+    "(cd ~/Projects/gutter/.git)", "git -C ~/Projects/gutter/.git diff --output=hooks/pre-commit",
+    "git diff --output=/tmp/x", "git format-patch -o /tmp/p HEAD~1",
     "cd ~/Projects/gutter/.git && cp /tmp/x hooks/pre-commit", "pushd ~/Projects/gutter/.git; ln -s /tmp/x hooks/pre-push",
     "rm -rf ~/Projects/gutter/.git", "cp /tmp/x ~/Projects/gutter/.git/hooks/pre-commit", "chmod +x ~/Projects/gutter/.git/hooks/pre-commit.sample",
     "time cd ~/Projects/.build-loop", "nice cd ~/Projects/.build-loop", "env X=1 nice cd ~/Projects/.build-loop/context",
