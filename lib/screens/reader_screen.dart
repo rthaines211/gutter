@@ -13,6 +13,7 @@ import '../providers/reader_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/providers.dart';
 import '../models/reader_settings.dart';
+import '../services/page_sound.dart';
 import '../models/series.dart';
 import '../widgets/cover_flight_route.dart';
 import '../widgets/end_card_page.dart';
@@ -2536,6 +2537,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
             pageAnimation: settings.pageAnimation,
             background: _bgColor(settings.theme),
             onTransformEnd: _onTransformEnd,
+            onCurlTurned: () {
+              if (settings.pageSound) PageSound.play();
+            },
             onPageChanged: (page) {
               ref.read(readerProvider(_readerKey).notifier).goToPage(page);
               _countTurn(page);

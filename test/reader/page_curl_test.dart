@@ -5,6 +5,7 @@ import 'package:comic_reader_app/providers/settings_provider.dart';
 import 'package:comic_reader_app/widgets/page_curl_painter.dart';
 import 'package:comic_reader_app/widgets/page_reader.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_comic_server.dart';
@@ -226,5 +227,50 @@ void main() {
     expect(pageRect(2).top, moreOrLessEquals(firstStepTop, epsilon: 2),
         reason: 'page 2 opens on its first step, not its last');
     await disposeReader(tester);
+  });
+
+  group('page sound', () {
+    const channel = MethodChannel('app.comic_reader/files');
+    late int sounds;
+    setUp(() {
+      sounds = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (c) async {
+        if (c.method == 'pageSound') sounds++;
+        return null;
+      });
+    });
+    tearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+
+    testWidgets('plays on a turn', (tester) async {
+      await open(tester);
+      await tapAt(tester, 700);
+      await settleImages(tester);
+      expect(sounds, 1);
+      await disposeReader(tester);
+    });
+
+    testWidgets('silent on spring-back', (tester) async {
+      final h = await open(tester);
+      final g = await tester.startGesture(const Offset(700, 300));
+      await g.moveBy(const Offset(-40, 0));
+      await tester.pump(const Duration(milliseconds: 50));
+      await g.moveBy(const Offset(10, 0)); // back towards the edge it came from
+      await tester.pump(const Duration(milliseconds: 50));
+      await g.up();
+      await settleImages(tester);
+      expect(h.stateOf(tester).currentPage, 0, reason: 'did not turn');
+      expect(sounds, 0);
+      await disposeReader(tester);
+    });
+
+    testWidgets('silent when the setting is off', (tester) async {
+      await open(tester, extra: {'page_sound': false});
+      await tapAt(tester, 700);
+      await settleImages(tester);
+      expect(sounds, 0);
+      await disposeReader(tester);
+    });
   });
 }
