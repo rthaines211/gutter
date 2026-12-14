@@ -18,7 +18,7 @@ import sys
 REFSPEC = re.compile(r"^(HEAD:)?(refs/heads/)?claude/[A-Za-z0-9._/-]+$")
 CHAIN = re.compile(r"[;&|\n`(){}]|\$\(")
 WRITE_WORDS = re.compile(r"\b(rm|mv|cp|tee|touch|mkdir|rsync|ditto|cd)\b|>|sed -i", re.I)
-SELF = ("tools/build-loop", ".build-loop/state.json", ".build-loop/questions.md", "bash_guard",
+SELF = ("tools/build-loop", ".build-loop/state.json", ".build-loop/questions.md", ".build-loop/context", "bash_guard",
         "BUILDLOOP_HOOK", ".claude/settings")
 GH_DENY = re.compile(r"\bgh\s+(repo\s+(edit|delete|rename)|ruleset|release|secret|auth\s+token)\b"
                      r"|\bgh\s+auth\s+status\b.*--show-token|\bgh\s+pr\s+edit\b.*(--auto|--base)", re.I)

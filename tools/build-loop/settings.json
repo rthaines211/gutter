@@ -29,7 +29,8 @@
       "Bash(xcrun notarytool store-credentials:*)",
       "Edit(//Users/ryanhaines/Projects/gutter/tools/build-loop/**)",
       "Edit(//Users/ryanhaines/Projects/.build-loop/state.json)",
-      "Edit(//Users/ryanhaines/Projects/.build-loop/questions.md)"
+      "Edit(//Users/ryanhaines/Projects/.build-loop/questions.md)",
+      "Edit(//Users/ryanhaines/Projects/.build-loop/context/**)"
     ]
   }
 }

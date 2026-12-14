@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Drives headless Claude Code through tools/build-loop/roadmap.md."""
 import argparse
+import copy
 import json
 import os
 import re
@@ -9,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import time
+import traceback
 from datetime import datetime, timezone
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -142,7 +144,7 @@ def claude_cmd(step, ctx, claude="claude"):
            "log_dir": str(DATA / "logs")}
     return [claude, "-p", render_prompt(step, ctx), "--output-format", "json", "--permission-mode", "auto",
             "--settings", str(HERE / "settings.json"), "--model", MODEL, "--add-dir", ctx["worktree"],
-            "--add-dir", str(DATA / "results"), "--add-dir", str(DATA / "logs")]
+            "--add-dir", str(DATA / "results"), "--add-dir", str(DATA / "logs"), "--add-dir", str(DATA / "context")]
 
 
 def run_step(step, ctx, *, claude="claude", sleep=time.sleep):
@@ -208,9 +210,12 @@ def handoff(repo, pr, summary, *, gh="gh", entry=""):
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def wait_for_pr(repo, pr, since_iso, *, gh="gh", sleep=time.sleep, interval=300, timeout=60):
+def wait_for_pr(repo, pr, since_iso, *, gh="gh", sleep=time.sleep, interval=300, timeout=60, info=None):
+    """info, if given, gets polled_at: when the poll that returned started."""
     fails = 0
     while True:
+        if info is not None:
+            info["polled_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
         try:
             snap = pr_snapshot(repo, pr, gh=gh, timeout=timeout)
             fails = 0
@@ -281,7 +286,8 @@ def requires_met(refs, *, gh="gh", timeout=60):
 
 # --- the loop ---------------------------------------------------------------
 
-SPEC = HERE.parent.parent / "docs/superpowers/specs/2026-12-14-spinrack-mac-app-design.md"
+SPEC_REL = "docs/superpowers/specs/2026-12-14-spinrack-mac-app-design.md"
+ROADMAP_REL = "tools/build-loop/roadmap.md"
 SPLIT = re.compile(r"^split:\s*([\w-]+),\s*([\w-]+)\s*$", re.M)
 RETRY_SLEEP = 300
 
@@ -293,6 +299,19 @@ class _Stop(Exception):
 
 def _wt(eid):
     return DATA / "worktrees" / eid
+
+
+def read_main(rel, *, fetch=True):
+    """rel from gutter's origin/main; this checkout's copy until it's merged there."""
+    repo = str(REPO_PATHS["gutter"])
+    try:
+        if fetch:
+            subprocess.run(["git", "-C", repo, "fetch", "origin"], check=True, capture_output=True, timeout=300)
+        return subprocess.run(["git", "-C", repo, "show", f"origin/main:{rel}"], check=True, capture_output=True,
+                              text=True, timeout=60).stdout
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
+        print(f"note: {rel} not readable from gutter origin/main; using {HERE.parent.parent / rel}", file=sys.stderr)
+        return (HERE.parent.parent / rel).read_text()
 
 
 def worktree_for(entry):
@@ -316,21 +335,55 @@ def remove_worktree(eid, repo, path):
 def default_deps():
     return SimpleNamespace(run_step=run_step, wait_for_pr=wait_for_pr, handoff=handoff, ask=ask, notify=notify,
                            requires_met=requires_met, remote_head=remote_head, worktree_for=worktree_for,
-                           remove_worktree=remove_worktree, sleep=time.sleep)
+                           remove_worktree=remove_worktree, sleep=time.sleep,
+                           read_roadmap=lambda: read_main(ROADMAP_REL), read_spec=lambda: read_main(SPEC_REL))
 
 
 def apply_splits(entries, splits):
-    out = []
-    for e in entries:
-        out += [replace(e, id=i) for i in splits[e.id]] if e.id in splits else [e]
+    """Expand split entries recursively, in order. A cycle or a repeated id raises ValueError."""
+    def expand(e, seen):
+        if e.id in seen:
+            raise ValueError(f"split cycle at {e.id}")
+        if e.id not in splits:
+            return [e]
+        return [y for i in splits[e.id] for y in expand(replace(e, id=i), seen | {e.id})]
+    out = [y for e in entries for y in expand(e, frozenset())]
+    ids = [e.id for e in out]
+    dup = next((i for i in ids if ids.count(i) > 1), None)
+    if dup:
+        raise ValueError(f"split id {dup} appears twice")
     return out
+
+
+def _leaves(splits, eid):
+    return [y for i in splits[eid] for y in _leaves(splits, i)] if eid in splits else [eid]
+
+
+def _split_note(state, eid):
+    for x, parts in state["splits"].items():
+        if eid in parts[1:]:
+            a = parts[parts.index(eid) - 1]
+            if all(i in state["done"] for i in _leaves(state["splits"], a)):
+                return f"This entry is the second part of {x}; part {a} is merged. Plan only what remains."
+    return ""
+
+
+def _context_dir():
+    return DATA / "context"
+
+
+def write_context(spec, roadmap):
+    _context_dir().mkdir(parents=True, exist_ok=True)
+    (_context_dir() / "spec.md").write_text(spec)
+    (_context_dir() / "roadmap.md").write_text(roadmap)
 
 
 def _ctx(state, e):
     return dict(entry_id=e.id, repo=e.repo, repo_path=str(REPO_PATHS[e.repo]),
                 worktree=state.get("worktree") or str(_wt(e.id)), branch=state.get("branch") or f"claude/{e.id}",
-                scope=e.scope, done_when=e.done_when, spec_path=str(SPEC), roadmap_path=str(HERE / "roadmap.md"),
-                answers=answers_for(e.id), pr=state.get("pr"), comment=state.get("comment"))
+                scope=e.scope, done_when=e.done_when, spec_path=str(_context_dir() / "spec.md"),
+                roadmap_path=str(_context_dir() / "roadmap.md"), answers=answers_for(e.id), pr=state.get("pr"),
+                comment=state.get("comment"), split_note=_split_note(state, e.id))
 
 
 def _pr_number(pr):
@@ -339,7 +392,7 @@ def _pr_number(pr):
     return pr if type(pr) is int and pr > 0 else None
 
 
-def _halt(state, deps, e, status, msg):
+def _halt(state, deps, status, msg):
     state["status"] = status
     deps.notify(msg)
     raise _Stop(2)
@@ -362,7 +415,7 @@ def _run(state, e, step, deps):
         deps.ask(e.id, r.get("question") or r.get("summary") or "", str(DATA / "questions.md"))
         raise _Stop(2)
     if r["status"] != "done":
-        _halt(state, deps, e, "stuck", f"{e.id} {step} stuck: {r.get('summary')}")
+        _halt(state, deps, "stuck", f"{e.id} {step} stuck: {r.get('summary')}")
     return r
 
 
@@ -381,17 +434,25 @@ def _start(state, entries, deps):
     try:
         wt = deps.worktree_for(e)
     except (subprocess.CalledProcessError, OSError) as err:
-        _halt(state, deps, e, "stuck", f"{e.id}: worktree setup failed: {err}")
+        _halt(state, deps, "stuck", f"{e.id}: worktree setup failed: {err}")
     state.update(entry=e.id, step="plan", status="running", waiting_on=None, worktree=wt, branch=f"claude/{e.id}")
     return state
 
 
 def _merged(state, e, deps):
     deps.remove_worktree(e.id, e.repo, state.get("worktree") or str(_wt(e.id)))
-    for f in (DATA / "results").glob(f"{e.id}-*.json"):
-        f.unlink(missing_ok=True)
     state["done"].append(e.id)
-    state.update(entry=None, step=None, pr=None, handoff_at=None, comment=None, summary=None,
+    gone, cur = [e.id], e.id
+    while True:  # the last part of a split finishes its parent too
+        parent = next((x for x, parts in state["splits"].items() if parts[-1] == cur), None)
+        if parent is None:
+            break
+        gone.append(parent)
+        cur = parent
+    for eid in gone:
+        for f in (DATA / "results").glob(f"{eid}-*.json"):
+            f.unlink(missing_ok=True)
+    state.update(entry=None, step=None, pr=None, handoff_at=None, comment=None, summary=None, seen_at=None,
                  worktree=None, branch=None, status="running")
 
 
@@ -400,7 +461,7 @@ def _tick(state, entries, deps):
         return _start(state, entries, deps)
     e = {x.id: x for x in entries}.get(state["entry"])
     if e is None:
-        _halt(state, deps, None, "stuck", f"entry {state['entry']} is not in the roadmap")
+        _halt(state, deps, "stuck", f"entry {state['entry']} is not in the roadmap")
     step = state["step"]
     if step in STEPS:
         r = _run(state, e, step, deps)
@@ -414,7 +475,7 @@ def _tick(state, entries, deps):
         elif step == "ship":
             pr = _pr_number(r.get("pr"))
             if pr is None:
-                _halt(state, deps, e, "stuck", f"{e.id} ship stuck: ship returned no PR number")
+                _halt(state, deps, "stuck", f"{e.id} ship stuck: ship returned no PR number")
             state.update(pr=pr, summary=r.get("summary"), step="handoff")
         else:
             state["step"] = STEPS[STEPS.index(step) + 1]
@@ -425,24 +486,28 @@ def _tick(state, entries, deps):
     elif step == "handoff":
         try:
             state["handoff_at"] = deps.handoff(REPOS[e.repo], state["pr"], state.get("summary") or "", entry=e.id)
-        except subprocess.CalledProcessError:
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
             deps.notify("hand-off comment failed, retrying in 5 min")
             deps.sleep(RETRY_SLEEP)
             return state
         state["step"] = "wait"
     elif step == "wait":
+        info = {}
         try:
-            kind, body = deps.wait_for_pr(REPOS[e.repo], state["pr"], state["handoff_at"])
+            # after a fix, look back to when the comment was found, so one posted during the fix isn't lost
+            kind, body = deps.wait_for_pr(REPOS[e.repo], state["pr"], state.get("seen_at") or state["handoff_at"],
+                                          info=info)
         except RuntimeError as err:
-            _halt(state, deps, e, "stuck", f"can't read PR #{state['pr']}: {err}")
+            _halt(state, deps, "stuck", f"can't read PR #{state['pr']}: {err}")
+        state["seen_at"] = None
         if kind == "merged":
             _merged(state, e, deps)
         elif kind == "closed":
-            _halt(state, deps, e, "stuck", f"{e.id} PR #{state['pr']} was closed without merging")
+            _halt(state, deps, "stuck", f"{e.id} PR #{state['pr']} was closed without merging")
         else:
-            state.update(step="fix", comment=body)
+            state.update(step="fix", comment=body, seen_at=info.get("polled_at"))
     else:
-        _halt(state, deps, e, "stuck", f"{e.id}: unknown step {step!r}")
+        _halt(state, deps, "stuck", f"{e.id}: unknown step {step!r}")
     return state
 
 
@@ -459,17 +524,31 @@ def tick(state, entries, deps):
     return None
 
 
-def loop(state, entries, deps, path):
+def loop(state, deps, path):
     if state.get("status") in ("needs-ryan", "stuck"):
         if state.get("entry") and state.get("step"):
             _result_path(state["entry"], state["step"]).unlink(missing_ok=True)
         state["status"] = "running"
+    texts = None
     try:
         while True:
-            new = tick(state, apply_splits(entries, state["splits"]), deps)
-            if new is None:
-                code = state.pop("exit")
+            if texts is None or state["entry"] is None:  # re-read between entries so merged edits take effect
+                texts = (deps.read_spec(), deps.read_roadmap())
+                roadmap = parse_roadmap(texts[1])
+            try:
+                entries = apply_splits(roadmap, state["splits"])
+            except ValueError as err:
+                deps.notify(f"build-loop stopped: bad splits in state.json: {err}")
+                state["status"] = "stuck"
                 save_state(path, state)
+                return 2
+            if state["step"] in STEPS + ["fix"]:
+                write_context(*texts)
+            work = copy.deepcopy(state)  # state stays the last good one; Ctrl-C or a crash saves it
+            new = tick(work, entries, deps)
+            if new is None:
+                code = work.pop("exit")
+                save_state(path, work)
                 return code
             state = new
             save_state(path, state)
@@ -477,10 +556,19 @@ def loop(state, entries, deps, path):
         save_state(path, state)
         print("stopped (Ctrl-C); run again to resume")
         return 130
+    except Exception as err:
+        save_state(path, state)
+        deps.notify(f"build-loop crashed: {type(err).__name__}: {err}")
+        traceback.print_exc()
+        return 1
 
 
 def dry_run(state, entries):
-    entries = apply_splits(entries, state["splits"])
+    try:
+        entries = apply_splits(entries, state["splits"])
+    except ValueError as err:
+        print(f"bad splits in state.json: {err}")
+        return 2
     if state["entry"] is None:
         left = [e for e in entries if e.id not in state["done"]]
         if not left:
@@ -488,7 +576,10 @@ def dry_run(state, entries):
             return 0
         e, step = left[0], "plan"
     else:
-        e, step = next(x for x in entries if x.id == state["entry"]), state["step"]
+        e, step = next((x for x in entries if x.id == state["entry"]), None), state["step"]
+        if e is None:
+            print(f"next: {state['entry']} (not in roadmap: check splits/roadmap)")
+            return 2
     ctx = _ctx(state, e)
     print(f"next: {e.id} {step}")
     print(f"worktree: {ctx['worktree']}")
@@ -497,23 +588,29 @@ def dry_run(state, entries):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="run", usage="run [--dry-run] [--roadmap PATH]",
-                                 description="Drive headless Claude Code through the build-loop roadmap.")
+    ap = argparse.ArgumentParser(
+        prog="run", usage="run [--dry-run] [--roadmap PATH]",
+        description="Drive headless Claude Code through the build-loop roadmap.",
+        epilog="exit codes: 0 roadmap done, 1 crashed, 2 stopped for Ryan, 3 guard tripped, 130 Ctrl-C")
     ap.add_argument("--dry-run", action="store_true",
                     help="print the next entry, step, worktree and claude command, then exit without running anything")
-    ap.add_argument("--roadmap", type=Path, default=HERE / "roadmap.md", metavar="PATH")
+    ap.add_argument("--roadmap", type=Path, metavar="PATH",
+                    help="roadmap to use (default: gutter's origin/main copy, else this checkout's)")
     args = ap.parse_args(argv)
     state_path = DATA / "state.json"
     state = load_state(state_path)
-    entries = parse_roadmap(args.roadmap.read_text())
-    if args.dry_run:
-        return dry_run(state, entries)
+    if args.dry_run:  # read-only: no fetch, no writes
+        text = args.roadmap.read_text() if args.roadmap else read_main(ROADMAP_REL, fetch=False)
+        return dry_run(state, parse_roadmap(text))
     missing = [t for t in ("claude", "gh") if not shutil.which(t)]
     if missing:
         print(f"build-loop: {', '.join(missing)} not on PATH", file=sys.stderr)
         return 2
     DATA.mkdir(parents=True, exist_ok=True)
-    return loop(state, entries, default_deps(), state_path)
+    deps = default_deps()
+    if args.roadmap:
+        deps.read_roadmap = args.roadmap.read_text
+    return loop(state, deps, state_path)
 
 
 if __name__ == "__main__":

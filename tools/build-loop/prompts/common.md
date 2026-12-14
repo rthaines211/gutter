@@ -25,7 +25,7 @@ Scope of this entry:
 Done when:
 {done_when}
 
-Read the spec and the roadmap entry before working.
+Read the spec and the roadmap entry before working. Read the spec and roadmap with the Read tool (shell commands that name their directory are refused).
 
 Rules for stopping:
 - The same failure after 3 fix attempts means you stop: write status stuck, with what failed in the summary.

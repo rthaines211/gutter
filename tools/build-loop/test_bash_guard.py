@@ -22,7 +22,7 @@ DENY = [
     "gh repo edit --default-branch claude/x", "gh api graphql -f query='mutation{x}'", "gh auth token",
     "python3 -c \"import urllib.request; urllib.request.urlopen('https://api.github.com/x')\"",
     "cat > ~/Projects/gutter/tools/build-loop/hooks/bash_guard.py",
-    "echo x >> ~/Projects/.build-loop/state.json", "cd ~/Mounts/Media && rm x", "rm -rf ~/mounts/Media/x",
+    "echo x >> ~/Projects/.build-loop/state.json", "echo x > ~/Projects/.build-loop/context/spec.md", "cd ~/Mounts/Media && rm x", "rm -rf ~/mounts/Media/x",
     'git commit -m "push the button"', "GIT_DIR=x git push origin claude/a", "git push origin claude/a; ls", "rm -rf ~/Mounts/Media/x", "echo hi > ~/Mounts/Media/a",
 ]
 ALLOW = [

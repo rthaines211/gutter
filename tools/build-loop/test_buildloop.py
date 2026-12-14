@@ -79,7 +79,7 @@ class RunStepTests(unittest.TestCase):
         return dict(entry_id="rebrand", repo="gutter", repo_path="/r", worktree=str(tmp / "wt"), repo_full="rthaines211/gutter",
                     branch="claude/rebrand", scope="s", done_when="d", spec_path="spec.md",
                     roadmap_path="roadmap.md", result_path="", answers="none", pr=None,
-                    comment=None, log_dir="")
+                    comment=None, log_dir="", split_note="")
 
     def fake(self, mode):
         f = self.tmp / "claude"
@@ -130,7 +130,8 @@ class RunStepTests(unittest.TestCase):
             run_step("plan", self.ctx, claude="claude")
         cmd = run.call_args_list[0].args[0]
         self.assertEqual([cmd[i + 1] for i, a in enumerate(cmd) if a == "--add-dir"],
-                         [str(self.tmp / "wt"), str(self.tmp / "data" / "results"), str(self.tmp / "data" / "logs")])
+                         [str(self.tmp / "wt"), str(self.tmp / "data" / "results"), str(self.tmp / "data" / "logs"),
+                          str(self.tmp / "data" / "context")])
         self.assertIn("bash_guard.py", run.call_args_list[0].kwargs["env"]["BUILDLOOP_HOOK"])
 
     def test_remote_head_reads_sha_via_gh(self):
@@ -233,6 +234,11 @@ class HandoffTests(unittest.TestCase):
             self.assertEqual(wait_for_pr("r/x", 3, "2026-12-15T00:00:00Z", sleep=sleeps.append), ("merged", None))
         self.assertEqual(sleeps, [300])
 
+    def test_wait_reports_poll_start(self):  # P6
+        info = {}
+        wait_for_pr("r/x", 3, "2026-12-15T00:00:00Z", gh=self.fake_gh("merged"), sleep=lambda s: None, info=info)
+        self.assertTrue(info["polled_at"].startswith("20"))
+
     def test_wait_survives_blips_then_raises_after_12(self):
         sleeps = []
         with self.assertRaises(RuntimeError):
@@ -312,6 +318,11 @@ class HandoffTests(unittest.TestCase):
         self.assertIn("git commit -F", render_prompt("build", ctx))
 
 
+def md(entries):
+    return "\n".join(f"## {i}. {e.id}\nrepo: {e.repo}\n" + (f"requires: {', '.join(e.requires)}\n" if e.requires else "")
+                     + f"done when: {e.done_when}\n{e.scope}\n" for i, e in enumerate(entries, 1))
+
+
 DONE = {"status": "done", "summary": "ok", "question": None, "pr": None}
 
 
@@ -330,6 +341,7 @@ class LoopTests(unittest.TestCase):
         self.log, self.ctxs, self.steps = [], [], {}
         self.waits = [("merged", None)]
         self.heads, self.handoff_fails, self.met = [], 0, []
+        self.roadmaps, self.times, self.polls = [], [], []
         rec = lambda name: (lambda *a, **k: self.log.append((name, a[0] if a else None)))
         self.deps = SimpleNamespace(
             run_step=self._run_step, wait_for_pr=self._wait, handoff=self._handoff,
@@ -337,7 +349,8 @@ class LoopTests(unittest.TestCase):
             requires_met=lambda refs: self.met.pop(0) if self.met else True,
             remote_head=lambda repo: self.heads.pop(0) if self.heads else "a",
             worktree_for=lambda e: self.log.append(("worktree_for", e.id)) or str(self.tmp / "wt" / e.id),
-            remove_worktree=rec("remove_worktree"), sleep=rec("sleep"))
+            remove_worktree=rec("remove_worktree"), sleep=rec("sleep"),
+            read_roadmap=self._read_roadmap, read_spec=lambda: "THE SPEC")
 
     def _run_step(self, step, ctx):
         self.log.append(("run_step", step))
@@ -349,9 +362,17 @@ class LoopTests(unittest.TestCase):
             raise r
         return r or (dict(DONE, pr=7) if step == "ship" else dict(DONE))
 
-    def _wait(self, repo, pr, since):
-        self.log.append(("wait", pr))
+    def _read_roadmap(self):
+        self.log.append(("read_roadmap", None))
+        return md(self.roadmaps.pop(0) if len(self.roadmaps) > 1 else self.roadmaps[0])
+
+    def _wait(self, repo, pr, since, info=None):
+        self.log.append(("wait", since))
+        if self.polls and info is not None:
+            info["polled_at"] = self.polls.pop(0)
         w = self.waits.pop(0)
+        if callable(w):
+            w = w(since)
         if isinstance(w, BaseException):
             raise w
         return w
@@ -361,7 +382,7 @@ class LoopTests(unittest.TestCase):
         if self.handoff_fails:
             self.handoff_fails -= 1
             raise subprocess.CalledProcessError(1, ["gh"])
-        return f"2026-12-14T00:00:{len(self.log):02d}+00:00"
+        return self.times.pop(0) if self.times else f"2026-12-14T00:00:{len(self.log):02d}+00:00"
 
     def calls(self, name):
         return [a for n, a in self.log if n == name]
@@ -379,9 +400,10 @@ class LoopTests(unittest.TestCase):
         (self.tmp / "results").mkdir(exist_ok=True)
         (self.tmp / "results" / f"{eid}-{step}.json").write_text(json.dumps(r))
 
-    def run_loop(self, entries):
+    def run_loop(self, entries, *more):
         self.log.clear()
-        code = buildloop.loop(self.state, entries, self.deps, self.path)
+        self.roadmaps = [entries, *more]
+        code = buildloop.loop(self.state, self.deps, self.path)
         self.state = load_state(self.path)
         return code
 
@@ -390,7 +412,7 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(codes, 0)
         self.assertEqual(self.state["done"], ["server-admin-api"])
         self.assertEqual(self.calls("run_step"), STEPS)
-        self.assertEqual(self.calls("handoff"), [7])
+        self.assertEqual([a for a in self.calls("handoff")], [7])
         self.assertIn("SpinRack v1 roadmap complete", self.calls("notify"))
         self.assertEqual(self.calls("remove_worktree"), ["server-admin-api"])
         self.assertEqual(self.ctxs[0]["branch"], "claude/server-admin-api")
@@ -518,6 +540,91 @@ class LoopTests(unittest.TestCase):
         argv = shlex.split(cmd[len("command: "):])
         self.assertEqual(argv[:2], ["claude", "-p"])
         self.assertIn("Roadmap entry: rebrand", argv[2])
+
+    def test_steps_get_context_copies(self):  # P1
+        self.run_loop(entries=self.entries[:1])
+        ctx = self.ctxs[0]
+        self.assertEqual(ctx["spec_path"], str(self.tmp / "context" / "spec.md"))
+        self.assertEqual(ctx["roadmap_path"], str(self.tmp / "context" / "roadmap.md"))
+        self.assertEqual((self.tmp / "context" / "spec.md").read_text(), "THE SPEC")
+        self.assertIn("## 1. server-admin-api", (self.tmp / "context" / "roadmap.md").read_text())
+
+    def test_roadmap_reread_between_entries(self):  # P2
+        later = self.entries[:1] + [Entry("added", "gutter", [], "s", "d")]
+        self.fake_wait([("merged", None), ("merged", None)])
+        self.assertEqual(self.run_loop(self.entries[:1], later), 0)
+        self.assertEqual(self.state["done"], ["server-admin-api", "added"])
+        self.assertGreaterEqual(len(self.calls("read_roadmap")), 2)
+
+    def test_recursive_splits(self):  # P4
+        self.fake_step("plan", [dict(DONE, summary="split: a, b"), dict(DONE, summary="split: c, d"), None, None])
+        self.fake_wait([("merged", None)] * 3 + [("merged", None)])
+        self.assertEqual(self.run_loop(entries=self.entries), 0)
+        self.assertEqual(self.state["done"], ["a", "c", "d", "rebrand"])
+        notes = {c["entry_id"]: c["split_note"] for c in self.ctxs}
+        self.assertEqual(notes["b"], "This entry is the second part of server-admin-api; part a is merged. Plan only what remains.")
+        self.assertEqual(notes["d"], "This entry is the second part of b; part c is merged. Plan only what remains.")
+        self.assertEqual(notes["rebrand"], "")
+        self.assertEqual(list((self.tmp / "results").glob("*")) if (self.tmp / "results").exists() else [], [])
+
+    def test_split_cycle_is_stuck(self):  # P4
+        self.state["splits"] = {"server-admin-api": ["a", "b"], "a": ["server-admin-api", "c"]}
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 2)
+        self.assertEqual(self.state["status"], "stuck")
+        self.assertTrue(any("split" in m for m in self.calls("notify")))
+        with self.assertRaises(ValueError):
+            buildloop.apply_splits(self.entries, self.state["splits"])
+
+    def test_handoff_timeout_retries(self):  # P5
+        calls = []
+        def h(repo, pr, summary, *, entry=""):
+            calls.append(pr)
+            if len(calls) == 1:
+                raise subprocess.TimeoutExpired(["gh"], 60)
+            return "2026-12-14T01:00:00+00:00"
+        self.deps.handoff = h
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 0)
+        self.assertEqual(calls, [7, 7])
+
+    def test_crash_returns_1_with_notify(self):  # P5
+        self.fake_step("build", OSError("disk full"))
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(self.run_loop(entries=self.entries[:1]), 1)
+        self.assertIn("build-loop crashed: OSError: disk full", self.calls("notify"))
+        self.assertEqual(self.state["step"], "build")
+
+    def test_comment_during_fix_not_lost(self):  # P6
+        # handoff T1; poll at T3 finds c1 (T2); c2 lands at T4 during the fix; second handoff T5
+        self.times = ["2026-12-14T01:00:00+00:00", "2026-12-14T05:00:00+00:00"]
+        self.polls = ["2026-12-14T03:00:00+00:00", "2026-12-14T06:00:00+00:00", "2026-12-14T07:00:00+00:00"]
+        found = [("2026-12-14T02:00:00+00:00", "c1"), ("2026-12-14T04:00:00+00:00", "c2")]
+        def w(since):
+            new = [b for t, b in found if t > since]
+            return ("comment", new[0]) if new else ("merged", None)
+        self.fake_wait([w, w, w])
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 0)
+        fixes = [c["comment"] for c in self.ctxs if c["comment"]]
+        self.assertEqual(fixes, ["c1", "c2"])
+        self.assertIsNone(self.state.get("seen_at"))
+
+    def test_ctrl_c_saves_last_good_state(self):  # P7
+        self.state.update(entry="server-admin-api", step="build", pr=None)
+        def boom(step, ctx):
+            raise KeyboardInterrupt
+        self.deps.run_step = boom
+        with mock.patch("builtins.print"):
+            self.assertEqual(self.run_loop(entries=self.entries[:1]), 130)
+        self.assertEqual(self.state["step"], "build")
+        self.assertEqual(self.state["status"], "running")
+
+    def test_dry_run_unknown_entry(self):  # P7
+        rm = self.tmp / "rm.md"
+        rm.write_text("## 1. rebrand\nrepo: gutter\ndone when: d\nScope.\n")
+        save_state(self.path, dict(load_state(self.path), entry="gone", step="build"))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(buildloop.main(["--dry-run", "--roadmap", str(rm)]), 2)
+        self.assertEqual(out.getvalue().strip(), "next: gone (not in roadmap: check splits/roadmap)")
 
     def test_worktree_for_argv(self):
         with mock.patch.object(buildloop.subprocess, "run") as run:
