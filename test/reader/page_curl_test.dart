@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:comic_reader_app/models/series.dart';
 import 'package:comic_reader_app/providers/settings_provider.dart';
 import 'package:comic_reader_app/widgets/page_curl_painter.dart';
 import 'package:comic_reader_app/widgets/page_reader.dart';
@@ -226,6 +227,105 @@ void main() {
     await tapUntil(700, 2);
     expect(pageRect(2).top, moreOrLessEquals(firstStepTop, epsilon: 2),
         reason: 'page 2 opens on its first step, not its last');
+    await disposeReader(tester);
+  });
+
+  testWidgets('progress is saved once per curl turn', (tester) async {
+    final h = await open(tester);
+    List<RecordedRequest> puts() =>
+        server.requestsWhere((r) => r.method == 'PUT' && r.path == '/reading/c1');
+    final before = puts().length;
+    await tapAt(tester, 700);
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 1);
+    await tester.pump(const Duration(seconds: 3)); // past the 2 s save debounce
+    await settleImages(tester, rounds: 5);
+    final after = puts().sublist(before);
+    expect(after, hasLength(1));
+    expect(after.single.jsonBody!['current_page'], 1);
+    await disposeReader(tester);
+  });
+
+  const issues = [
+    SeriesIssue(id: 'c1', name: 'Issue 1', coverUrl: '', status: 'reading'),
+    SeriesIssue(id: 'c2', name: 'Issue 2', coverUrl: '', status: 'unread'),
+  ];
+
+  Future<ReaderHarness> openLast(WidgetTester tester, {bool series = true}) async {
+    server.settings = {'page_fit': 'fitHeight', 'page_animation': 'curl'};
+    final h = await pumpReader(tester,
+        server: server,
+        tempDir: env,
+        seriesIssues: series ? issues : null,
+        currentIssueIndex: series ? 0 : null,
+        initialPage: 3);
+    await settleUntil(tester, () => pageReady(tester));
+    await settleImages(tester, rounds: 5);
+    return h;
+  }
+
+  /// True when the curl overlay showed during the drag.
+  Future<bool> dragForward(WidgetTester tester) async {
+    var curled = false;
+    final g = await tester.startGesture(const Offset(700, 300));
+    for (var i = 1; i <= 12; i++) {
+      await g.moveTo(Offset(700 - 40.0 * i, 300));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 40));
+      curled |= overlay.evaluate().isNotEmpty;
+    }
+    await g.up();
+    return curled;
+  }
+
+  testWidgets('a tap curls onto the end card', (tester) async {
+    final h = await openLast(tester);
+    await tester.tapAt(const Offset(700, 300));
+    var curled = false;
+    for (var i = 0; i < 15; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 40));
+      curled |= overlay.evaluate().isNotEmpty;
+    }
+    await settleImages(tester);
+    expect(curled, isTrue, reason: 'a curl, not a slide');
+    expect(h.stateOf(tester).currentPage, 4, reason: 'the end card is index pageCount');
+    expect(find.byKey(const Key('endcard.next')), findsOneWidget);
+    expect(overlay, findsNothing);
+    await disposeReader(tester);
+  });
+
+  testWidgets('a drag curls onto the end card', (tester) async {
+    final h = await openLast(tester);
+    expect(await dragForward(tester), isTrue, reason: 'the curl follows the finger');
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 4);
+    expect(find.byKey(const Key('endcard.next')), findsOneWidget);
+    expect(overlay, findsNothing);
+    await disposeReader(tester);
+  });
+
+  testWidgets('last page, no end card: forward neither curls nor turns', (tester) async {
+    final h = await openLast(tester, series: false);
+    var curled = false;
+    await tester.tapAt(const Offset(700, 300));
+    for (var i = 0; i < 12; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 40));
+      curled |= overlay.evaluate().isNotEmpty;
+    }
+    final g = await tester.startGesture(const Offset(700, 300));
+    for (var i = 1; i <= 12; i++) {
+      await g.moveTo(Offset(700 - 40.0 * i, 300));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 40));
+      curled |= overlay.evaluate().isNotEmpty;
+    }
+    await g.up();
+    await settleImages(tester);
+    expect(curled, isFalse);
+    expect(h.stateOf(tester).currentPage, 3);
+    expect(pageOnScreen(tester), 3);
     await disposeReader(tester);
   });
 
