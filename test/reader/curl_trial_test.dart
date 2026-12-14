@@ -86,6 +86,27 @@ void main() {
     await disposeReader(tester);
   });
 
+  testWidgets('scroll mode claims no issue; page mode then does', (tester) async {
+    server.settings = {
+      'page_fit': 'fitHeight',
+      'page_animation': 'curl',
+      'reading_mode': 'scroll',
+    };
+    final h = await open(tester, {});
+    await settleImages(tester);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList(curlTrialKey), isNull, reason: 'no curl runs in scroll mode');
+
+    final c = h.containerOf(tester);
+    // Not awaited: save() PUTs /settings, which only completes inside runAsync.
+    c.read(settingsProvider.notifier)
+        .save(c.read(settingsProvider).value!.copyWith(readingMode: 'page'));
+    await settleImages(tester);
+    expect(prefs.getStringList(curlTrialKey), ['c1']);
+    expect(animOf(tester, h), 'curl');
+    await disposeReader(tester);
+  });
+
   testWidgets('no auto-enable', (tester) async {
     server.settings = {'page_fit': 'fitHeight', 'page_animation': 'slide'};
     final h = await open(tester, {});

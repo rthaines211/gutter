@@ -60,7 +60,15 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
   bool _curlAllowed() {
     if (ref.read(proProvider)) return true;
     final id = widget.comicId;
-    if (id != null && curlTrialCovers(ref.read(sharedPrefsProvider), id)) {
+    final prefs = ref.read(sharedPrefsProvider);
+    // No curl runs in scroll mode: allow it while a free issue is left and
+    // claim nothing; the reader claims one when page mode is used.
+    if (id != null && _s.readingMode != 'page') {
+      if (inCurlTrial(prefs, id) ||
+          curlTrialIssues - (prefs.getStringList(curlTrialKey)?.length ?? 0) > 0) {
+        return true;
+      }
+    } else if (id != null && curlTrialCovers(prefs, id)) {
       return true;
     }
     showProSheet(context, reason: curlTrialOver);

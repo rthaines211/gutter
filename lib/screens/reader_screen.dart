@@ -427,8 +427,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       }
       // Page curl without Pro: one free issue, opt-in (nothing turns it on).
       // Elsewhere it goes back to Slide. After the zoom block, which returns
-      // when it saves, so two saves never race on a stale copy.
-      if (b.pageAnimation == 'curl' && !ref.read(proProvider)) {
+      // when it saves, so two saves never race on a stale copy. Scroll mode
+      // runs no curl, so it claims nothing; switching to page mode does.
+      if (b.pageAnimation == 'curl' && b.readingMode == 'page' && !ref.read(proProvider)) {
         final prefs = ref.read(sharedPrefsProvider);
         final wasFree = inCurlTrial(prefs, _comicId);
         if (!curlTrialCovers(prefs, _comicId)) {

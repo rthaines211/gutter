@@ -205,6 +205,33 @@ void main() {
     expect(prefs.getStringList(curlTrialKey), ['c1']);
   });
 
+  testWidgets('store, scroll mode: Curl is allowed but claims no issue', (t) async {
+    isStore = true;
+    addTearDown(() => isStore = false);
+    await pump(t, comicId: 'c1', settings: const ReaderSettings(readingMode: 'scroll'));
+    await openPages(t);
+    await t.tap(find.text('Curl'));
+    await t.pump();
+    expect(changed?.pageAnimation, 'curl');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList(curlTrialKey), isNull,
+        reason: 'no curl runs in scroll mode; page mode claims it');
+  });
+
+  testWidgets('store, scroll mode, no free issue: Curl still opens the sheet', (t) async {
+    isStore = true;
+    addTearDown(() => isStore = false);
+    await pump(t,
+        comicId: 'c1',
+        settings: const ReaderSettings(readingMode: 'scroll'),
+        prefsValues: {curlTrialKey: ['a']});
+    await openPages(t);
+    await t.tap(find.text('Curl'));
+    await t.pumpAndSettle();
+    expect(changed, isNull);
+    expect(find.text(curlTrialOver), findsOneWidget);
+  });
+
   testWidgets('Curl segment opens Pro sheet when no free issue', (t) async {
     isStore = true;
     addTearDown(() => isStore = false);
