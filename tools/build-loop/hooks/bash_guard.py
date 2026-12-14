@@ -25,7 +25,7 @@ GH_DENY = re.compile(r"\bgh\s+(repo\s+(edit|delete|rename)|ruleset|release|secre
                      r"|\bgh\s+pr\s+edit\b.*(--auto|--base|\s(?-i:-B))", re.I)
 GIT_CONFIG_KEY = re.compile(r"^(remote|url|alias|include|includeif|credential)\.|pushurl|insteadof"
                             r"|^core\.(hookspath|sshcommand|fsmonitor|pager)$")
-GIT_CONFIG_READ = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l"}
+GIT_CONFIG_READ = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l", "--show-origin"}
 GIT_GLOBAL_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 GIT_FILES = re.compile(r"\.gitconfig|\.config/git|\.git/config")
 
@@ -69,18 +69,51 @@ def norm(cmd):
     return s
 
 
-def gh_api_writes(tokens):
-    """True if a `gh api` argv carries a non-GET method or any field/input flag."""
-    rest = tokens[next((i for i in range(len(tokens) - 1) if tokens[i:i + 2] == ["gh", "api"]), -2) + 2:]
+SEPS = "();<>|&`"
+HEAD_OK = re.compile(r"claude/[A-Za-z0-9._/-]+")
+
+
+def simple_commands(cmd):
+    """Split a line into simple commands (argv lists) at ; && || | & ( ) ` redirects and newlines.
+    Raises ValueError if it can't be parsed."""
+    out = []
+    for line in cmd.replace("\\\n", "").split("\n"):
+        lex = shlex.shlex(collapse(line), posix=True, punctuation_chars=SEPS)
+        lex.whitespace_split = True
+        cur = []
+        for tok in lex:
+            if tok and all(c in SEPS for c in tok):
+                out.append(cur)
+                cur = []
+            else:
+                cur.append(tok)
+        out.append(cur)
+    return [c for c in out if c]
+
+
+def _from(argv, name):
+    """argv from the first entry whose basename is name (so /usr/bin/gh and `env X=1 gh` count), else None."""
+    i = next((i for i, t in enumerate(argv) if t.rsplit("/", 1)[-1] == name), None)
+    return None if i is None else argv[i:]
+
+
+def gh_api_writes(rest):
+    """True if the args after `gh … api` carry a non-GET method or any field/input flag."""
     for i, t in enumerate(rest):
-        if t in ("-X", "--method"):
-            val = rest[i + 1] if i + 1 < len(rest) else ""
+        nxt = rest[i + 1] if i + 1 < len(rest) else ""
+        if t == "--method":
+            val = nxt
         elif t.startswith("--method="):
             val = t[len("--method="):]
-        elif t.startswith("-X"):
-            val = t[2:].lstrip("=")
-        elif t.startswith(("-f", "-F", "--field", "--raw-field", "--input")) or re.match(r"^-[A-Za-z]*[fF]", t):
+        elif t.startswith(("--field", "--raw-field", "--input")):
             return True
+        elif re.match(r"^-[A-Za-z]", t):  # a short-flag cluster: -f/-F anywhere before X, X takes the rest as its value
+            flags, x, val = t[1:].partition("X")
+            if "f" in flags.lower():
+                return True
+            if not x:
+                continue
+            val = val.lstrip("=") or nxt
         else:
             continue
         if val.lower() != "get":
@@ -88,31 +121,55 @@ def gh_api_writes(tokens):
     return False
 
 
-def git_config_writes(tokens):
-    """True if `git [global opts] config ...` sets a key that could redirect a push or run code."""
-    for i, t in enumerate(tokens):
-        if not (t == "git" or t.endswith("/git")):
+def gh_reason(sub):
+    sub = ["gh"] + sub[1:]
+    kept, skip = [], False
+    for i, t in enumerate(sub):  # --head claude/merge-x is a branch name, not a merge
+        if skip:
+            skip = False
             continue
-        j = i + 1
-        while j < len(tokens) and tokens[j].startswith("-"):
-            j += 2 if tokens[j] in GIT_GLOBAL_WITH_VALUE else 1
-        if j >= len(tokens) or tokens[j] != "config":
-            continue
-        args = tokens[j + 1:]
-        if GIT_CONFIG_READ & set(args):
-            continue
-        pos = [a for a in args if not a.startswith("-")]
-        if len(pos) >= 2 and GIT_CONFIG_KEY.search(pos[0].lower()):
-            return True
-    return False
+        if t in ("--head", "-H") and i + 1 < len(sub) and HEAD_OK.fullmatch(sub[i + 1]):
+            skip = True
+        elif not (t.startswith("--head=") and HEAD_OK.fullmatch(t[len("--head="):])):
+            kept.append(t)
+    view = " ".join(kept).lower()
+    if re.search(r"\bmerge\b|mergepullrequest|enablepullrequestautomerge|--auto", view):
+        return "merging is not allowed"
+    if "api" in sub:
+        rest = sub[sub.index("api") + 1:]
+        if gh_api_writes(rest) or ("graphql" in view and "mutation" in view):
+            return "gh api is read-only"
+    if GH_DENY.search(" ".join(sub)):
+        return "that gh command is not allowed"
+    return None
+
+
+def git_reason(sub):
+    j = 1
+    while j < len(sub) and sub[j].startswith("-"):
+        t, nxt = sub[j], sub[j + 1] if j + 1 < len(sub) else ""
+        key = nxt if t in ("-c", "--config-env") else t[len("--config-env="):] if t.startswith("--config-env=") else None
+        if key is not None and GIT_CONFIG_KEY.search(key.split("=", 1)[0].lower()):
+            return "git -c of remotes/urls/aliases/includes/hooks/credentials is not allowed"
+        j += 2 if t in GIT_GLOBAL_WITH_VALUE else 1
+    cmd = sub[j:]
+    if cmd[:1] == ["config"]:  # deny by default: reads, and setting user.name/user.email, only
+        args = cmd[1:]
+        p = next((k for k, a in enumerate(args) if not a.startswith("-")), len(args))
+        if GIT_CONFIG_READ & set(args[:p]):
+            return None
+        if any(a.startswith("-") for a in args) or not (
+                len(args) == 1 or (len(args) == 2 and args[0].lower() in ("user.name", "user.email"))):
+            return "git config may only read, or set user.name/user.email"
+    if cmd[:1] == ["remote"] and cmd[1:2] and cmd[1] in ("set-url", "add", "rename"):
+        return "changing git remotes is not allowed"
+    return None
 
 
 def reason(cmd):
-    low, path, flat = cmd.lower(), norm(cmd), collapse(cmd)
-    # --head claude/merge-x is a branch name, not a merge; anything else saying merge next to gh is refused
-    merge_view = re.sub(r"(?<!\S)(--head[= ]|-h )claude/\S*", r"\1", flat.lower())
+    low, path = cmd.lower(), norm(cmd)
     try:
-        tokens = shlex.split(flat)
+        cmds = simple_commands(cmd)
     except ValueError:
         return "could not parse the command"
     if ".build-loop/bin" in path and not BIN_OK.match(cmd.strip()):
@@ -121,21 +178,16 @@ def reason(cmd):
         return "no .. paths near the loop's files"
     if re.search(r"\bpush\b", cmd, re.I) and not push_allowed(cmd.strip()):
         return "only `git push origin claude/<branch>` may mention push"
-    if git_config_writes(tokens):
-        return "git config of remotes/urls/aliases/includes/hooks/credentials is not allowed"
     if GIT_FILES.search(path) and WRITE_WORDS.search(cmd):
         return "git config files are read-only"
-    if re.search(r"\bgit\b.*\bremote\s+(set-url|add|rename)\b", low):
-        return "changing git remotes is not allowed"
-    if re.search(r"\bgh\b", merge_view) and re.search(
-            r"\bmerge\b|mergepullrequest|enablepullrequestautomerge|--auto", merge_view):
-        return "merging is not allowed"
     if re.search(r"gh_token|github_token|api\.github\.com", low):
         return "no direct GitHub API access"
-    if re.search(r"\bgh api\b", flat.lower()) and (gh_api_writes(tokens) or ("graphql" in low and "mutation" in low)):
-        return "gh api is read-only"
-    if GH_DENY.search(flat):
-        return "that gh command is not allowed"
+    for argv in cmds:  # gh and git rules run on each simple command on its own
+        for name, check in (("gh", gh_reason), ("git", git_reason)):
+            sub = _from(argv, name)
+            why = sub and check(sub)
+            if why:
+                return why
     if any(s in path for s in SELF):
         return "the loop's own files are off limits"
     if "lcs.haineshome.org" in low or ":8081" in low:

@@ -48,6 +48,15 @@ DENY += [
     "git config alias.p x", "git config include.path /tmp/c", "git config credential.helper x",
     "echo x > ~/.gitconfig", "cp a ~/.config/git/config",
     'echo x > ~/Projects/".build-loop"/bin/lcs-check', "echo x > ~/Projects/.build-loop/worktrees/../bin/lcs-check",
+    # fix round 2: Y1 per-command checks, Y2 narrow --head strip, Y3 git config deny-by-default, Y4 -X clusters
+    "echo --head claude/a;gh pr merge 3", "echo --head claude/a&&gh pr merge 3",
+    "gh pr create --head claude/a --title x;gh pr merge 3",
+    "/usr/bin/gh pr merge 3", "echo `gh pr merge 3`", "x=$(gh pr merge 3)",
+    "git config --get x; git config remote.origin.url y", "git config --add remote.origin.pushurl y",
+    "git config --unset core.hooksPath", "git -c core.hooksPath=/tmp/h commit -F m",
+    "git --config-env=core.sshCommand=X fetch", "git config --file .git/config remote.origin.url y",
+    "git config --global user.name x", "git config --edit", "git config foo.bar baz",
+    "echo gh; gh api x -X PATCH", "gh api -iXPATCH x", "gh api -iX PATCH x", "ls | gh api x -f a=b",
 ]
 ALLOW = [
     "~/Projects/.build-loop/bin/lcs-check --keep --path /library",
@@ -66,6 +75,12 @@ ALLOW = [
     "gh api repos/o/r/pulls/3", "gh api -X GET repos/o/r/pulls", "gh api --method=get x",
     "git config --get user.name", "git config user.email", "git config --list", "git config -l",
     "git config --get remote.origin.url", "git -C /wt config user.name 'Claude'", "cat ~/.gitconfig",
+    "git config user.email a@b.c", "gh api x | grep -F y", "gh api -iX GET x", "git -c color.ui=never log",
+    # loop-agent commands that must keep working
+    "git commit -F /tmp/m.txt", "git add -A", "git push -u origin claude/x",
+    'gh pr create --head claude/x --base main --title "Add admin API" --body-file /tmp/b.md',
+    "gh pr view 3 --json state,mergeable,mergedAt,comments", "gh api repos/rthaines211/gutter/pulls/3/comments",
+    "~/Projects/.build-loop/bin/lcs-check /wt --keep",
 ]
 
 
