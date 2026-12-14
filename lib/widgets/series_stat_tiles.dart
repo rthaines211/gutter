@@ -8,12 +8,13 @@ import '../config/comic_style.dart';
 import '../config/reading_estimate.dart';
 import '../config/scheme.dart';
 import '../models/series.dart';
+import '../providers/reading_pace_provider.dart';
 import 'cover_flight_route.dart';
 
 /// "Continue"/"Up next" card sitting below the series header: cover thumb,
 /// accent-mono label, issue name, a sub-line that agrees with the hero card
-/// and the TO FINISH stat tile (all three derive from [kMinutesPerPage] via
-/// [formatMinutesLeft] — never compute minutes independently here), and a
+/// and the TO FINISH stat tile (all three use [readingPaceProvider] via
+/// [formatReadingTime] — never compute minutes independently here), and a
 /// right-aligned accent pill that opens the reader.
 ///
 /// Sits on the page background (below the header's backdrop fade), so —
@@ -36,19 +37,19 @@ class NextUpCard extends ConsumerWidget {
   bool get _inProgress =>
       issue.status == 'in_progress' && issue.currentPage != null && issue.totalPages != null;
 
-  String _subLine() {
+  String _subLine(double secondsPerPage) {
     if (_inProgress) {
       final current = issue.currentPage!;
       final total = issue.totalPages!;
       final pagesLeft = (total - current - 1).clamp(0, total);
-      final estimate = formatMinutesLeft(pagesLeft);
+      final estimate = formatMinutesLeft(pagesLeft, secondsPerPage: secondsPerPage);
       final page = 'Page ${current + 1} of $total';
       return estimate.isEmpty ? page : '$page · $estimate';
     }
     // Page count unknown until the archive is first opened.
     if (issue.totalPages == null) return issue.status == 'unread' ? 'Not started' : 'In progress';
     final total = issue.totalPages!;
-    final estimate = formatMinutesLeft(total);
+    final estimate = formatReadingTime(total, secondsPerPage: secondsPerPage);
     final pages = '$total ${total == 1 ? 'page' : 'pages'}';
     return estimate.isEmpty ? pages : '$pages · ~$estimate';
   }
@@ -107,7 +108,7 @@ class NextUpCard extends ConsumerWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    _subLine(),
+                    _subLine(ref.watch(readingPaceProvider)),
                     style: TextStyle(fontSize: 12, color: context.scheme.t2),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -139,7 +140,7 @@ class NextUpCard extends ConsumerWidget {
 /// Only ships tiles backed by real per-series data:
 /// - ISSUES: `SeriesDetail.readCount` / `.issueCount`.
 /// - TO FINISH: remaining pages across unread/in-progress issues ×
-///   [kMinutesPerPage], via [formatMinutesLeft] (agrees with the hero card
+///   [readingPaceProvider], via [formatReadingTime] (agrees with the hero card
 ///   and [NextUpCard] — never compute minutes independently).
 ///
 /// TIME READ and LAST READ are deliberately omitted, not fabricated:
@@ -153,7 +154,7 @@ class NextUpCard extends ConsumerWidget {
 ///   which streams `watchSeriesDetail` — a different mirror query). Reaching
 ///   it would mean plumbing new provider state, which the brief says to
 ///   avoid in favor of omitting.
-class SeriesStatTiles extends StatelessWidget {
+class SeriesStatTiles extends ConsumerWidget {
   final SeriesDetail detail;
 
   const SeriesStatTiles({super.key, required this.detail});
@@ -174,15 +175,16 @@ class SeriesStatTiles extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final toFinish = formatMinutesLeft(_remainingPages());
+  Widget build(BuildContext context, WidgetRef ref) {
+    final toFinish = formatReadingTime(_remainingPages(),
+        secondsPerPage: ref.watch(readingPaceProvider));
     final unfinished = detail.readCount < detail.issueCount;
     return Row(
       children: [
         Expanded(child: _Tile(label: 'ISSUES', value: '${detail.readCount}/${detail.issueCount}')),
         const SizedBox(width: 10),
-        // `formatMinutesLeft` returns empty at zero precisely to avoid
-        // "0 min left"; a finished series reads "Done", not a zero countdown.
+        // `formatReadingTime` returns empty at zero precisely to avoid
+        // "0 min"; a finished series reads "Done", not a zero countdown.
         Expanded(child: _Tile(label: 'TO FINISH', value: toFinish.isNotEmpty ? toFinish : unfinished ? '—' : 'Done')),
       ],
     );

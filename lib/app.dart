@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'config/app_theme.dart';
 import 'config/flavor.dart';
 import 'providers/app_breadcrumbs.dart';
+import 'providers/reading_pace_provider.dart';
 import 'providers/scheme_provider.dart';
 import 'providers/source_provider.dart';
 import 'screens/onboarding_screen.dart';
@@ -23,6 +24,7 @@ class ComicReaderApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(sourceAuthSyncProvider);
+    ref.watch(readingPaceLearnerProvider);
     final breadcrumbs = ref.read(appBreadcrumbsProvider.notifier);
     final scheme = ref.watch(schemeProvider).scheme;
     final needsServer =

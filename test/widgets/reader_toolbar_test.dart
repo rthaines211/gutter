@@ -67,7 +67,7 @@ void main() {
 
   testWidgets('long reads use the shared hours format', (t) async {
     await _pump(t, pagesLeft: 288); // 144 min
-    expect(find.text('2.4H'), findsOneWidget);
+    expect(find.text('2H 24M LEFT'), findsOneWidget);
   });
 
   testWidgets('no pages left drops the minutes part', (t) async {

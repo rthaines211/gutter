@@ -166,6 +166,10 @@ void main() {
 
   test('timeLeftLabel', () {
     expect(timeLeftLabel(30), '15 MIN');
-    expect(timeLeftLabel(400), '3 HR');
+    expect(timeLeftLabel(178), '1H 29M');
+    expect(timeLeftLabel(180), '1H 30M');
+    expect(timeLeftLabel(400), '3H 20M');
+    // Last page: no "0 MIN" countdown.
+    expect(timeLeftLabel(0), '');
   });
 }

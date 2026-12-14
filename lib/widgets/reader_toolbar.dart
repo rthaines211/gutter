@@ -7,6 +7,7 @@ import '../config/app_theme.dart';
 import '../config/comic_style.dart';
 import '../config/layout_breakpoint.dart';
 import '../config/reading_estimate.dart';
+import '../providers/reading_pace_provider.dart';
 import '../config/scheme.dart';
 import '../services/sleep_timer.dart';
 import 'claude_panel.dart';
@@ -87,10 +88,11 @@ class ReaderTopBar extends ConsumerWidget {
   static const double railTop = 208;
   static const double railWidth = 60;
 
-  String get _subtitle {
+  String _subtitle(double secondsPerPage) {
     final parts = [
       subtitleLead?.trim() ?? '',
-      formatMinutesLeft(pagesLeft), // empty at 0 pages
+      // Empty at 0 pages.
+      formatMinutesLeft(pagesLeft, secondsPerPage: secondsPerPage),
     ].where((p) => p.isNotEmpty);
     return parts.join(' · ').toUpperCase();
   }
@@ -128,7 +130,7 @@ class ReaderTopBar extends ConsumerWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            _subtitle,
+            _subtitle(ref.watch(readingPaceProvider)),
             style: context.monoCaption.copyWith(
               fontSize: 11,
               fontWeight: FontWeight.w500,
