@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "detectedAt": null,
+  "projectRoot": "/Users/ryanhaines/Projects/gutter-build-loop/tools/build-loop",
+  "outputDir": "qa-artifacts",
+  "detection": {},
+  "risks": [],
+  "coverageGaps": [],
+  "testingConventions": [],
+  "historicalFindings": {
+    "totalSessions": 1,
+    "bugsReported": 0,
+    "testCasesGenerated": 0,
+    "areasReviewed": []
+  }
+}

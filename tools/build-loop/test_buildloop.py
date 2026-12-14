@@ -792,6 +792,8 @@ class FinalFixTests(LoopBase):  # final fix wave: B, I1, I2, M1, M3, M4 and the 
     def test_settings_and_self_protect_githooks(self):
         deny = json.loads((buildloop.HERE / "settings.json").read_text())["permissions"]["deny"]
         self.assertIn("Edit(//Users/ryanhaines/Projects/.build-loop/githooks/**)", deny)
+        for r in ("gutter", "gutter-server"):  # config.worktree holds the worktree's hooksPath
+            self.assertIn(f"Edit(//Users/ryanhaines/Projects/{r}/.git/worktrees/**)", deny)
         sys.path.insert(0, str(buildloop.HERE / "hooks"))
         import bash_guard
         self.assertIsNotNone(bash_guard.reason("rm ~/Projects/.build-loop/githooks/pre-push"))

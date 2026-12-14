@@ -37,7 +37,7 @@ GIT_LINE_DENY = re.compile(r"\bremote\s+(set-url|add|rename)\b|\bremote\.|\burl\
 GIT_ENV = re.compile(r"(?:^|[\s;&|()])(?:GIT_[A-Za-z0-9_]*|HOME|XDG_CONFIG_HOME)=")
 # a simple command's first word after NAME=value pairs; quotes kept, so a quoted value can hold spaces
 CMD_WORD = re.compile(r"^\s*(?:[A-Za-z_][A-Za-z0-9_]*=(?:\"[^\"]*\"|'[^']*'|\S)*\s+)*(\S*)")
-GIT_FILES = re.compile(r"\.gitconfig|\.config/git|\.git/config")
+GIT_FILES = re.compile(r"\.gitconfig|\.config/git|\.git/config|\.git/worktrees/|config\.worktree")  # DD: hooksPath lives there
 
 
 def push_allowed(cmd):
@@ -83,12 +83,13 @@ SEPS = "();<>|&`"
 HEAD_OK = re.compile(r"claude/[A-Za-z0-9._/-]+")
 
 
-def simple_commands(cmd):
+def simple_commands(cmd, raw=False):
     """Split a line into simple commands (argv lists) at ; && || | & ( ) ` redirects and newlines.
+    raw=True lexes the line as written, so a quoted value with a space stays one token (Ruling DD).
     Raises ValueError if it can't be parsed."""
     out = []
     for line in cmd.replace("\\\n", "").split("\n"):
-        lex = shlex.shlex(collapse(line), posix=True, punctuation_chars=SEPS)
+        lex = shlex.shlex(line if raw else collapse(line), posix=True, punctuation_chars=SEPS)
         lex.whitespace_split = True
         lex.commenters = ""  # a # is just a character; the shell rarely treats it as a comment mid-word
         cur, redirect = [], False
@@ -195,6 +196,7 @@ def reason(cmd):
     low, path = cmd.lower(), norm(cmd)
     try:
         cmds = simple_commands(cmd)
+        raw_cmds = simple_commands(cmd, raw=True)
     except ValueError:
         return "could not parse the command"
     if ".build-loop/bin" in path and not BIN_OK.match(cmd.strip()):
@@ -219,12 +221,16 @@ def reason(cmd):
         return "no expansion, globbing or redirection on a line that runs gh or git"
     if re.search(r"\bgit\b", flow) and GIT_ENV.search(flat):  # A4: no swapped config/home under git
         return "no GIT_*, HOME or XDG_CONFIG_HOME assignments on a line that runs git"
+    # DD backstop: a git line with config or remote as any token gets the line deny, however it tokenises
+    if re.search(r"\bgit\b", flow) and GIT_LINE_DENY.search(flow) and any(
+            t in ("config", "remote") for argv in cmds + raw_cmds for t in argv):
+        return "git remotes/urls/aliases/includes/hooks/credentials are off limits"
     if re.search(r"\bgh\b", flow):
         # whole-line backstop: separators, substitutions and redirects can't hide a merge
         line = re.sub(r"(?<!\S)(--head|-H)[ =]claude/[A-Za-z0-9._/-]+(?=\s|$)", "", flat).lower()
         if re.search(r"\bmerge\b|mergepullrequest|enablepullrequestautomerge|--auto", line):
             return "merging is not allowed"
-    for argv in cmds:  # gh and git rules run on each simple command on its own
+    for argv in cmds + raw_cmds:  # gh and git rules run on each simple command on its own, both tokenisations
         for name, check in (("gh", gh_reason), ("git", git_reason)):
             for sub in _subs(argv, name):
                 why = check(sub)

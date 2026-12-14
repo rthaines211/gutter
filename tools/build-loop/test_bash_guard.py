@@ -75,6 +75,11 @@ DENY += [
     "XDG_CONFIG_HOME=/tmp git commit -F m", "env GIT_DIR=/x git status", "git remote remove origin",
     "git remote set-head origin main", "rm ~/Projects/.build-loop/githooks/pre-push",
     "echo x > /Users/ryanhaines/Projects/.build-loop/githooks/pre-push", "$HOME/bin/x", "c\\url x", "rm -r ~/Projects/.build-loop/githooks",
+    # Ruling DD: quoted values with spaces, worktree config files
+    'git -C "/a b" remote add evil x', 'git -c "x.y=a b" config alias.x y', 'git -C "/tmp/a b" config remote.origin.url x',
+    "rm ~/Projects/gutter/.git/worktrees/w/config.worktree",
+    "echo x > ~/Projects/gutter-server/.git/worktrees/w/config.worktree",
+    "mv /wt/.git/worktrees/w/config.worktree /tmp/c", "git -C '/a b' remote set-url origin x",
 ]
 ALLOW = [
     "~/Projects/.build-loop/bin/lcs-check --keep --path /library",
