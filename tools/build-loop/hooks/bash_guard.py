@@ -19,7 +19,7 @@ REFSPEC = re.compile(r"^((?i:HEAD):)?(refs/heads/)?claude/[A-Za-z0-9._/-]+$")
 CHAIN = re.compile(r"[;&|\n`(){}]|\$\(")
 WRITE_WORDS = re.compile(r"\b(rm|mv|cp|tee|touch|mkdir|rsync|ditto|cd)\b|>|sed -i", re.I)
 SELF = ("tools/build-loop", ".build-loop/state.json", ".build-loop/questions.md", ".build-loop/context",
-        ".build-loop/githooks", "bash_guard",
+        ".build-loop/githooks", "config.worktree", ".git/worktrees", "bash_guard",
         "buildloop_hook", ".claude/settings")  # lowercase: matched against norm()
 GH_DENY = re.compile(r"\bgh\s+(repo\s+(edit|delete|rename)|ruleset|release|secret|auth\s+token)\b"
                      r"|\bgh\s+auth\s+status\b.*(--show-token|\s-[a-z]*t)"
