@@ -26,7 +26,7 @@ GH_DENY = re.compile(r"\bgh\s+(repo\s+(edit|delete|rename)|ruleset|release|secre
                      r"|\bgh\s+auth\s+status\b.*(--show-token|\s-[a-z]*t)"
                      r"|\bgh\s+pr\s+edit\b.*(--auto|--base|\s(?-i:-B))", re.I)
 GIT_CONFIG_KEY = re.compile(r"^(remote|url|alias|include|includeif|credential)\.|pushurl|insteadof"
-                            r"|^core\.(hookspath|sshcommand|fsmonitor|pager)$")
+                            r"|^core\.(hookspath|sshcommand|fsmonitor|pager)$|^tar\.")
 GIT_CONFIG_READ = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l", "--show-origin"}
 GIT_GLOBAL_WITH_VALUE = {"-C", "-c", "--config-env", "--attr-source", "--namespace", "--git-dir", "--work-tree",
                          "--exec-path", "--super-prefix"}
@@ -181,10 +181,20 @@ def gh_reason(sub):
     return None
 
 
+GIT_READ = {"status", "log", "diff", "show", "rev-parse", "ls-files", "cat-file"}
+GIT_FILE_WRITERS = {"archive", "format-patch", "bundle", "bugreport", "diagnose"}  # the steps never need these
+OUTPUT_OPT = re.compile(r"^--o(u(t(p(u(t[\w-]*)?)?)?)?)?(=|$)")  # git takes --outp=x as --output=x
+
+
 def git_reason(sub):
-    j = 1
+    j, into_git = 1, False
     while j < len(sub) and sub[j].startswith("-"):
         t, nxt = sub[j], sub[j + 1] if j + 1 < len(sub) else ""
+        if t.split("=", 1)[0] == "--work-tree":
+            return "git --work-tree is not allowed"
+        val = nxt if t in ("-C", "--git-dir") else t.split("=", 1)[1] if t.startswith("--git-dir=") else ""
+        if re.search(r"(^|/)\.git(/|$)", norm(val)):
+            into_git = True
         key = nxt if t in ("-c", "--config-env") else t[len("--config-env="):] if t.startswith("--config-env=") else None
         if key is not None and (GIT_CONFIG_KEY.search(key.split("=", 1)[0].lower()) or GIT_LINE_DENY.search(key.lower())):
             return "git -c of remotes/urls/aliases/includes/hooks/credentials is not allowed"
@@ -195,6 +205,12 @@ def git_reason(sub):
         else:
             return f"unknown git option {t}"
     cmd = sub[j:]
+    if into_git and cmd[:1] and cmd[0] not in GIT_READ:
+        return "git pointed at a .git folder may only read"
+    if cmd[:1] and cmd[0] in GIT_FILE_WRITERS:
+        return f"git {cmd[0]} is not allowed"
+    if any(OUTPUT_OPT.match(a) for a in cmd):
+        return "git may not write files with --output"
     # M8: only config/remote commands (and -c values above) get this, so `git add lib/remote.dart` works
     if cmd[:1] in (["config"], ["remote"]) and GIT_LINE_DENY.search(" ".join(cmd).lower()):
         return "git remotes/urls/aliases/includes/hooks/credentials are off limits"

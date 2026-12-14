@@ -157,6 +157,9 @@ WT_ALLOW = [
     "ls ../../logs/shots", "cd test && ls",
 ]
 DENY += [
+    "git archive --outp=x HEAD", "git archive -vo x HEAD", "git format-patch -ko /tmp/p HEAD~1",
+    "git --work-tree=/tmp checkout HEAD -- .", "git --git-dir=~/Projects/gutter/.git --work-tree=hooks restore x",
+    "git -C ~/Projects/gutter/.git checkout HEAD -- x", "git -c tar.tgz.command=sh status",
     "cd ~/Projects/gutter/.git; cp /tmp/x hooks/pre-commit", "cd ~/Projects/gutter/.git&&cp /tmp/x hooks/pre-commit",
     "(cd ~/Projects/gutter/.git)", "git -C ~/Projects/gutter/.git diff --output=hooks/pre-commit",
     "git diff --output=/tmp/x", "git format-patch -o /tmp/p HEAD~1",
@@ -166,7 +169,7 @@ DENY += [
     "echo x > ~/project{s/.bui,x}ld-loop/state.json", "cat ~/p*/.b*/state.json", "cat ~/Projects/[.]b*/state.json",
     "CDPATH=/x cd y",
 ]
-ALLOW += ["cat .gitignore", "ls ~/Projects/gutter/.git", "cp .gitignore /tmp/x", "grep -rn x lib/*.dart", "ls ~/Projects/.build-loop/logs/shots/rebrand"]
+ALLOW += ["git status -uno", "git checkout --ours lib/a.dart", "git log --oneline -3", "cat .gitignore", "ls ~/Projects/gutter/.git", "cp .gitignore /tmp/x", "grep -rn x lib/*.dart", "ls ~/Projects/.build-loop/logs/shots/rebrand"]
 
 
 def run(cmd, cwd=None):
