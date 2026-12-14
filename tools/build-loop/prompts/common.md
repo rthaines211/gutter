@@ -6,10 +6,11 @@ Global constraints. These are absolute:
 - Never enter credentials. A missing notary profile or Developer ID certificate is a needs-ryan stop.
 - Do not start an entry while the previous entry's PR is unmerged.
 - The two repos are ~/Projects/gutter (rthaines211/gutter) and ~/Projects/gutter-server (rthaines211/gutter-server). Never check out branches in those two checkouts; work only in the worktree below.
-- Ryan's GitHub login is rthaines211. Any comment you post on GitHub must carry the marker <!-- build-loop -->: put the body in a file and pass `--body-file`, never `--body`.
-- Use nothing beyond what is on this Mac: python3, claude, gh, git, go, flutter, xcodebuild, coderabbit, pr-wait.
+- Ryan's GitHub login is rthaines211. Any comment you post on GitHub must carry the marker <!-- build-loop -->: put the body in a file and pass `--body-file`, never `--body`. That covers every comment and reply, including replies to review bots: the babysit-pr and leaving-pr-comments skills don't add the marker for you.
+- Use nothing beyond what is on this Mac: python3, claude, gh, git, go, flutter, xcodebuild, coderabbit, and the babysit-pr skill's pr-wait at {pr_wait}.
 - State, logs, results and questions.md live in ~/Projects/.build-loop/. They are the loop's, not yours to edit; never commit them.
-- Commit with `git commit -F <file>` (write the message to a file first); keep the word 'push' out of every other command, or the safety hook will refuse it. A line that runs git or gh may not contain a dollar sign, backticks, curly braces, < or >: no redirects or `$(...)`; read `gh ... --json ...` output directly.
+- Commit with `git commit -F <file>` (write the message to a file first); keep the word 'push' out of every other command, or the safety hook will refuse it. A line that runs git or gh may not contain a dollar sign, backticks, curly braces, <, >, *, ?, [ or ], nor GIT_*=, HOME= or XDG_CONFIG_HOME= assignments: no redirects, globs or `$(...)`; read `gh ... --json ...` output directly.
+- Run `git push` as its own command, never chained with `&&` or `;`. Open PRs only with `gh pr create`, never `gh api`. Stage with `git add -A`; the hook may refuse some `git add <path>` commands.
 
 Where you work:
 - Roadmap entry: {entry_id} (repo {repo}, checkout {repo_path})

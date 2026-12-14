@@ -62,7 +62,7 @@ print(json.dumps(dict(is_error=False, result="x")))
 """
 
 
-class RunStepTests(unittest.TestCase):
+class RunStepBase(unittest.TestCase):
     def setUp(self):
         td = tempfile.TemporaryDirectory()
         self.addCleanup(td.cleanup)
@@ -79,7 +79,8 @@ class RunStepTests(unittest.TestCase):
         return dict(entry_id="rebrand", repo="gutter", repo_path="/r", worktree=str(tmp / "wt"), repo_full="rthaines211/gutter",
                     branch="claude/rebrand", scope="s", done_when="d", spec_path="spec.md",
                     roadmap_path="roadmap.md", result_path="", answers="none", pr=None,
-                    comment=None, log_dir="", split_note="", lcs_check="/data/bin/lcs-check")
+                    comment=None, log_dir="", split_note="", lcs_check="/data/bin/lcs-check",
+                    server_repo="/srv", lcs_worktree="/data/worktrees/lcs-rebrand", pr_wait="/pw/pr-wait")
 
     def fake(self, mode):
         f = self.tmp / "claude"
@@ -90,6 +91,8 @@ class RunStepTests(unittest.TestCase):
     def fake_calls(self):
         return len(self.counter.read_text()) if self.counter.exists() else 0
 
+
+class RunStepTests(RunStepBase):
     def test_run_step_reads_result(self):
         r = run_step("build", self.ctx, claude=self.fake("done"))
         self.assertEqual(r["status"], "done")
@@ -99,7 +102,7 @@ class RunStepTests(unittest.TestCase):
         text = render_prompt("prove", self.ctx)
         self.assertNotIn("tools/build-loop", text)
         self.assertIn("/data/bin/lcs-check " + self.ctx["worktree"], text)
-        self.assertIn("/data/bin/lcs-check --keep", text)
+        self.assertIn("/data/bin/lcs-check /data/worktrees/lcs-rebrand --keep", text)
 
     def test_usage_limit_retries_same_step(self):
         slept = []
@@ -332,7 +335,7 @@ def md(entries):
 DONE = {"status": "done", "summary": "ok", "question": None, "pr": None}
 
 
-class LoopTests(unittest.TestCase):
+class LoopBase(unittest.TestCase):
     def setUp(self):
         td = tempfile.TemporaryDirectory()
         self.addCleanup(td.cleanup)
@@ -413,6 +416,8 @@ class LoopTests(unittest.TestCase):
         self.state = load_state(self.path)
         return code
 
+
+class LoopTests(LoopBase):
     def test_happy_path_one_entry(self):
         codes = self.run_loop(entries=self.entries[:1])
         self.assertEqual(codes, 0)
@@ -679,7 +684,9 @@ class LoopTests(unittest.TestCase):
         repo = str(buildloop.REPO_PATHS["gutter"])
         self.assertEqual([c.args[0] for c in run.call_args_list],
                          [["git", "-C", repo, "fetch", "origin"],
-                          ["git", "-C", repo, "worktree", "add", "--no-track", "-B", "claude/rebrand", wt, "origin/main"]])
+                          ["git", "-C", repo, "worktree", "add", "--no-track", "-B", "claude/rebrand", wt, "origin/main"],
+                          ["git", "-C", repo, "config", "extensions.worktreeConfig", "true"],
+                          ["git", "-C", wt, "config", "--worktree", "core.hooksPath", str(self.tmp / "githooks")]])
 
 
 class HardeningTests(unittest.TestCase):  # Task 7 sweep
@@ -740,6 +747,157 @@ class HardeningTests(unittest.TestCase):  # Task 7 sweep
         self.assertIn("the plan (not the roadmap scope) is the authority for this PR's later steps", plan)
         self.assertIn("git add -A", plan)
         self.assertIn("git commit -a -F <file>", plan)
+
+
+class FinalFixTests(LoopBase):  # final fix wave: B, I1, I2, M1, M3, M4 and the prompt lines
+    def git(self, *args, cwd=None):
+        return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+
+    def test_pre_push_hook_refuses_non_claude_refs(self):
+        hook = str(buildloop.HERE / "hooks" / "pre-push")
+        z = "0" * 40
+        bad = subprocess.run([hook, "origin", "x"], input=f"refs/heads/claude/x {z} refs/heads/main {z}\n",
+                             capture_output=True, text=True)
+        self.assertEqual(bad.returncode, 1)
+        self.assertIn("refs/heads/main", bad.stderr)
+        ok = subprocess.run([hook, "origin", "x"], input=f"refs/heads/claude/x {z} refs/heads/claude/x {z}\n",
+                            capture_output=True, text=True)
+        self.assertEqual(ok.returncode, 0)
+        self.assertEqual(subprocess.run([hook], input="", capture_output=True).returncode, 0)
+
+    def test_pre_push_hook_installed_with_lcs_check(self):
+        self.run_loop(entries=self.entries[:1])
+        f = self.tmp / "githooks" / "pre-push"
+        self.assertEqual(f.read_text(), (buildloop.HERE / "hooks" / "pre-push").read_text())
+        self.assertEqual(f.stat().st_mode & 0o777, 0o755)
+
+    def test_worktree_gets_worktree_scoped_hooks_path(self):
+        origin, repo = self.tmp / "origin.git", self.tmp / "repo"
+        env = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}
+        with mock.patch.dict(buildloop.os.environ, env), \
+                mock.patch.dict(buildloop.REPO_PATHS, {"gutter": repo}), contextlib.redirect_stderr(io.StringIO()):
+            self.git("init", "-q", "--bare", "-b", "main", str(origin))
+            self.git("clone", "-q", str(origin), str(repo))
+            self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "i", cwd=repo)
+            self.git("push", "-q", "origin", "HEAD:main", cwd=repo)
+            buildloop.write_context("spec", "roadmap")
+            wt = buildloop.worktree_for(Entry("x", "gutter"))
+            self.assertEqual(self.git("config", "--worktree", "core.hooksPath", cwd=wt).stdout.strip(),
+                             str(self.tmp / "githooks"))
+            self.assertEqual(self.git("config", "core.hooksPath", cwd=repo).stdout, "")  # main checkout untouched
+            self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "w", cwd=wt)
+            self.assertNotEqual(self.git("push", "origin", "HEAD:main", cwd=wt).returncode, 0)  # something to push
+            self.assertEqual(self.git("push", "origin", "HEAD:claude/x", cwd=wt).returncode, 0)
+
+    def test_settings_and_self_protect_githooks(self):
+        deny = json.loads((buildloop.HERE / "settings.json").read_text())["permissions"]["deny"]
+        self.assertIn("Edit(//Users/ryanhaines/Projects/.build-loop/githooks/**)", deny)
+        sys.path.insert(0, str(buildloop.HERE / "hooks"))
+        import bash_guard
+        self.assertIsNotNone(bash_guard.reason("rm ~/Projects/.build-loop/githooks/pre-push"))
+
+    def check_bad_split(self, line, done=()):
+        self.state["done"] = list(done)
+        self.fake_step("plan", dict(DONE, summary=f"planned\n{line}\n"))
+        self.assertEqual(self.run_loop(entries=self.entries), 2)
+        self.assertEqual((self.state["status"], self.state["splits"]), ("stuck", {}))
+        self.assertTrue(any("two new ids" in m for m in self.calls("notify")), self.calls("notify"))
+
+    def test_split_reusing_parent_id_is_stuck(self):  # I1
+        self.check_bad_split("split: server-admin-api, server-admin-api-2")
+
+    def test_split_same_ids_is_stuck(self):
+        self.check_bad_split("split: a, a")
+
+    def test_split_colliding_with_roadmap_is_stuck(self):
+        self.check_bad_split("split: a, rebrand")
+
+    def test_split_colliding_with_done_is_stuck(self):
+        self.check_bad_split("split: old, b", done=["old"])
+
+    def test_bad_split_rerun_replans(self):
+        self.check_bad_split("split: a, a")
+        self.fake_step("plan", [dict(DONE, summary="split: a, b"), None, None])
+        self.fake_wait([("merged", None)] * 3)
+        self.assertEqual(self.run_loop(entries=self.entries), 0, self.log)
+        self.assertEqual(self.state["done"], ["a", "b", "rebrand"])
+
+    def test_fix_rounds_capped_at_3(self):  # I2
+        self.fake_wait([("comment", f"c{i}") for i in range(1, 5)])
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 2)
+        self.assertEqual(self.calls("run_step").count("fix"), 3)
+        self.assertEqual(self.calls("ask"), ["3 fix rounds on PR #7 without a merge \u2014 please review"])
+        self.assertEqual((self.state["status"], self.state["step"], self.state["comment"]), ("needs-ryan", "fix", "c4"))
+        self.fake_wait([("merged", None)])  # Ryan reviewed and reran: c4's fix runs, then the merge
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 0)
+        self.assertEqual(self.calls("run_step"), ["fix"])
+        self.assertEqual(self.state["attempts"], {})
+
+    def test_fix_count_resets_when_entry_advances(self):
+        self.fake_wait([("comment", "a"), ("comment", "b"), ("merged", None), ("comment", "c"), ("comment", "d"),
+                        ("merged", None)])
+        self.assertEqual(self.run_loop(entries=self.entries), 0)
+        self.assertEqual(self.state["attempts"], {})
+        self.assertEqual(self.calls("ask"), [])
+
+    def test_legacy_int_attempts(self):
+        save_state(self.path, dict(load_state(self.path), attempts=0))
+        self.assertEqual(load_state(self.path)["attempts"], {})
+
+    def test_guard_checks_both_repos(self):  # M1
+        heads = {"gutter": ["g1", "g2"], "gutter-server": ["s1", "s1"]}
+        self.deps.remote_head = lambda repo: heads[repo].pop(0) if heads[repo] else "z"
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 3)  # a gutter-server entry; gutter moved
+        self.assertTrue(any("gutter" in m and "moved" in m for m in self.calls("notify")))
+
+    def test_step_start_and_end_lines(self):  # M4
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.run_loop(entries=self.entries[:1])
+        lines = err.getvalue().splitlines()
+        self.assertIn("build-loop: server-admin-api plan started", lines)
+        self.assertTrue(any(l.startswith("build-loop: server-admin-api plan ended (done) after ") for l in lines))
+
+    def test_prompts_final_wave_lines(self):  # I3-I6, M8
+        ctx = dict(RunStepBase.ctx_for(self.tmp), repo_full="rthaines211/gutter", pr=7)
+        prove, ship, fix = (render_prompt(s, ctx) for s in ("prove", "ship", "fix"))
+        common = render_prompt("build", ctx)
+        self.assertIn("/shots/rebrand/", prove)
+        self.assertIn("/shots/rebrand/", ship)
+        for s in ("git -C /srv worktree add --detach /data/worktrees/lcs-rebrand origin/main",
+                  "/data/bin/lcs-check /data/worktrees/lcs-rebrand --keep", "LCS_URL", "LCS_PASSWORD", "kill <LCS_PID>",
+                  "git -C /srv worktree remove --force /data/worktrees/lcs-rebrand"):
+            self.assertIn(s, prove)
+        self.assertIn("/pw/pr-wait <pr> --repo rthaines211/gutter --until green", ship)
+        self.assertIn("/pw/pr-wait 7 --repo rthaines211/gutter --until green", fix)
+        for t in (ship, fix):
+            self.assertIn("gh pr checks", t)
+        self.assertIn("Decisions the loop made", ship)
+        self.assertIn("split", ship)
+        self.assertIn("including replies to review bots", fix)
+        self.assertIn("including replies to review bots", common)
+        for s in ("Run `git push` as its own command, never chained", "Open PRs only with `gh pr create`, never `gh api`",
+                  "Stage with `git add -A`"):
+            self.assertIn(s, common)
+        self.assertIn("two new ids", render_prompt("plan", ctx))
+
+    def test_ctx_has_lcs_worktree_and_pr_wait(self):
+        ctx = buildloop._ctx(self.state, self.entries[1])
+        self.assertEqual(ctx["lcs_worktree"], str(self.tmp / "worktrees" / "lcs-rebrand"))
+        self.assertEqual(ctx["server_repo"], str(buildloop.REPO_PATHS["gutter-server"]))
+        self.assertEqual(ctx["pr_wait"], str(Path.home() / ".claude/skills/babysit-pr/scripts/pr-wait"))
+
+
+class StepTimeoutTests(RunStepBase):  # M3
+    def test_claude_timeout_is_stuck(self):
+        f = self.tmp / "slow"
+        f.write_text(f"#!{sys.executable}\nimport time\ntime.sleep(10)\n")
+        f.chmod(0o755)
+        with mock.patch.object(buildloop, "STEP_TIMEOUT", 0.5):
+            r = run_step("build", self.ctx, claude=str(f))
+        self.assertEqual(r["status"], "stuck")
+        self.assertIn("timed out", r["summary"])
+        self.assertTrue((self.tmp / "data" / "logs" / "rebrand-build-1.log").exists())
 
 
 if __name__ == "__main__":

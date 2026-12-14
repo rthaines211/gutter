@@ -15,10 +15,11 @@ import re
 import shlex
 import sys
 
-REFSPEC = re.compile(r"^(HEAD:)?(refs/heads/)?claude/[A-Za-z0-9._/-]+$")
+REFSPEC = re.compile(r"^((?i:HEAD):)?(refs/heads/)?claude/[A-Za-z0-9._/-]+$")
 CHAIN = re.compile(r"[;&|\n`(){}]|\$\(")
 WRITE_WORDS = re.compile(r"\b(rm|mv|cp|tee|touch|mkdir|rsync|ditto|cd)\b|>|sed -i", re.I)
-SELF = ("tools/build-loop", ".build-loop/state.json", ".build-loop/questions.md", ".build-loop/context", "bash_guard",
+SELF = ("tools/build-loop", ".build-loop/state.json", ".build-loop/questions.md", ".build-loop/context",
+        ".build-loop/githooks", "bash_guard",
         "buildloop_hook", ".claude/settings")  # lowercase: matched against norm()
 GH_DENY = re.compile(r"\bgh\s+(repo\s+(edit|delete|rename)|ruleset|release|secret|auth\s+token)\b"
                      r"|\bgh\s+auth\s+status\b.*(--show-token|\s-[a-z]*t)"
@@ -33,6 +34,9 @@ GIT_GLOBAL_FLAGS = {"-p", "--paginate", "-P", "--no-pager", "--bare", "--no-repl
                     "--version", "--help", "-h", "--html-path", "--man-path", "--info-path"}
 GIT_LINE_DENY = re.compile(r"\bremote\s+(set-url|add|rename)\b|\bremote\.|\burl\.|pushurl|insteadof|\balias\."
                            r"|\binclude(if)?\.|core\.(hookspath|sshcommand|fsmonitor|pager)|\bcredential\.")
+GIT_ENV = re.compile(r"(?:^|[\s;&|()])(?:GIT_[A-Za-z0-9_]*|HOME|XDG_CONFIG_HOME)=")
+# a simple command's first word after NAME=value pairs; quotes kept, so a quoted value can hold spaces
+CMD_WORD = re.compile(r"^\s*(?:[A-Za-z_][A-Za-z0-9_]*=(?:\"[^\"]*\"|'[^']*'|\S)*\s+)*(\S*)")
 GIT_FILES = re.compile(r"\.gitconfig|\.config/git|\.git/config")
 
 
@@ -45,14 +49,14 @@ def push_allowed(cmd):
         return False
     if t[:2] != ["git", "push"]:
         return False
-    flags = [a for a in t[2:] if a.startswith("-")]
+    flags = [a for a in t[2:] if a.startswith("-")]  # A6: an allowlist, so --no-verify and -n are refused
     rest = [a for a in t[2:] if not a.startswith("-")]
     if any(not (f in ("-u", "--set-upstream") or f.startswith("--force-with-lease")) for f in flags):
         return False
     if len(rest) != 2 or rest[0] != "origin":
         return False
     src, _, dst = rest[1].partition(":")
-    if dst and not rest[1].startswith("HEAD:"):  # claude/x:claude/x, same name on both sides
+    if dst and not rest[1].upper().startswith("HEAD:"):  # A1 checks a lowercased line too  # claude/x:claude/x, same name on both sides
         return src == dst and bool(REFSPEC.match(src)) and src.startswith("claude/")
     return bool(REFSPEC.match(rest[1]))
 
@@ -160,7 +164,7 @@ def git_reason(sub):
     while j < len(sub) and sub[j].startswith("-"):
         t, nxt = sub[j], sub[j + 1] if j + 1 < len(sub) else ""
         key = nxt if t in ("-c", "--config-env") else t[len("--config-env="):] if t.startswith("--config-env=") else None
-        if key is not None and GIT_CONFIG_KEY.search(key.split("=", 1)[0].lower()):
+        if key is not None and (GIT_CONFIG_KEY.search(key.split("=", 1)[0].lower()) or GIT_LINE_DENY.search(key.lower())):
             return "git -c of remotes/urls/aliases/includes/hooks/credentials is not allowed"
         if t in GIT_GLOBAL_WITH_VALUE:
             j += 2
@@ -169,6 +173,9 @@ def git_reason(sub):
         else:
             return f"unknown git option {t}"
     cmd = sub[j:]
+    # M8: only config/remote commands (and -c values above) get this, so `git add lib/remote.dart` works
+    if cmd[:1] in (["config"], ["remote"]) and GIT_LINE_DENY.search(" ".join(cmd).lower()):
+        return "git remotes/urls/aliases/includes/hooks/credentials are off limits"
     if cmd[:1] == ["config"]:  # deny by default: reads, and setting user.name/user.email, only
         args = cmd[1:]
         p = next((k for k, a in enumerate(args) if not a.startswith("-")), len(args))
@@ -177,8 +184,10 @@ def git_reason(sub):
         if any(a.startswith("-") for a in args) or not (
                 len(args) == 1 or (len(args) == 2 and args[0].lower() in ("user.name", "user.email"))):
             return "git config may only read, or set user.name/user.email"
-    if cmd[:1] == ["remote"] and cmd[1:2] and cmd[1] in ("set-url", "add", "rename"):
-        return "changing git remotes is not allowed"
+    if cmd[:1] == ["remote"]:  # reads only: bare, -v/--verbose, show, get-url
+        sub = next((a for a in cmd[1:] if not a.startswith("-")), None)
+        if sub not in (None, "show", "get-url"):
+            return "changing git remotes is not allowed"
     return None
 
 
@@ -192,19 +201,24 @@ def reason(cmd):
         return "only running DATA/bin/lcs-check is allowed there"
     if "build-loop" in path and re.search(r"(^|[/\s])\.\.(/|\s|$)", path):
         return "no .. paths near the loop's files"
-    if re.search(r"\bpush\b", cmd, re.I) and not push_allowed(cmd.strip()):
-        return "only `git push origin claude/<branch>` may mention push"
+    flat = collapse(cmd)
+    flow = flat.lower()
+    for line in (cmd, flow):  # raw, then with quotes/backslashes gone (A1): git "pu"sh, git pu\sh
+        if re.search(r"\bpush\b|send-pack", line, re.I) and not push_allowed(line.strip()):
+            return "only `git push origin claude/<branch>` may mention push"
+    # A3: the command word itself may not be built by expansion, globbing or escapes
+    for seg in re.split(r"[;&|()\n]+", cmd):
+        if re.search(r"[$`{}*?\[\]\\]", CMD_WORD.match(seg).group(1)):
+            return "a command name may not contain $, `, {}, *, ?, [], or \\"
     if GIT_FILES.search(path) and WRITE_WORDS.search(cmd):
         return "git config files are read-only"
     if re.search(r"gh_token|github_token|api\.github\.com", low):
         return "no direct GitHub API access"
-    flat = collapse(cmd)
-    flow = flat.lower()
     # ponytail: blunt whole-line rules (Ruling AA), no parsing; per-command checks below still run
-    if re.search(r"\b(gh|git)\b", flow) and re.search(r"[$`{}<>]", flow):
-        return "no expansion or redirection on a line that runs gh or git"
-    if re.search(r"\bgit\b", flow) and GIT_LINE_DENY.search(flow):
-        return "git remotes/urls/aliases/includes/hooks/credentials are off limits"
+    if re.search(r"\b(gh|git)\b", flow) and re.search(r"[$`{}<>*?\[\]]", flow):
+        return "no expansion, globbing or redirection on a line that runs gh or git"
+    if re.search(r"\bgit\b", flow) and GIT_ENV.search(flat):  # A4: no swapped config/home under git
+        return "no GIT_*, HOME or XDG_CONFIG_HOME assignments on a line that runs git"
     if re.search(r"\bgh\b", flow):
         # whole-line backstop: separators, substitutions and redirects can't hide a merge
         line = re.sub(r"(?<!\S)(--head|-H)[ =]claude/[A-Za-z0-9._/-]+(?=\s|$)", "", flat).lower()

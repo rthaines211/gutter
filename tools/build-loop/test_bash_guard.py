@@ -67,6 +67,14 @@ DENY += [
     "git >|/tmp/o remote add x y", "git log {a,b}", "git commit -F /tmp/m.txt > /tmp/o",
     "echo hi; git config --add remote.x.url y", "gh pr view 3 > /tmp/v.json",
     "gh pr view 3 --json state > /tmp/s.json", "git config --get remote.origin.url",
+    # final fix wave: A1-A6 shell-trick bypasses, B hook protection
+    'git "pu"sh origin main', "git pu\\sh origin main", "git pus? origin main", "gh pr merg? 3", "gh pr [m]erge 3",
+    "x=h; g$x pr merge 3", "g${x}h pr merge 3", "x=t; gi$x remote add a b", "git remote -v set-url origin x",
+    "git remote --verbose add evil x", "GIT_CONFIG_GLOBAL=/tmp/c git commit -F m", "HOME=/tmp git commit -F m",
+    "git push --no-verify origin claude/x", "git push -n origin claude/x", "git send-pack origin main",
+    "XDG_CONFIG_HOME=/tmp git commit -F m", "env GIT_DIR=/x git status", "git remote remove origin",
+    "git remote set-head origin main", "rm ~/Projects/.build-loop/githooks/pre-push",
+    "echo x > /Users/ryanhaines/Projects/.build-loop/githooks/pre-push", "$HOME/bin/x", "c\\url x", "rm -r ~/Projects/.build-loop/githooks",
 ]
 ALLOW = [
     "~/Projects/.build-loop/bin/lcs-check --keep --path /library",
@@ -92,6 +100,17 @@ ALLOW = [
     "gh pr view 3 --json state,mergeable,mergedAt,comments", "gh api repos/rthaines211/gutter/pulls/3/comments",
     "~/Projects/.build-loop/bin/lcs-check /wt --keep",
     "git --no-pager log --oneline", "git -C /wt --git-dir=/wt/.git status",
+    # final fix wave: prove/ship/fix commands, git add of awkward paths, remote reads
+    "kill 12345", "git remote show origin", "git remote get-url origin", "git remote --verbose",
+    "git -C /Users/ryanhaines/Projects/gutter-server fetch origin",
+    "git -C /Users/ryanhaines/Projects/gutter-server worktree add --detach "
+    "/Users/ryanhaines/Projects/.build-loop/worktrees/lcs-rebrand origin/main",
+    "git -C /Users/ryanhaines/Projects/gutter-server worktree remove --force "
+    "/Users/ryanhaines/Projects/.build-loop/worktrees/lcs-rebrand",
+    "/Users/ryanhaines/Projects/.build-loop/bin/lcs-check /Users/ryanhaines/Projects/.build-loop/worktrees/lcs-rebrand --keep",
+    "/Users/ryanhaines/.claude/skills/babysit-pr/scripts/pr-wait 3 --repo rthaines211/gutter --until green",
+    "gh pr checks 3 --repo rthaines211/gutter", "git add lib/remote.dart", "git add lib/url.dart",
+    "git add -A lib/alias.dart", "GOFLAGS=-count=1 go test ./...",
 ]
 
 

@@ -25,6 +25,8 @@ STEPS = ["plan", "build", "review", "prove", "ship"]
 MODEL = "claude-opus-5-5"
 LIMIT = re.compile(r"(?i)(usage|rate) limit|limit reached|resets at")
 LIMIT_SLEEP = 900
+STEP_TIMEOUT = 4 * 3600  # seconds; a hung `claude -p` step stops as stuck
+PR_WAIT = Path.home() / ".claude/skills/babysit-pr/scripts/pr-wait"
 
 HEADING = re.compile(r"^## \d+\.\s*(\S+)\s*$")
 KEY = re.compile(r"^(repo|requires|done when):\s*(.*)$")
@@ -103,10 +105,12 @@ def parse_roadmap(text):
 
 
 def load_state(path):
-    state = {"entry": None, "step": None, "attempts": 0, "pr": None, "handoff_at": None, "done": [],
+    state = {"entry": None, "step": None, "attempts": {}, "pr": None, "handoff_at": None, "done": [],
              "splits": {}, "status": "running"}
     if Path(path).exists():
         state.update(json.loads(Path(path).read_text()))
+    if not isinstance(state["attempts"], dict):  # older state files kept an unused int here
+        state["attempts"] = {}
     return state
 
 
@@ -163,7 +167,13 @@ def run_step(step, ctx, *, claude="claude", sleep=time.sleep):
     n = runs = 0
     while True:
         n += 1
-        p = subprocess.run(cmd, cwd=ctx["worktree"], capture_output=True, text=True, env=env)
+        try:
+            p = subprocess.run(cmd, cwd=ctx["worktree"], capture_output=True, text=True, env=env, timeout=STEP_TIMEOUT)
+        except subprocess.TimeoutExpired as e:
+            out = "".join(x.decode(errors="replace") if isinstance(x, bytes) else x or "" for x in (e.stdout, e.stderr))
+            (log_dir / f"{eid}-{step}-{n}.log").write_text(out)
+            return {"status": "stuck", "summary": f"claude -p timed out after {STEP_TIMEOUT / 3600:g} h",
+                    "question": None, "pr": None}
         (log_dir / f"{eid}-{step}-{n}.log").write_text(p.stdout + p.stderr)
         if (p.returncode != 0 or _is_error(p.stdout)) and LIMIT.search(p.stdout + p.stderr):
             sleep(LIMIT_SLEEP)  # not counted as an attempt, no cap
@@ -328,6 +338,9 @@ def worktree_for(entry):
         # --no-track: no branch tracks origin/main, so a bare push can never land on main
         subprocess.run(["git", "-C", repo, "worktree", "add", "--no-track", "-B", f"claude/{entry.id}",
                         str(wt), "origin/main"], check=True)
+    # pre-push backstop for this worktree only; Ryan's checkout and other worktrees keep their hooks
+    subprocess.run(["git", "-C", repo, "config", "extensions.worktreeConfig", "true"], check=True)
+    subprocess.run(["git", "-C", str(wt), "config", "--worktree", "core.hooksPath", str(_githooks())], check=True)
     return str(wt)
 
 
@@ -382,16 +395,26 @@ def _lcs_check():
     return DATA / "bin" / "lcs-check"
 
 
+def _githooks():
+    return DATA / "githooks"
+
+
+def _install(src, dst):
+    """Copy src to dst, mode 0755, via tmp + os.replace: never write through a planted symlink."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(f".{dst.name}.{os.getpid()}")
+    tmp.unlink(missing_ok=True)
+    shutil.copy(src, tmp)
+    tmp.chmod(0o755)
+    os.replace(tmp, dst)
+
+
 def write_context(spec, roadmap):
     _context_dir().mkdir(parents=True, exist_ok=True)
     (_context_dir() / "spec.md").write_text(spec)
     (_context_dir() / "roadmap.md").write_text(roadmap)
-    DATA.joinpath("bin").mkdir(parents=True, exist_ok=True)  # the hook blocks tools/build-loop, so steps run this copy
-    tmp = _lcs_check().with_name(f".lcs-check.{os.getpid()}")  # replace, never write through a planted symlink
-    tmp.unlink(missing_ok=True)
-    shutil.copy(HERE / "lcs-check", tmp)
-    tmp.chmod(0o755)
-    os.replace(tmp, _lcs_check())
+    _install(HERE / "lcs-check", _lcs_check())  # the hook blocks tools/build-loop, so steps run this copy
+    _install(HERE / "hooks" / "pre-push", _githooks() / "pre-push")
 
 
 def _ctx(state, e):
@@ -399,7 +422,8 @@ def _ctx(state, e):
                 worktree=state.get("worktree") or str(_wt(e.id)), branch=state.get("branch") or f"claude/{e.id}",
                 scope=e.scope, done_when=e.done_when, spec_path=str(_context_dir() / "spec.md"),
                 roadmap_path=str(_context_dir() / "roadmap.md"), lcs_check=str(_lcs_check()), answers=answers_for(e.id), pr=state.get("pr"),
-                comment=state.get("comment"), split_note=_split_note(state, e.id))
+                comment=state.get("comment"), split_note=_split_note(state, e.id),
+                server_repo=str(REPO_PATHS["gutter-server"]), lcs_worktree=str(_wt(f"lcs-{e.id}")), pr_wait=str(PR_WAIT))
 
 
 def _pr_number(pr):
@@ -419,10 +443,15 @@ def _run(state, e, step, deps):
     path = _result_path(e.id, step)
     r = _read_result(path)
     if not (r and r["status"] == "done"):
-        before = deps.remote_head(e.repo)
+        before = {repo: deps.remote_head(repo) for repo in REPOS}  # both: macos-target builds from both repos
+        t0 = time.monotonic()
+        print(f"build-loop: {e.id} {step} started", file=sys.stderr)
         r = deps.run_step(step, _ctx(state, e))
+        mins = (time.monotonic() - t0) / 60
+        print(f"build-loop: {e.id} {step} ended ({r.get('status')}) after {mins:.0f} min", file=sys.stderr)
         try:
-            guard(before, deps.remote_head(e.repo), step)
+            for repo in REPOS:
+                guard(before[repo], deps.remote_head(repo), f"{step} ({repo})")
         except GuardTripped:
             path.unlink(missing_ok=True)  # never resume a step that ran while main moved
             raise
@@ -466,6 +495,7 @@ def _merged(state, e, deps):
         gone.append(parent)
         cur = parent
     for eid in gone:
+        state["attempts"].pop(eid, None)
         for step in STEPS + ["fix"]:  # exact names: a <eid>-* glob would also eat entry "<eid>-x"'s results
             _result_path(eid, step).unlink(missing_ok=True)
     state.update(entry=None, step=None, pr=None, handoff_at=None, comment=None, summary=None, seen_at=None,
@@ -484,6 +514,12 @@ def _tick(state, entries, deps):
         m = SPLIT.search(r.get("summary") or "") if step == "plan" and e.repo == "gutter-server" else None
         if m:
             a, b = m.groups()
+            taken = {x.id for x in entries} | set(state["done"]) | set(state["splits"]) \
+                | {i for parts in state["splits"].values() for i in parts}
+            if a == b or a in taken or b in taken:  # taken includes e.id; a bad split saved would brick every rerun
+                _halt(state, deps, "stuck", f"{e.id} plan proposed split: {a}, {b}, but a gutter-server split needs "
+                      f"two new ids, different from each other, from {e.id} and from every roadmap, done or split id. "
+                      "Rerun to plan again.")
             state["splits"][e.id] = [a, b]
             _result_path(a, "plan").parent.mkdir(parents=True, exist_ok=True)
             _result_path(a, "plan").write_text(json.dumps(r))
@@ -498,6 +534,7 @@ def _tick(state, entries, deps):
     elif step == "fix":
         r = _run(state, e, "fix", deps)
         _result_path(e.id, "fix").unlink(missing_ok=True)  # the next comment's fix must run, not resume
+        state["attempts"][e.id] = state["attempts"].get(e.id, 0) + 1
         state.update(summary=r.get("summary"), comment=None, step="handoff")
     elif step == "handoff":
         try:
@@ -522,6 +559,12 @@ def _tick(state, entries, deps):
             _halt(state, deps, "stuck", f"{e.id} PR #{state['pr']} was closed without merging")
         else:
             state.update(step="fix", comment=body, seen_at=info.get("polled_at"))
+            if state["attempts"].get(e.id, 0) >= 3:  # stops a fix -> bot reply -> fix cycle
+                state["attempts"][e.id] = 0  # a rerun means Ryan looked: three more rounds, starting with this comment
+                state["status"] = "needs-ryan"
+                deps.ask(e.id, f"3 fix rounds on PR #{state['pr']} without a merge \u2014 please review",
+                         str(DATA / "questions.md"))
+                raise _Stop(2)
     else:
         _halt(state, deps, "stuck", f"{e.id}: unknown step {step!r}")
     return state

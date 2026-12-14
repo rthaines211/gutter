@@ -5,7 +5,8 @@ Drives headless `claude -p` through `roadmap.md`, one entry and one step at a ti
 
 ## Start and stop
 
-From `~/Projects/gutter` on main, after this branch merges:
+From `~/Projects/gutter` on main, after this branch merges. Keep `~/Projects/gutter` on an up-to-date main;
+the loop reads prompts and the hook from there.
 
 ```sh
 tools/build-loop/run            # run until done or until it needs you
@@ -25,6 +26,7 @@ Everything the loop writes at runtime lives in `~/Projects/.build-loop/`, not in
 - `worktrees/`: one worktree per entry, on branch `claude/<entry-id>`
 - `context/`: the spec and roadmap copies the agent reads
 - `bin/`: the installed `lcs-check`
+- `githooks/`: the installed `pre-push` hook
 
 ## When it stops for you
 
@@ -50,7 +52,7 @@ Stop the loop, then either:
 | 0    | roadmap done |
 | 1    | crashed (the state is saved) |
 | 2    | stopped for you (a question, a stuck step, a closed PR) |
-| 3    | the guard tripped: main moved during a step, or GitHub was unreadable |
+| 3    | the guard tripped: main moved in either repo during a step, or GitHub was unreadable. If you merged something yourself during a step, just rerun |
 | 130  | Ctrl-C |
 
 ## One-time signing setup
@@ -70,6 +72,8 @@ The bash hook (`hooks/bash_guard.py`) and the deny list in `settings.json` stop 
 injected instructions. They are not a sandbox. The real backstops are:
 
 - the after-step guard: if main moved during a step, the loop stops with exit 3;
+- a `pre-push` hook in `~/Projects/.build-loop/githooks/`, set as `core.hooksPath` for loop worktrees only,
+  that refuses any push to a ref outside `refs/heads/claude/`;
 - branch protection on `main` in rthaines211/gutter and rthaines211/gutter-server. This is recommended;
   turn it on yourself in GitHub settings.
 
