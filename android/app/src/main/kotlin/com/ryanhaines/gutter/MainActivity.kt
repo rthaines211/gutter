@@ -1,8 +1,11 @@
 package com.ryanhaines.gutter
 
+import android.media.AudioManager
+import android.media.SoundPool
 import android.os.Build
 import android.os.StatFs
 import android.os.storage.StorageManager
+import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -21,9 +24,47 @@ class MainActivity : FlutterActivity() {
                     // excludes downloads statically (res/xml/backup_rules.xml,
                     // data_extraction_rules.xml). Nothing to do at runtime.
                     "excludeFromBackup" -> result.success(null)
+                    "pageSound" -> {
+                        playPageSound(call.arguments as String)
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private var pool: SoundPool? = null
+    private var soundId = 0
+    private var soundReady = false
+
+    // One lazily loaded SoundPool stream; silent unless the ringer is normal.
+    // A failed load drops the pool so the next call tries again.
+    private fun playPageSound(asset: String) {
+        try {
+            val am = getSystemService(AudioManager::class.java)
+            if (am.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+            if (pool == null) {
+                val p = SoundPool.Builder().setMaxStreams(1).build()
+                pool = p
+                p.setOnLoadCompleteListener { sp, id, status ->
+                    if (status == 0) {
+                        soundReady = true
+                        sp.play(id, 1f, 1f, 1, 0, 1f)
+                    } else {
+                        sp.release()
+                        if (pool === sp) pool = null
+                    }
+                }
+                val key = FlutterInjector.instance().flutterLoader().getLookupKeyForAsset(asset)
+                soundId = assets.openFd(key).use { p.load(it, 1) }
+            } else if (soundReady) {
+                pool?.play(soundId, 1f, 1f, 1, 0, 1f)
+            }
+        } catch (e: Exception) {
+            pool?.release()
+            pool = null
+            soundReady = false
+        }
     }
 
     // Free bytes on the volume holding the app's files (downloads live under

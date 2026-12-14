@@ -90,7 +90,10 @@ flutter:
   assets:
     - assets/publishers/
     - assets/sample/
+    - assets/sounds/
     - assets/fonts/Sora-OFL.txt
+  shaders:
+    - shaders/page_curl.frag
 
   # To add assets to your application, add an assets section, like this:
   # assets:
