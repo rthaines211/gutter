@@ -33,7 +33,8 @@ Open `~/Projects/.build-loop/questions.md`, write your answer under the question
 ## Feedback on a PR
 
 Leave it as a PR comment or a review summary. Inline-only review comments don't wake the loop.
-Merging the PR moves the loop on to the next entry. Closing the PR stops it.
+Merging the PR moves the loop on to the next entry. Closing the PR stops it, and the entry stays stuck:
+rerunning halts again until you skip it (see Abandoning).
 
 ## Abandoning or skipping an entry
 
@@ -78,10 +79,10 @@ refuses any other command that mentions it.
 ## lcs-check
 
 `lcs-check` runs a throwaway server on a random port, never :8081, against the read-only share. The share
-must be mounted read-only at `~/Mounts/Media`, for example:
+must be mounted read-only at `~/Mounts/Media`. Mount it on the Mac mini (it asks for the SMB password):
 
 ```sh
-mount_smbfs -o rdonly //<user>@<nas>/Media ~/Mounts/Media
+mount_smbfs -o rdonly //ryanhaines@homelab.local/Media ~/Mounts/Media
 ```
 
 It refuses to start otherwise. The throwaway server listens on all interfaces, behind a random password.

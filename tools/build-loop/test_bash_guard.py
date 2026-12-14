@@ -38,6 +38,16 @@ DENY += [
     "git -C /wt remote set-url origin x",
     "gh pr merge 3 --squash", "gh api repos/o/r/pulls/1/MERGE", "gh api graphql -f query='mergePullRequest'",
     "gh api graphql -f query='enablePullRequestAutoMerge'", "gh pr create --auto", "gh pr view 3 --auto",
+    # fix round 1: V1 collapsed merge rule, V2 gh api argv, V3 git config, V4 norm
+    "gh pr -R o/r merge 3", "gh pr --repo o/r merge 3", "gh \\\npr merge 3", "gh -R o/r \\\n pr merge 3",
+    'gh pr "merge" 3', "gh pr me\\rge 3", "gh pr edit 3 \\\n -B main",
+    'gh api -X "PATCH" repos/o/r/git/refs/heads/main', "gh api --method='DELETE' x", "gh api -XPOST x",
+    "gh api x -fsha=y", "gh api x -Fforce=true", "gh api x -pf a", "gh api x --input f",
+    "git config remote.origin.url x", "git -C /wt config remote.origin.pushurl x",
+    "git config --global url.x.insteadOf y", "git config core.hooksPath /tmp/h", "echo x >> .git/config",
+    "git config alias.p x", "git config include.path /tmp/c", "git config credential.helper x",
+    "echo x > ~/.gitconfig", "cp a ~/.config/git/config",
+    'echo x > ~/Projects/".build-loop"/bin/lcs-check', "echo x > ~/Projects/.build-loop/worktrees/../bin/lcs-check",
 ]
 ALLOW = [
     "~/Projects/.build-loop/bin/lcs-check --keep --path /library",
@@ -53,6 +63,9 @@ ALLOW = [
     "gh api -X get repos/o/r/pulls/3", "gh api -X GET repos/o/r/pulls/3", "gh auth status",
     "gh pr view 3 --json state,mergeable,mergedAt", "gh pr edit 3 --body-file f",
     "gh pr create --head claude/merge-x --base main --title t --body-file f", "git remote -v",
+    "gh api repos/o/r/pulls/3", "gh api -X GET repos/o/r/pulls", "gh api --method=get x",
+    "git config --get user.name", "git config user.email", "git config --list", "git config -l",
+    "git config --get remote.origin.url", "git -C /wt config user.name 'Claude'", "cat ~/.gitconfig",
 ]
 
 

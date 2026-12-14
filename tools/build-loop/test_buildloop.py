@@ -641,6 +641,28 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(self.state["step"], "build")
         self.assertEqual(self.state["status"], "running")
 
+    def dry_run_with_gh(self, pr_state):
+        rm = self.tmp / "rm.md"
+        rm.write_text("## 1. a\nrepo: gutter-server\nrequires: o/s#15, o/s#16\ndone when: d\nScope.\n")
+        gh = self.tmp / "bin" / "gh"
+        gh.parent.mkdir()
+        gh.write_text(f"#!{sys.executable}\nimport json\nprint(json.dumps(dict(state={pr_state!r}, comments=[], reviews=[])))\n")
+        gh.chmod(0o755)
+        out = io.StringIO()
+        with mock.patch.dict(buildloop.os.environ, PATH=f"{gh.parent}:{buildloop.os.environ['PATH']}"), \
+                contextlib.redirect_stdout(out):
+            code = buildloop.main(["--dry-run", "--roadmap", str(rm)])
+        return code, out.getvalue()
+
+    def test_dry_run_waits_on_unmerged_requires(self):  # V6
+        code, out = self.dry_run_with_gh("OPEN")
+        self.assertEqual((code, out.strip()), (0, "waiting on o/s#15, #16"))
+
+    def test_dry_run_requires_merged_shows_next(self):  # V6
+        code, out = self.dry_run_with_gh("MERGED")
+        self.assertEqual(code, 0)
+        self.assertTrue(out.startswith("next: a plan\n"))
+
     def test_dry_run_unknown_entry(self):  # P7
         rm = self.tmp / "rm.md"
         rm.write_text("## 1. rebrand\nrepo: gutter\ndone when: d\nScope.\n")
@@ -673,6 +695,9 @@ class HardeningTests(unittest.TestCase):  # Task 7 sweep
         deny = json.loads((Path(__file__).parent / "settings.json").read_text())["permissions"]["deny"]
         self.assertIn("Edit(~/.gitconfig)", deny)
         self.assertIn("Edit(//Users/ryanhaines/.gitconfig)", deny)
+        for d in ("Edit(//Users/ryanhaines/.config/git/**)", "Edit(//Users/ryanhaines/Projects/gutter/.git/config)",
+                  "Edit(//Users/ryanhaines/Projects/gutter-server/.git/config)"):
+            self.assertIn(d, deny)
 
     def test_read_main_shows_origin_main_when_fetch_fails(self):
         def run(argv, **kw):

@@ -579,6 +579,16 @@ def loop(state, deps, path):
         return 1
 
 
+def _short_refs(refs):
+    """o/r#15, o/r#16 -> o/r#15, #16"""
+    out, prev = [], None
+    for ref in refs:
+        repo, _, num = ref.rpartition("#")
+        out.append(f"#{num}" if repo == prev else ref)
+        prev = repo
+    return ", ".join(out)
+
+
 def dry_run(state, entries):
     try:
         entries = apply_splits(entries, state["splits"])
@@ -591,6 +601,9 @@ def dry_run(state, entries):
             print("next: none, roadmap complete")
             return 0
         e, step = left[0], "plan"
+        if not requires_met(e.requires):  # same check the loop makes before starting an entry
+            print(f"waiting on {_short_refs(e.requires)}")
+            return 0
     else:
         e, step = next((x for x in entries if x.id == state["entry"]), None), state["step"]
         if e is None:
