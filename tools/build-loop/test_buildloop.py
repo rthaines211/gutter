@@ -1,12 +1,17 @@
+import contextlib
+import io
 import json
+import shlex
+import subprocess
 import sys
 import tempfile
 import unittest
 from unittest import mock
 from pathlib import Path
+from types import SimpleNamespace
 
 import buildloop
-from buildloop import GuardTripped, guard, remote_head, notify, parse_roadmap, load_state, save_state, run_step, render_prompt, STEPS
+from buildloop import GuardTripped, guard, remote_head, notify, parse_roadmap, load_state, save_state, run_step, render_prompt, STEPS, Entry
 from buildloop import pr_snapshot, new_comments, handoff, wait_for_pr, ask, answers_for, requires_met
 
 ROADMAP = Path(__file__).parent / "roadmap.md"
@@ -305,6 +310,223 @@ class HandoffTests(unittest.TestCase):
     def test_prompt_tells_claude_to_commit_from_file(self):
         ctx = RunStepTests.ctx_for(self.tmp)
         self.assertIn("git commit -F", render_prompt("build", ctx))
+
+
+DONE = {"status": "done", "summary": "ok", "question": None, "pr": None}
+
+
+class LoopTests(unittest.TestCase):
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.tmp = Path(td.name)
+        p = mock.patch.object(buildloop, "DATA", self.tmp)
+        p.start()
+        self.addCleanup(p.stop)
+        self.path = self.tmp / "state.json"
+        self.entries = [Entry("server-admin-api", "gutter-server", ["rthaines211/gutter-server#15"], "s", "d"),
+                        Entry("rebrand", "gutter", [], "s2", "d2")]
+        self.state = load_state(self.path)
+        self.log, self.ctxs, self.steps = [], [], {}
+        self.waits = [("merged", None)]
+        self.heads, self.handoff_fails, self.met = [], 0, []
+        rec = lambda name: (lambda *a, **k: self.log.append((name, a[0] if a else None)))
+        self.deps = SimpleNamespace(
+            run_step=self._run_step, wait_for_pr=self._wait, handoff=self._handoff,
+            ask=lambda eid, q, where="": self.log.append(("ask", q)), notify=rec("notify"),
+            requires_met=lambda refs: self.met.pop(0) if self.met else True,
+            remote_head=lambda repo: self.heads.pop(0) if self.heads else "a",
+            worktree_for=lambda e: self.log.append(("worktree_for", e.id)) or str(self.tmp / "wt" / e.id),
+            remove_worktree=rec("remove_worktree"), sleep=rec("sleep"))
+
+    def _run_step(self, step, ctx):
+        self.log.append(("run_step", step))
+        self.ctxs.append(ctx)
+        r = self.steps.get(step)
+        if isinstance(r, list):
+            r = r.pop(0) if r else None
+        if isinstance(r, BaseException):
+            raise r
+        return r or (dict(DONE, pr=7) if step == "ship" else dict(DONE))
+
+    def _wait(self, repo, pr, since):
+        self.log.append(("wait", pr))
+        w = self.waits.pop(0)
+        if isinstance(w, BaseException):
+            raise w
+        return w
+
+    def _handoff(self, repo, pr, summary, *, entry=""):
+        self.log.append(("handoff", pr))
+        if self.handoff_fails:
+            self.handoff_fails -= 1
+            raise subprocess.CalledProcessError(1, ["gh"])
+        return f"2026-12-14T00:00:{len(self.log):02d}+00:00"
+
+    def calls(self, name):
+        return [a for n, a in self.log if n == name]
+
+    def fake_step(self, step, result):
+        self.steps[step] = result
+
+    def fake_wait(self, waits):
+        self.waits = list(waits)
+
+    def fake_remote_heads(self, heads):
+        self.heads = list(heads)
+
+    def write_result(self, eid, step, r):
+        (self.tmp / "results").mkdir(exist_ok=True)
+        (self.tmp / "results" / f"{eid}-{step}.json").write_text(json.dumps(r))
+
+    def run_loop(self, entries):
+        self.log.clear()
+        code = buildloop.loop(self.state, entries, self.deps, self.path)
+        self.state = load_state(self.path)
+        return code
+
+    def test_happy_path_one_entry(self):
+        codes = self.run_loop(entries=self.entries[:1])
+        self.assertEqual(codes, 0)
+        self.assertEqual(self.state["done"], ["server-admin-api"])
+        self.assertEqual(self.calls("run_step"), STEPS)
+        self.assertEqual(self.calls("handoff"), [7])
+        self.assertIn("SpinRack v1 roadmap complete", self.calls("notify"))
+        self.assertEqual(self.calls("remove_worktree"), ["server-admin-api"])
+        self.assertEqual(self.ctxs[0]["branch"], "claude/server-admin-api")
+        self.assertIsNone(self.state["entry"])
+
+    def test_resume_uses_existing_result(self):
+        self.write_result("server-admin-api", "build", {"status": "done", "summary": "ok", "question": None, "pr": None})
+        self.state.update(entry="server-admin-api", step="build")
+        self.run_loop(entries=self.entries[:1])
+        self.assertNotIn("build", self.calls("run_step"))
+
+    def test_needs_ryan_stops_with_question(self):
+        self.fake_step("review", {"status": "needs-ryan", "summary": "", "question": "Sidebar width?", "pr": None})
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 2)
+        self.assertEqual(self.calls("ask"), ["Sidebar width?"])
+
+    def test_comment_runs_fix_then_waits_again(self):
+        self.fake_wait([("comment", "cut off"), ("merged", None)])
+        self.run_loop(entries=self.entries[:1])
+        self.assertIn("fix", self.calls("run_step"))
+        self.assertEqual(len(self.calls("handoff")), 2)
+        fix_ctx = self.ctxs[self.calls("run_step").index("fix")]
+        self.assertEqual((fix_ctx["comment"], fix_ctx["pr"]), ("cut off", 7))
+
+    def test_guard_trip_exits_3(self):
+        self.fake_remote_heads(["a", "b"])
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 3)
+        self.assertTrue(any("build-loop stopped" in m for m in self.calls("notify")))
+        self.assertEqual(self.state["step"], "plan")
+
+    def test_rerun_after_needs_ryan_reruns_step(self):  # N3
+        self.fake_step("review", {"status": "needs-ryan", "summary": "", "question": "q", "pr": None})
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 2)
+        self.assertEqual((self.state["step"], self.state["status"]), ("review", "needs-ryan"))
+        self.write_result("server-admin-api", "review", {"status": "needs-ryan", "summary": "", "question": "q", "pr": None})
+        self.fake_step("review", None)
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 0)
+        self.assertEqual(self.calls("run_step"), ["review", "prove", "ship"])
+
+    def test_handoff_failure_retries(self):  # N4
+        self.handoff_fails = 1
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 0)
+        self.assertEqual(self.calls("handoff"), [7, 7])
+        self.assertIn("hand-off comment failed, retrying in 5 min", self.calls("notify"))
+        self.assertIn(300, self.calls("sleep"))
+
+    def test_wait_failure_is_stuck(self):  # N5
+        self.fake_wait([RuntimeError("gh down")])
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 2)
+        self.assertEqual((self.state["step"], self.state["status"]), ("wait", "stuck"))
+        self.assertTrue(any(m.startswith("can't read PR #7") for m in self.calls("notify")))
+
+    def test_ship_pr_number(self):  # N6
+        self.fake_step("ship", dict(DONE, pr=None))
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 2)
+        self.assertEqual(self.state["status"], "stuck")
+        self.assertTrue(any("ship returned no PR number" in m for m in self.calls("notify")))
+        self.fake_step("ship", dict(DONE, pr="12"))
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 0)
+        self.assertEqual(self.calls("handoff"), [12])
+
+    def test_fix_needs_ryan_keeps_comment(self):  # N7
+        self.fake_wait([("comment", "too wide")])
+        self.fake_step("fix", {"status": "needs-ryan", "summary": "", "question": "how wide?", "pr": None})
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 2)
+        self.assertEqual((self.state["step"], self.state["comment"]), ("fix", "too wide"))
+        self.fake_step("fix", None)
+        self.fake_wait([("merged", None)])
+        self.ctxs.clear()
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 0)
+        self.assertEqual(self.calls("run_step"), ["fix"])
+        self.assertEqual(self.ctxs[0]["comment"], "too wide")
+
+    def test_gutter_server_split(self):  # N10
+        self.fake_step("plan", [dict(DONE, summary="planned\nsplit: admin-a, admin-b\n"), None])
+        self.fake_wait([("merged", None), ("merged", None)])
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 0)
+        self.assertEqual(self.state["splits"], {"server-admin-api": ["admin-a", "admin-b"]})
+        self.assertEqual(self.state["done"], ["admin-a", "admin-b"])
+        self.assertEqual(self.calls("run_step"), STEPS + STEPS)
+        self.assertEqual(self.ctxs[1]["entry_id"], "admin-a")
+        self.assertEqual(self.ctxs[1]["branch"], "claude/server-admin-api")  # a keeps X's worktree, plan commit is there
+        self.assertEqual(self.ctxs[5]["entry_id"], "admin-b")
+
+    def test_gutter_split_ignored(self):
+        self.fake_step("plan", dict(DONE, summary="split: a, b"))
+        self.assertEqual(self.run_loop(entries=self.entries[1:]), 0)
+        self.assertEqual(self.state["splits"], {})
+        self.assertEqual(self.state["done"], ["rebrand"])
+
+    def test_apply_splits(self):
+        out = buildloop.apply_splits(self.entries, {"server-admin-api": ["a", "b"]})
+        self.assertEqual([(e.id, e.repo, e.requires) for e in out],
+                         [("a", "gutter-server", ["rthaines211/gutter-server#15"]),
+                          ("b", "gutter-server", ["rthaines211/gutter-server#15"]), ("rebrand", "gutter", [])])
+
+    def test_waiting_notifies_once(self):  # N11
+        self.met = [False, False, False]
+        self.assertEqual(self.run_loop(entries=self.entries[:1]), 0)
+        self.assertEqual([m for m in self.calls("notify") if m.startswith("waiting")],
+                         ["waiting on rthaines211/gutter-server#15"])
+        self.assertEqual(self.calls("sleep"), [300, 300, 300])
+
+    def test_ctrl_c_saves_and_exits_130(self):  # N14
+        self.fake_step("build", KeyboardInterrupt())
+        with mock.patch("builtins.print"):
+            self.assertEqual(self.run_loop(entries=self.entries[:1]), 130)
+        self.assertEqual((self.state["entry"], self.state["step"]), ("server-admin-api", "build"))
+
+    def test_dry_run_prints_and_calls_nothing(self):  # N13
+        rm = self.tmp / "rm.md"
+        rm.write_text("## 1. rebrand\nrepo: gutter\ndone when: d\nScope.\n")
+        data = self.tmp / "nodata"
+        out = io.StringIO()
+        with mock.patch.object(buildloop, "DATA", data), mock.patch.object(buildloop.subprocess, "run") as run, \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(buildloop.main(["--dry-run", "--roadmap", str(rm)]), 0)
+        run.assert_not_called()
+        self.assertFalse(data.exists())
+        # three lines; the command's quoted prompt spans newlines but shlex-splits back to the exact argv
+        nxt, wt, cmd = out.getvalue().rstrip("\n").split("\n", 2)
+        self.assertEqual(nxt, "next: rebrand plan")
+        self.assertEqual(wt, f"worktree: {data / 'worktrees' / 'rebrand'}")
+        self.assertTrue(cmd.startswith("command: "))
+        argv = shlex.split(cmd[len("command: "):])
+        self.assertEqual(argv[:2], ["claude", "-p"])
+        self.assertIn("Roadmap entry: rebrand", argv[2])
+
+    def test_worktree_for_argv(self):
+        with mock.patch.object(buildloop.subprocess, "run") as run:
+            wt = buildloop.worktree_for(self.entries[1])
+        self.assertEqual(wt, str(self.tmp / "worktrees" / "rebrand"))
+        repo = str(buildloop.REPO_PATHS["gutter"])
+        self.assertEqual([c.args[0] for c in run.call_args_list],
+                         [["git", "-C", repo, "fetch", "origin"],
+                          ["git", "-C", repo, "worktree", "add", "--no-track", "-B", "claude/rebrand", wt, "origin/main"]])
 
 
 if __name__ == "__main__":

@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Drives headless Claude Code through tools/build-loop/roadmap.md."""
+import argparse
 import json
 import os
 import re
+import shlex
+import shutil
 import subprocess
+import sys
 import time
 from datetime import datetime, timezone
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from types import SimpleNamespace
 
 REPOS = {"gutter": "rthaines211/gutter", "gutter-server": "rthaines211/gutter-server"}
 REPO_PATHS = {name: Path.home() / "Projects" / name for name in REPOS}
@@ -93,10 +98,10 @@ def parse_roadmap(text):
 
 
 def load_state(path):
-    state = {"entry": None, "step": None, "attempts": 0, "pr": None, "handoff_at": None, "done": []}
+    state = {"entry": None, "step": None, "attempts": 0, "pr": None, "handoff_at": None, "done": [],
+             "splits": {}, "status": "running"}
     if Path(path).exists():
-        state = json.loads(Path(path).read_text())
-    state.setdefault("splits", {})
+        state.update(json.loads(Path(path).read_text()))
     return state
 
 
@@ -128,18 +133,26 @@ def _is_error(stdout):
         return False
 
 
+def _result_path(eid, step):
+    return DATA / "results" / f"{eid}-{step}.json"
+
+
+def claude_cmd(step, ctx, claude="claude"):
+    ctx = {**ctx, "repo_full": REPOS[ctx["repo"]], "result_path": str(_result_path(ctx["entry_id"], step)),
+           "log_dir": str(DATA / "logs")}
+    return [claude, "-p", render_prompt(step, ctx), "--output-format", "json", "--permission-mode", "auto",
+            "--settings", str(HERE / "settings.json"), "--model", MODEL, "--add-dir", ctx["worktree"],
+            "--add-dir", str(DATA / "results"), "--add-dir", str(DATA / "logs")]
+
+
 def run_step(step, ctx, *, claude="claude", sleep=time.sleep):
     """One `claude -p` call per attempt; returns the Result the call wrote."""
     eid = ctx["entry_id"]
-    result_path = DATA / "results" / f"{eid}-{step}.json"
+    result_path = _result_path(eid, step)
     log_dir = DATA / "logs"
     result_path.parent.mkdir(parents=True, exist_ok=True)
     log_dir.mkdir(parents=True, exist_ok=True)
-    ctx = {**ctx, "repo_full": REPOS[ctx["repo"]], "result_path": str(result_path), "log_dir": str(log_dir)}
-    prompt = render_prompt(step, ctx)
-    cmd = [claude, "-p", prompt, "--output-format", "json", "--permission-mode", "auto",
-           "--settings", str(HERE / "settings.json"), "--model", MODEL, "--add-dir", ctx["worktree"],
-           "--add-dir", str(DATA / "results"), "--add-dir", str(DATA / "logs")]
+    cmd = claude_cmd(step, ctx, claude)
     env = {**os.environ, "BUILDLOOP_HOOK": str(HERE / "hooks" / "bash_guard.py")}
     result_path.unlink(missing_ok=True)
     n = runs = 0
@@ -264,3 +277,244 @@ def requires_met(refs, *, gh="gh", timeout=60):
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError, ValueError):
             return False
     return True
+
+
+# --- the loop ---------------------------------------------------------------
+
+SPEC = HERE.parent.parent / "docs/superpowers/specs/2026-12-14-spinrack-mac-app-design.md"
+SPLIT = re.compile(r"^split:\s*([\w-]+),\s*([\w-]+)\s*$", re.M)
+RETRY_SLEEP = 300
+
+
+class _Stop(Exception):
+    def __init__(self, code):
+        self.code = code
+
+
+def _wt(eid):
+    return DATA / "worktrees" / eid
+
+
+def worktree_for(entry):
+    repo, wt = str(REPO_PATHS[entry.repo]), _wt(entry.id)
+    subprocess.run(["git", "-C", repo, "fetch", "origin"], check=True)
+    if not wt.exists():
+        wt.parent.mkdir(parents=True, exist_ok=True)
+        # --no-track: no branch tracks origin/main, so a bare push can never land on main
+        subprocess.run(["git", "-C", repo, "worktree", "add", "--no-track", "-B", f"claude/{entry.id}",
+                        str(wt), "origin/main"], check=True)
+    return str(wt)
+
+
+def remove_worktree(eid, repo, path):
+    p = subprocess.run(["git", "-C", str(REPO_PATHS[repo]), "worktree", "remove", "--force", path],
+                       capture_output=True, text=True)
+    if p.returncode:
+        print(f"warning: worktree remove failed for {eid}: {p.stderr.strip()}", file=sys.stderr)
+
+
+def default_deps():
+    return SimpleNamespace(run_step=run_step, wait_for_pr=wait_for_pr, handoff=handoff, ask=ask, notify=notify,
+                           requires_met=requires_met, remote_head=remote_head, worktree_for=worktree_for,
+                           remove_worktree=remove_worktree, sleep=time.sleep)
+
+
+def apply_splits(entries, splits):
+    out = []
+    for e in entries:
+        out += [replace(e, id=i) for i in splits[e.id]] if e.id in splits else [e]
+    return out
+
+
+def _ctx(state, e):
+    return dict(entry_id=e.id, repo=e.repo, repo_path=str(REPO_PATHS[e.repo]),
+                worktree=state.get("worktree") or str(_wt(e.id)), branch=state.get("branch") or f"claude/{e.id}",
+                scope=e.scope, done_when=e.done_when, spec_path=str(SPEC), roadmap_path=str(HERE / "roadmap.md"),
+                answers=answers_for(e.id), pr=state.get("pr"), comment=state.get("comment"))
+
+
+def _pr_number(pr):
+    if isinstance(pr, str) and pr.strip().isdigit():
+        pr = int(pr)
+    return pr if type(pr) is int and pr > 0 else None
+
+
+def _halt(state, deps, e, status, msg):
+    state["status"] = status
+    deps.notify(msg)
+    raise _Stop(2)
+
+
+def _run(state, e, step, deps):
+    """One claude step inside the guard; returns a done result or stops."""
+    path = _result_path(e.id, step)
+    r = _read_result(path)
+    if not (r and r["status"] == "done"):
+        before = deps.remote_head(e.repo)
+        r = deps.run_step(step, _ctx(state, e))
+        try:
+            guard(before, deps.remote_head(e.repo), step)
+        except GuardTripped:
+            path.unlink(missing_ok=True)  # never resume a step that ran while main moved
+            raise
+    if r["status"] == "needs-ryan":
+        state["status"] = "needs-ryan"
+        deps.ask(e.id, r.get("question") or r.get("summary") or "", str(DATA / "questions.md"))
+        raise _Stop(2)
+    if r["status"] != "done":
+        _halt(state, deps, e, "stuck", f"{e.id} {step} stuck: {r.get('summary')}")
+    return r
+
+
+def _start(state, entries, deps):
+    left = [e for e in entries if e.id not in state["done"]]
+    if not left:
+        deps.notify("SpinRack v1 roadmap complete")
+        raise _Stop(0)
+    e = left[0]
+    if not deps.requires_met(e.requires):
+        if state.get("waiting_on") != e.requires:
+            deps.notify(f"waiting on {', '.join(e.requires)}")
+            state["waiting_on"] = e.requires
+        deps.sleep(RETRY_SLEEP)
+        return state
+    try:
+        wt = deps.worktree_for(e)
+    except (subprocess.CalledProcessError, OSError) as err:
+        _halt(state, deps, e, "stuck", f"{e.id}: worktree setup failed: {err}")
+    state.update(entry=e.id, step="plan", status="running", waiting_on=None, worktree=wt, branch=f"claude/{e.id}")
+    return state
+
+
+def _merged(state, e, deps):
+    deps.remove_worktree(e.id, e.repo, state.get("worktree") or str(_wt(e.id)))
+    for f in (DATA / "results").glob(f"{e.id}-*.json"):
+        f.unlink(missing_ok=True)
+    state["done"].append(e.id)
+    state.update(entry=None, step=None, pr=None, handoff_at=None, comment=None, summary=None,
+                 worktree=None, branch=None, status="running")
+
+
+def _tick(state, entries, deps):
+    if state["entry"] is None:
+        return _start(state, entries, deps)
+    e = {x.id: x for x in entries}.get(state["entry"])
+    if e is None:
+        _halt(state, deps, None, "stuck", f"entry {state['entry']} is not in the roadmap")
+    step = state["step"]
+    if step in STEPS:
+        r = _run(state, e, step, deps)
+        m = SPLIT.search(r.get("summary") or "") if step == "plan" and e.repo == "gutter-server" else None
+        if m:
+            a, b = m.groups()
+            state["splits"][e.id] = [a, b]
+            _result_path(a, "plan").parent.mkdir(parents=True, exist_ok=True)
+            _result_path(a, "plan").write_text(json.dumps(r))
+            state.update(entry=a, step="build")
+        elif step == "ship":
+            pr = _pr_number(r.get("pr"))
+            if pr is None:
+                _halt(state, deps, e, "stuck", f"{e.id} ship stuck: ship returned no PR number")
+            state.update(pr=pr, summary=r.get("summary"), step="handoff")
+        else:
+            state["step"] = STEPS[STEPS.index(step) + 1]
+    elif step == "fix":
+        r = _run(state, e, "fix", deps)
+        _result_path(e.id, "fix").unlink(missing_ok=True)  # the next comment's fix must run, not resume
+        state.update(summary=r.get("summary"), comment=None, step="handoff")
+    elif step == "handoff":
+        try:
+            state["handoff_at"] = deps.handoff(REPOS[e.repo], state["pr"], state.get("summary") or "", entry=e.id)
+        except subprocess.CalledProcessError:
+            deps.notify("hand-off comment failed, retrying in 5 min")
+            deps.sleep(RETRY_SLEEP)
+            return state
+        state["step"] = "wait"
+    elif step == "wait":
+        try:
+            kind, body = deps.wait_for_pr(REPOS[e.repo], state["pr"], state["handoff_at"])
+        except RuntimeError as err:
+            _halt(state, deps, e, "stuck", f"can't read PR #{state['pr']}: {err}")
+        if kind == "merged":
+            _merged(state, e, deps)
+        elif kind == "closed":
+            _halt(state, deps, e, "stuck", f"{e.id} PR #{state['pr']} was closed without merging")
+        else:
+            state.update(step="fix", comment=body)
+    else:
+        _halt(state, deps, e, "stuck", f"{e.id}: unknown step {step!r}")
+    return state
+
+
+def tick(state, entries, deps):
+    """One unit of work. Returns the new state, or None to stop (exit code in state["exit"])."""
+    try:
+        return _tick(state, entries, deps)
+    except GuardTripped as err:
+        deps.notify(f"build-loop stopped: {err}")
+        code = 3
+    except _Stop as s:
+        code = s.code
+    state["exit"] = code
+    return None
+
+
+def loop(state, entries, deps, path):
+    if state.get("status") in ("needs-ryan", "stuck"):
+        if state.get("entry") and state.get("step"):
+            _result_path(state["entry"], state["step"]).unlink(missing_ok=True)
+        state["status"] = "running"
+    try:
+        while True:
+            new = tick(state, apply_splits(entries, state["splits"]), deps)
+            if new is None:
+                code = state.pop("exit")
+                save_state(path, state)
+                return code
+            state = new
+            save_state(path, state)
+    except KeyboardInterrupt:
+        save_state(path, state)
+        print("stopped (Ctrl-C); run again to resume")
+        return 130
+
+
+def dry_run(state, entries):
+    entries = apply_splits(entries, state["splits"])
+    if state["entry"] is None:
+        left = [e for e in entries if e.id not in state["done"]]
+        if not left:
+            print("next: none, roadmap complete")
+            return 0
+        e, step = left[0], "plan"
+    else:
+        e, step = next(x for x in entries if x.id == state["entry"]), state["step"]
+    ctx = _ctx(state, e)
+    print(f"next: {e.id} {step}")
+    print(f"worktree: {ctx['worktree']}")
+    print(f"command: {shlex.join(claude_cmd(step, ctx)) if step in STEPS + ['fix'] else 'none (' + step + ')'}")
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="run", usage="run [--dry-run] [--roadmap PATH]",
+                                 description="Drive headless Claude Code through the build-loop roadmap.")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="print the next entry, step, worktree and claude command, then exit without running anything")
+    ap.add_argument("--roadmap", type=Path, default=HERE / "roadmap.md", metavar="PATH")
+    args = ap.parse_args(argv)
+    state_path = DATA / "state.json"
+    state = load_state(state_path)
+    entries = parse_roadmap(args.roadmap.read_text())
+    if args.dry_run:
+        return dry_run(state, entries)
+    missing = [t for t in ("claude", "gh") if not shutil.which(t)]
+    if missing:
+        print(f"build-loop: {', '.join(missing)} not on PATH", file=sys.stderr)
+        return 2
+    DATA.mkdir(parents=True, exist_ok=True)
+    return loop(state, entries, default_deps(), state_path)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
