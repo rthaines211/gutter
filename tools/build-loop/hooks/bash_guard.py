@@ -214,19 +214,28 @@ def git_reason(sub):
 
 
 WT = re.compile(r"^(.*/\.build-loop/worktrees/[^/]+)")
+DATA_RE = re.compile(r"^(.*/\.build-loop)(/|$)")
 
 
 def escapes(cmd, cwd):
-    """True if a `..` path, resolved from the step's worktree, lands outside it (results/ and logs/ are fine).
-    ponytail: resolves from the hook's cwd, so `cd lib && cat ../../x` is judged from the root and may be refused."""
-    m = WT.match(cwd or "")
+    """With the step's cwd anywhere in the loop's data: True if a `..` path leaves the cwd's worktree
+    (results/ and logs/ are fine), if a path is built by expansion, or if a cd on the line moves the base.
+    ponytail: blunt (Ruling AA); `cd .. && ...` and `$X/a.txt` are refused there, rewrite them."""
+    m = DATA_RE.match(cwd or "")
     if not m:
         return False
-    root = m.group(1)
-    ok = re.compile(re.escape(root.rsplit("/worktrees/", 1)[0]) + r"/(results|logs)(/|$)")
-    for t in re.findall(r"[^\s'\"<>|;&()=]*\.\.[^\s'\"<>|;&()]*", cmd):
+    w = WT.match(cwd)
+    root = w.group(1) if w else None
+    ok = re.compile(re.escape(m.group(1)) + r"/(results|logs)(/|$)")
+    toks = re.findall(r"[^\s<>|;&()]+", collapse(cmd))  # quotes and backslashes gone: .\./ reads as ../
+    if any(re.search(r"[$`{]", t) and re.search(r"[./]", t) for t in toks):
+        return True
+    dots = [re.sub(r"^[A-Za-z_]\w*=", "", t) for t in toks if ".." in t]
+    if dots and any(t in ("cd", "pushd") for t in toks):
+        return True
+    for t in dots:
         q = os.path.normpath(os.path.join(cwd, os.path.expanduser(t)))
-        if q != root and not q.startswith(root + "/") and not ok.match(q):
+        if not (root and (q == root or q.startswith(root + "/")) or ok.match(q)):
             return True
     return False
 

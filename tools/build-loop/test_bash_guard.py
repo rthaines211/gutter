@@ -137,6 +137,15 @@ WT_DENY = [
     "echo x > ../../state.json", "cp /tmp/x ../../questions.md", "cd ../.. && cp /tmp/x state.json", "cd ../..",
     "cat x > lib/../../../context/a",
 ]
+DATA_DIR = "/Users/ryanhaines/Projects/.build-loop"
+CWD_DENY = [  # (cwd, command)
+    (DATA_DIR + "/results", "echo x > ../state.json"), (DATA_DIR + "/logs", "cp /tmp/x ../questions.md"),
+    (WT_CWD, "echo x > .\\./.\\./state.json"), (WT_CWD, 'echo x > "../.."/state.json'),
+    (WT_CWD, "d=.; echo x > $d.$d/$d.$d/state.json"), (WT_CWD, "echo x > .{.,x}/.{.,x}/state.json"),
+    (WT_CWD + "/lib/a", "cd " + WT_CWD + " && echo x > ../../state.json"),
+    (WT_CWD + "/lib/a/b", "cd ../../.. && echo x > ../../state.json"),
+]
+CWD_ALLOW = [(WT_CWD + "/lib", "ls ../test"), (DATA_DIR + "/results", "cat rebrand-plan.json")]
 WT_ALLOW = [
     "git log --oneline origin/main..HEAD", "cat ../../results/rebrand-plan.json", "ls lib/../test",
     "ls ../../logs/shots", "cd test && ls",
@@ -175,6 +184,14 @@ class BashGuardTests(unittest.TestCase):
         for c in WT_ALLOW:
             with self.subTest(c=c):
                 self.assertEqual(run(c, WT_CWD), 0)
+
+    def test_cwd_in_loop_data(self):
+        for cwd, c in CWD_DENY:
+            with self.subTest(cwd=cwd, c=c):
+                self.assertEqual(run(c, cwd), 2)
+        for cwd, c in CWD_ALLOW:
+            with self.subTest(cwd=cwd, c=c):
+                self.assertEqual(run(c, cwd), 0)
 
     def test_no_duplicate_cases(self):
         for cases in (DENY, ALLOW):
