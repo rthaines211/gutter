@@ -1,0 +1,2 @@
+Step: plan.
+Invoke the superpowers:writing-plans skill with the spec and the roadmap entry. Save the plan under docs/superpowers/plans/. Record Ryan's answers above in the plan's "Decisions" section. If the plan has more than 12 tasks, split the entry. In the gutter repo, edit tools/build-loop/roadmap.md in this same commit. In gutter-server, put the split in the result summary as: split: <id-a>, <id-b>. Commit the plan on the branch.

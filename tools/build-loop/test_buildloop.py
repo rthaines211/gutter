@@ -1,8 +1,12 @@
+import json
+import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
-from buildloop import parse_roadmap, load_state, save_state
+import buildloop
+from buildloop import parse_roadmap, load_state, save_state, run_step, render_prompt, STEPS
 
 ROADMAP = Path(__file__).parent / "roadmap.md"
 
@@ -32,6 +36,82 @@ class RoadmapStateTests(unittest.TestCase):
         self.assertEqual(s["step"], "build")
         self.assertEqual(s["splits"], {})
         self.assertFalse((Path(self.tmp) / "state.json.tmp").exists())
+
+
+FAKE = """#!{py}
+import json, re, sys
+mode = {mode!r}
+open({counter!r}, "a").write("x")
+prompt = sys.argv[sys.argv.index("-p") + 1]
+path = re.search(r"^RESULT_PATH: (.+)$", prompt, re.M).group(1)
+limited = mode == "limit-always" or (mode == "limit-once" and len(open({counter!r}).read()) == 1)
+if limited:
+    print("Claude usage limit reached. Your limit resets at 5pm")
+    sys.exit(1)
+if mode in ("done", "limit-once"):
+    json.dump(dict(status="done", summary="ok", question=None, pr=None), open(path, "w"))
+elif mode == "garbage":
+    open(path, "w").write("not json")
+print(json.dumps(dict(is_error=False, result="x")))
+"""
+
+
+class RunStepTests(unittest.TestCase):
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.tmp = Path(td.name)
+        p = mock.patch.object(buildloop, "BASE", self.tmp)
+        p.start()
+        self.addCleanup(p.stop)
+        self.counter = self.tmp / "calls"
+        self.ctx = dict(entry_id="rebrand", repo="gutter", repo_path="/r", worktree=str(self.tmp),
+                        branch="claude/rebrand", scope="s", done_when="d", spec_path="spec.md",
+                        roadmap_path="roadmap.md", result_path="", answers="none", pr=None,
+                        comment=None, log_dir="")
+
+    def fake(self, mode):
+        f = self.tmp / "claude"
+        f.write_text(FAKE.format(py=sys.executable, mode=mode, counter=str(self.counter)))
+        f.chmod(0o755)
+        return str(f)
+
+    def fake_calls(self):
+        return len(self.counter.read_text()) if self.counter.exists() else 0
+
+    def test_run_step_reads_result(self):
+        r = run_step("build", self.ctx, claude=self.fake("done"))
+        self.assertEqual(r["status"], "done")
+        self.assertTrue((self.tmp / "logs" / "rebrand-build-1.log").exists())
+
+    def test_usage_limit_retries_same_step(self):
+        slept = []
+        r = run_step("build", self.ctx, claude=self.fake("limit-once"), sleep=slept.append)
+        self.assertEqual(slept, [900])
+        self.assertEqual(r["status"], "done")
+        self.assertEqual(self.fake_calls(), 2)
+
+    def test_missing_result_reruns_then_stuck(self):
+        r = run_step("build", self.ctx, claude=self.fake("no-result"))
+        self.assertEqual(r["status"], "stuck")
+        self.assertEqual(self.fake_calls(), 2)
+
+    def test_unparseable_result_counts_as_missing(self):
+        r = run_step("build", self.ctx, claude=self.fake("garbage"))
+        self.assertEqual(r["status"], "stuck")
+        self.assertEqual(self.fake_calls(), 2)
+
+    def test_stale_result_deleted_first(self):
+        stale = self.tmp / "results" / "rebrand-build.json"
+        stale.parent.mkdir()
+        stale.write_text(json.dumps(dict(status="done", summary="stale", question=None, pr=None)))
+        r = run_step("build", self.ctx, claude=self.fake("no-result"))
+        self.assertEqual(r["status"], "stuck")
+
+    def test_render_prompt_fills_every_key(self):
+        for step in STEPS + ["fix"]:
+            self.assertNotIn("{", render_prompt(step, self.ctx).replace("{{", ""))
+        self.assertIn("RESULT_PATH:", render_prompt("build", self.ctx))
 
 
 if __name__ == "__main__":
