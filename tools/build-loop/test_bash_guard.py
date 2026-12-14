@@ -157,6 +157,7 @@ WT_ALLOW = [
     "ls ../../logs/shots", "cd test && ls",
 ]
 DENY += [
+    "git -C ~/Projects apply /tmp/p.patch", "git apply --unsafe-paths /tmp/p.patch",
     "git -C ~/Projects/.build-loop apply /tmp/p.patch", "git checkout-index --prefix=.git/hooks/ -a",
     "git checkout-index -a --prefix=/Users/ryanhaines/Projects/gutter/.git/hooks/", "git init --templ=/tmp/t x",
     "git clone --template=/tmp/t /tmp/r", "git -c init.templateDir=/tmp/t status", "git -c diff.external=sh diff",

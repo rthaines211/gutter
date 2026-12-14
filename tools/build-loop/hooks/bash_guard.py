@@ -187,7 +187,7 @@ GIT_READ = {"status", "log", "diff", "show", "rev-parse", "ls-files", "cat-file"
 GIT_ALLOWED = GIT_READ | {"merge-base", "check-ignore", "blame", "grep", "rev-list", "ls-tree", "describe", "shortlog",
                           "branch", "switch", "checkout", "restore", "reset", "add", "rm", "mv", "commit", "fetch",
                           "push", "pull", "merge", "rebase", "cherry-pick", "revert", "stash", "worktree", "config",
-                          "remote", "apply", "clean", "version", "help"}
+                          "remote", "clean", "version", "help"}  # no apply: a patch can target any path
 GIT_C_OK = re.compile(r"^(color\.|advice\.)|^(user\.name|user\.email|core\.quotepath)$")  # -c keys: deny by default
 
 
