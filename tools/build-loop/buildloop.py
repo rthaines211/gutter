@@ -22,6 +22,26 @@ HEADING = re.compile(r"^## \d+\.\s*(\S+)\s*$")
 KEY = re.compile(r"^(repo|requires|done when):\s*(.*)$")
 
 
+class GuardTripped(Exception):
+    pass
+
+
+def remote_head(repo_path, branch="main"):
+    out = subprocess.run(["git", "ls-remote", "origin", f"refs/heads/{branch}"], cwd=repo_path,
+                         capture_output=True, text=True, check=True).stdout.split()
+    return out[0] if out else ""
+
+
+def guard(before, after, step):
+    if before != after:
+        raise GuardTripped(f"default branch moved during {step}: {before[:8]} -> {after[:8]}")
+
+
+def notify(message):
+    esc = message.replace("\\", "\\\\").replace('"', '\\"')
+    subprocess.run(["osascript", "-e", f'display notification "{esc}" with title "SpinRack loop"'])
+
+
 @dataclass
 class Entry:
     id: str
@@ -108,7 +128,7 @@ def run_step(step, ctx, *, claude="claude", sleep=time.sleep):
     ctx = {**ctx, "result_path": str(result_path), "log_dir": str(log_dir)}
     prompt = render_prompt(step, ctx)
     cmd = [claude, "-p", prompt, "--output-format", "json", "--permission-mode", "auto",
-           "--settings", str(HERE / "settings.json"), "--model", MODEL, "--add-dir", ctx["worktree"]]
+           "--settings", str(HERE / "settings.json"), "--model", MODEL, "--add-dir", ctx["worktree"], "--add-dir", str(BASE)]
     result_path.unlink(missing_ok=True)
     n = runs = 0
     while True:

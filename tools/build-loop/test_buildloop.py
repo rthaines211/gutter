@@ -6,7 +6,7 @@ from unittest import mock
 from pathlib import Path
 
 import buildloop
-from buildloop import parse_roadmap, load_state, save_state, run_step, render_prompt, STEPS
+from buildloop import GuardTripped, guard, parse_roadmap, load_state, save_state, run_step, render_prompt, STEPS
 
 ROADMAP = Path(__file__).parent / "roadmap.md"
 
@@ -107,6 +107,19 @@ class RunStepTests(unittest.TestCase):
         stale.write_text(json.dumps(dict(status="done", summary="stale", question=None, pr=None)))
         r = run_step("build", self.ctx, claude=self.fake("no-result"))
         self.assertEqual(r["status"], "stuck")
+
+    def test_guard_halts_when_default_branch_moves(self):
+        guard("abc", "abc", "build")  # no raise
+        with self.assertRaises(GuardTripped):
+            guard("abc", "def", "build")
+
+    def test_command_adds_results_dir(self):
+        with mock.patch.object(buildloop.subprocess, "run") as run:
+            run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+            run_step("plan", self.ctx, claude="claude")
+        cmd = run.call_args_list[0].args[0]
+        self.assertEqual([cmd[i + 1] for i, a in enumerate(cmd) if a == "--add-dir"],
+                         [str(self.tmp), str(self.tmp)])
 
     def test_render_prompt_fills_every_key(self):
         for step in STEPS + ["fix"]:
