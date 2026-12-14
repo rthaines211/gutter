@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,6 +32,7 @@ import '../services/display_rect_calculator.dart';
 import '../services/page_transform_calculator.dart';
 import '../services/zoom_math.dart';
 import '../services/pan_sequence_controller.dart';
+import '../services/curl_geometry.dart';
 import '../widgets/volume_key_listener.dart';
 import '../config/app_theme.dart';
 import '../config/flavor.dart';
@@ -144,6 +146,10 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   bool _showToolbar = false;
   // Rightward travel of a drag that began on the left-edge exit strip.
   double _edgeDrag = 0;
+  // Curl mode's drag layer: what this drag does, set on its first move.
+  // delta 0 = ignored; advance = the steps' way (see [_planCurlDrag]).
+  ({int delta, bool advance, bool curl})? _curlDrag;
+  double _curlDragDx = 0;
   bool _showOnboarding = false;
   // Brief zone map on open (zonePeekProvider); taps pass through it.
   bool _peekZones = false;
@@ -1365,15 +1371,8 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   /// Returns false when there was no page to turn to.
   bool _turnPage(int delta, ReaderSettings settings) {
     _noteReaderActivity();
-    if (!_pageController.hasClients) return false;
-    final current = _pageController.page?.round() ?? 0;
-    final target = current + delta;
-    final pageCount =
-        ref.read(readerProvider(_readerKey)).value?.info?.pageCount ?? 0;
-    final hasSeriesContext =
-        ref.read(readerProvider(_readerKey)).value?.hasSeriesContext == true;
-    final maxTarget = hasSeriesContext ? pageCount : pageCount - 1;
-    if (target < 0 || target > maxTarget) return false;
+    final target = _turnTarget(delta);
+    if (target == null) return false;
 
     if (settings.pageAnimation == 'fade') {
       _pageReaderKey.currentState?.fadeToPage(target);
@@ -1394,6 +1393,19 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       );
     }
     return true;
+  }
+
+  /// The page [delta] turns to; null past either end (the end card counts).
+  int? _turnTarget(int delta) {
+    if (!_pageController.hasClients) return null;
+    final current = _pageController.page?.round() ?? 0;
+    final target = current + delta;
+    final pageCount =
+        ref.read(readerProvider(_readerKey)).value?.info?.pageCount ?? 0;
+    final hasSeriesContext =
+        ref.read(readerProvider(_readerKey)).value?.hasSeriesContext == true;
+    final maxTarget = hasSeriesContext ? pageCount : pageCount - 1;
+    return target < 0 || target > maxTarget ? null : target;
   }
 
   /// Turn to the previous page in reading order and land on its last step.
@@ -1807,6 +1819,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     if (!_panController.hasMultipleSteps) return;
 
     final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
+    if (settings.pageAnimation == 'curl') return; // the curl drag layer owns it
     final isRtl = settings.readingDirection == 'rtl';
 
     // Map physical edge to logical advance/retreat. RTL inverts.
@@ -1828,6 +1841,72 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       } else if (result == PanResult.sequenceStart) {
         _turnPageBack(isRtl ? 1 : -1, settings);
       }
+    }
+  }
+
+  void _onCurlDragUpdate(DragUpdateDetails d, Size size) {
+    _curlDragDx += d.delta.dx;
+    final dy = d.localPosition.dy - size.height / 2;
+    final plan = _curlDrag;
+    if (plan == null) {
+      if (_curlDragDx != 0) _curlDrag = _planCurlDrag(dy);
+    } else if (plan.curl) {
+      _pageReaderKey.currentState?.updateCurl(_curlDragDx, dy: dy);
+    }
+  }
+
+  /// Decided once per drag, on its first move. A guided-zoom step page
+  /// moves a step first (as `_handleOverscroll` does in the other modes);
+  /// only the boundary step, or a page with one step, curls.
+  ({int delta, bool advance, bool curl}) _planCurlDrag(double dy) {
+    const ignore = (delta: 0, advance: false, curl: false);
+    final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
+    final rtl = settings.readingDirection == 'rtl';
+    // The page the finger pulls in, as the PageView has it (reversed in RTL),
+    // so the curl grows with the finger (CurlGeometry).
+    final delta = (_curlDragDx < 0) != rtl ? 1 : -1;
+    // The steps go the way the tap that reaches that page goes:
+    // _handleVolumeUp/_handleVolumeDown, mirrored in RTL.
+    final advance = (delta == 1) != rtl;
+    final reader = _pageReaderKey.currentState;
+    if (reader == null || reader.isCurling) return ignore;
+    if (advance ? !_panController.atLastStep : !_panController.atFirstStep) {
+      return (delta: delta, advance: advance, curl: false);
+    }
+    // Back on page 0, or forward past the last page with no end card.
+    if (_turnTarget(delta) == null) return ignore;
+    _noteReaderActivity();
+    if (!advance) _landAtEnd = true; // as _turnPageBack
+    reader.beginCurl(delta > 0 ? CurlDirection.forward : CurlDirection.back, dy: dy);
+    return (delta: delta, advance: advance, curl: true);
+  }
+
+  Future<void> _onCurlDragEnd(DragEndDetails d, Size size) async {
+    final plan = _curlDrag;
+    final dx = _curlDragDx;
+    _curlDrag = null;
+    _curlDragDx = 0;
+    if (plan == null || plan.delta == 0) return;
+    if (!plan.curl) {
+      final r = plan.advance ? _panController.advance() : _panController.retreat();
+      if (r == PanResult.viewportChanged) _animateTo(_panController.currentTransform);
+      return;
+    }
+    final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
+    final v = d.primaryVelocity ?? 0;
+    final geo = CurlGeometry(
+      size: size,
+      rtl: settings.readingDirection == 'rtl',
+      direction: plan.delta > 0 ? CurlDirection.forward : CurlDirection.back,
+    );
+    final complete = geo.shouldComplete(geo.progressForDrag(dx), v);
+    final turned = await _pageReaderKey.currentState?.endCurl(v) ?? false;
+    if (turned || !mounted) return;
+    _landAtEnd = false;
+    // The curl never ran (no snapshot, or back to a page never shown): a
+    // drag that would have turned still turns, by the programmatic path.
+    if (complete) {
+      plan.advance ? _turnPage(plan.delta, settings) : _turnPageBack(plan.delta, settings);
     }
   }
 
@@ -2502,6 +2581,35 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
             onOverscroll: _handleOverscroll,
             allowPan: () => _userZoomed,
             endCardBuilder: _buildEndCardBuilder(readerState),
+          ),
+
+        // Curl mode: a horizontal drag anywhere follows the finger (or moves
+        // a guided-zoom step). Below the edge-exit strip, which wins; taps
+        // and vertical swipes are not claimed.
+        if (settings.pageAnimation == 'curl' &&
+            settings.readingMode == 'page' &&
+            !settings.zoomLock)
+          Positioned.fill(
+            child: LayoutBuilder(
+              builder: (context, box) => ListenableBuilder(
+                // A pinch off the step hands one-finger drags back to the pan.
+                listenable: _transformController,
+                builder: (context, _) => _userZoomed
+                    ? const SizedBox()
+                    : GestureDetector(
+                        key: const Key('reader.curlDrag'),
+                        behavior: HitTestBehavior.translucent,
+                        // From the touch point, so the curl starts under the finger.
+                        dragStartBehavior: DragStartBehavior.down,
+                        onHorizontalDragStart: (_) {
+                          _curlDrag = null;
+                          _curlDragDx = 0;
+                        },
+                        onHorizontalDragUpdate: (d) => _onCurlDragUpdate(d, box.biggest),
+                        onHorizontalDragEnd: (d) => _onCurlDragEnd(d, box.biggest),
+                      ),
+              ),
+            ),
           ),
 
         // Bubble or panel zoom pop-out and the panel dim; rebuilt whenever

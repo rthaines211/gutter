@@ -1,0 +1,180 @@
+import 'dart:io';
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:comic_reader_app/screens/reader_screen.dart';
+import 'package:comic_reader_app/widgets/reader_toolbar.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fake_comic_server.dart';
+import 'harness.dart';
+
+/// Curl mode's finger-following drag layer (`reader.curlDrag`).
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory env;
+  late FakeComicServer server;
+
+  setUpAll(() async => env = await initReaderTestEnv());
+  useComicServer(
+    () => FakeComicServer()..comics['c1'] = List.filled(4, portraitPage),
+    (s) => server = s,
+    () => server,
+  );
+
+  final overlay = find.byKey(const Key('reader.curlOverlay'));
+  const width = 800.0;
+
+  int pageOnScreen(WidgetTester tester) {
+    for (final e in find
+        .descendant(
+            of: find.byType(PageView), matching: find.byType(CachedNetworkImage))
+        .evaluate()) {
+      if (tester.getRect(find.byWidget(e.widget)).contains(const Offset(400, 300))) {
+        final url = (e.widget as CachedNetworkImage).imageUrl;
+        return int.parse(RegExp(r'pages/(\d+)').firstMatch(url)!.group(1)!);
+      }
+    }
+    fail('no page covers the centre');
+  }
+
+  Future<ReaderHarness> open(WidgetTester tester, {String fit = 'fitHeight'}) async {
+    server.settings = {'page_fit': fit, 'page_animation': 'curl'};
+    final h = await pumpReader(tester, server: server, tempDir: env);
+    await settleUntil(tester, () => pageReady(tester));
+    await settleImages(tester, rounds: 5);
+    return h;
+  }
+
+  /// A finger drag in many small moves, with real time between them so the
+  /// curl's snapshot can land mid-drag.
+  /// True when the curl overlay was up before the finger lifted.
+  Future<bool> drag(WidgetTester tester, Offset from, double dx,
+      {int steps = 12, Duration step = const Duration(milliseconds: 40)}) async {
+    final g = await tester.startGesture(from);
+    var curled = false;
+    for (var i = 1; i <= steps; i++) {
+      await g.moveTo(from + Offset(dx * i / steps, 0));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(step);
+      curled |= overlay.evaluate().isNotEmpty;
+    }
+    await g.up();
+    return curled;
+  }
+
+  testWidgets('the drag layer is built only in curl mode', (tester) async {
+    server.settings = {'page_fit': 'fitHeight', 'page_animation': 'slide'};
+    await pumpReader(tester, server: server, tempDir: env);
+    await settleImages(tester);
+    expect(find.byKey(const Key('reader.curlDrag')), findsNothing);
+    await disposeReader(tester);
+  });
+
+  testWidgets('drag past halfway turns, short drag springs back', (tester) async {
+    final h = await open(tester);
+    expect(find.byKey(const Key('reader.curlDrag')), findsOneWidget);
+    expect(await drag(tester, const Offset(700, 300), -0.6 * width), isTrue,
+        reason: 'the curl follows the finger');
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 1);
+    expect(pageOnScreen(tester), 1);
+    expect(overlay, findsNothing);
+
+    // Slow and short: no fling, under halfway.
+    await drag(tester, const Offset(700, 300), -0.2 * width,
+        step: const Duration(milliseconds: 120));
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 1);
+    expect(pageOnScreen(tester), 1);
+    expect(overlay, findsNothing);
+    await disposeReader(tester);
+  });
+
+  testWidgets('a drag back curls to the previous page', (tester) async {
+    final h = await open(tester);
+    await drag(tester, const Offset(700, 300), -0.6 * width);
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 1);
+    await drag(tester, const Offset(100, 300), 0.6 * width);
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 0);
+    expect(pageOnScreen(tester), 0);
+    expect(overlay, findsNothing);
+    await disposeReader(tester);
+  });
+
+  testWidgets('a drag back to a page never shown still turns (slides)', (tester) async {
+    server.settings = {'page_fit': 'fitHeight', 'page_animation': 'curl'};
+    final h = await pumpReader(tester, server: server, tempDir: env, initialPage: 2);
+    await settleUntil(tester, () => pageReady(tester));
+    await drag(tester, const Offset(100, 300), 0.6 * width);
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 1);
+    expect(pageOnScreen(tester), 1);
+    await disposeReader(tester);
+  });
+
+  testWidgets('RTL: a drag right curls to the next index', (tester) async {
+    server.settings = {
+      'page_fit': 'fitHeight',
+      'page_animation': 'curl',
+      'reading_direction': 'rtl',
+    };
+    final h = await pumpReader(tester, server: server, tempDir: env);
+    await settleUntil(tester, () => pageReady(tester));
+    expect(await drag(tester, const Offset(100, 300), 0.6 * width), isTrue);
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 1);
+    expect(pageOnScreen(tester), 1);
+    await disposeReader(tester);
+  });
+
+  testWidgets('back curl on page 0 does nothing', (tester) async {
+    final h = await open(tester);
+    await drag(tester, const Offset(100, 300), 0.6 * width);
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 0);
+    expect(pageOnScreen(tester), 0);
+    expect(overlay, findsNothing);
+    expect(find.byType(ReaderScreen), findsOneWidget);
+    await disposeReader(tester);
+  });
+
+  // fitScreen zooms a portrait page on the landscape surface: several steps.
+  testWidgets('on a step page a drag moves a step first', (tester) async {
+    final h = await open(tester, fit: 'fitScreen');
+    expect(await drag(tester, const Offset(700, 300), -0.6 * width), isFalse,
+        reason: 'a step moved, no curl');
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 0);
+    var curled = false;
+    for (var i = 0; i < 12 && h.stateOf(tester).currentPage == 0; i++) {
+      curled = await drag(tester, const Offset(700, 300), -0.6 * width);
+      await settleImages(tester); // past any 420 ms turn this drag started
+    }
+    expect(h.stateOf(tester).currentPage, 1);
+    expect(curled, isTrue, reason: 'the last step turns with a finger curl');
+    expect(pageOnScreen(tester), 1);
+    await disposeReader(tester);
+  });
+
+  testWidgets('edge-exit strip still leaves the reader', (tester) async {
+    await open(tester);
+    await tester.dragFrom(const Offset(10, 300), const Offset(120, 0));
+    await settleImages(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(ReaderScreen), findsNothing);
+    await disposeReader(tester);
+  });
+
+  testWidgets('swipe up still shows chrome', (tester) async {
+    await open(tester);
+    await tester.timedDragFrom(
+        const Offset(400, 450), const Offset(0, -150), const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 260));
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byType(ReaderTopBar), findsOneWidget);
+    await disposeReader(tester);
+  });
+}
