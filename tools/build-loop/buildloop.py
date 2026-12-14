@@ -151,7 +151,7 @@ def parse_roadmap(text):
 
 def load_state(path):
     state = {"entry": None, "step": None, "attempts": {}, "pr": None, "handoff_at": None, "done": [],
-             "splits": {}, "status": "running"}
+             "splits": {}, "status": "running", "verified": {}}
     if Path(path).exists():
         state.update(json.loads(Path(path).read_text()))
     if not isinstance(state["attempts"], dict):  # older state files kept an unused int here
@@ -185,6 +185,13 @@ def _is_error(stdout):
         return bool(json.loads(stdout).get("is_error"))
     except (ValueError, AttributeError):
         return False
+
+
+def _sha(path):
+    try:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    except OSError:
+        return None
 
 
 def _result_path(eid, step):
@@ -487,7 +494,8 @@ def _run(state, e, step, deps):
     """One claude step inside the guard; returns a done result or stops."""
     path = _result_path(e.id, step)
     r = _read_result(path)
-    if not (r and r["status"] == "done"):
+    # resume only from a result this loop checked: not one a killed step, or a forged write, left behind
+    if not (r and r["status"] == "done" and state["verified"].get(path.name) == _sha(path)):
         before = {repo: deps.remote_head(repo) for repo in REPOS}  # both: macos-target builds from both repos
         files_before = fingerprint(path)
         t0 = time.monotonic()
@@ -503,6 +511,8 @@ def _run(state, e, step, deps):
         except BaseException:
             path.unlink(missing_ok=True)  # never resume a step whose after-checks didn't pass
             raise
+        if path.exists():
+            state["verified"][path.name] = _sha(path)
     if r["status"] == "needs-ryan":
         state["status"] = "needs-ryan"
         deps.ask(e.id, r.get("question") or r.get("summary") or "", str(DATA / "questions.md"))

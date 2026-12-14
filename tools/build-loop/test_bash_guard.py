@@ -157,12 +157,13 @@ WT_ALLOW = [
     "ls ../../logs/shots", "cd test && ls",
 ]
 DENY += [
-    "cp /tmp/x ~/Projects/gutter/.git/hooks/pre-commit", "chmod +x ~/Projects/gutter/.git/hooks/pre-commit.sample",
+    "cd ~/Projects/gutter/.git && cp /tmp/x hooks/pre-commit", "pushd ~/Projects/gutter/.git; ln -s /tmp/x hooks/pre-push",
+    "rm -rf ~/Projects/gutter/.git", "cp /tmp/x ~/Projects/gutter/.git/hooks/pre-commit", "chmod +x ~/Projects/gutter/.git/hooks/pre-commit.sample",
     "time cd ~/Projects/.build-loop", "nice cd ~/Projects/.build-loop", "env X=1 nice cd ~/Projects/.build-loop/context",
     "echo x > ~/project{s/.bui,x}ld-loop/state.json", "cat ~/p*/.b*/state.json", "cat ~/Projects/[.]b*/state.json",
     "CDPATH=/x cd y",
 ]
-ALLOW += ["grep -rn x lib/*.dart", "ls ~/Projects/.build-loop/logs/shots/rebrand"]
+ALLOW += ["cat .gitignore", "ls ~/Projects/gutter/.git", "cp .gitignore /tmp/x", "grep -rn x lib/*.dart", "ls ~/Projects/.build-loop/logs/shots/rebrand"]
 
 
 def run(cmd, cwd=None):

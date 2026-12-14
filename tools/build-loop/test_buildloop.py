@@ -431,7 +431,8 @@ class LoopTests(LoopBase):
 
     def test_resume_uses_existing_result(self):
         self.write_result("server-admin-api", "build", {"status": "done", "summary": "ok", "question": None, "pr": None})
-        self.state.update(entry="server-admin-api", step="build")
+        p = buildloop._result_path("server-admin-api", "build")  # verified by an earlier run of the loop
+        self.state.update(entry="server-admin-api", step="build", verified={p.name: buildloop._sha(p)})
         self.run_loop(entries=self.entries[:1])
         self.assertNotIn("build", self.calls("run_step"))
 
@@ -870,6 +871,11 @@ class FinalFixTests(LoopBase):  # final fix wave: B, I1, I2, M1, M3, M4 and the 
             return real(step, ctx)
         self.deps.run_step = forge
         self.assertEqual(self.run_loop(entries=self.entries[:1]), 3)
+
+    def test_unverified_done_result_reruns(self):  # a killed step's or forged result is not resumed
+        self.write_result("server-admin-api", "plan", {"status": "done", "summary": "", "question": None, "pr": None})
+        self.run_loop(entries=self.entries[:1])
+        self.assertEqual(self.calls("run_step")[0], "plan")
 
     def test_step_start_and_end_lines(self):  # M4
         err = io.StringIO()

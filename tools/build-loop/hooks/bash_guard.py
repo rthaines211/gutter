@@ -271,6 +271,8 @@ def reason(cmd, cwd=None):
     words0 = {a[0].rsplit("/", 1)[-1] for a in cmds + raw_cmds if a}
     if GIT_FILES.search(path) and (WRITE_WORDS.search(cmd) or words0 - READ_CMDS):
         return "git config files are read-only"
+    if re.search(r"(^|[\s/=])\.git(/|\s|$)", path) and words0 - READ_CMDS - {"git"}:  # cd .git && cp x hooks/y
+        return "only reads and git itself may name a .git folder"
     for a in cmds + raw_cmds:  # no cd/pushd into the loop's data, except the step's own work dirs
         # cd anywhere in the command, not just first: time cd, nice cd, env X=1 cd
         if any(t in ("cd", "pushd") and any(".build-loop" in norm(u) and not re.search(
