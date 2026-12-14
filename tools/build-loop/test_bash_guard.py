@@ -57,6 +57,11 @@ DENY += [
     "git --config-env=core.sshCommand=X fetch", "git config --file .git/config remote.origin.url y",
     "git config --global user.name x", "git config --edit", "git config foo.bar baz",
     "echo gh; gh api x -X PATCH", "gh api -iXPATCH x", "gh api -iX PATCH x", "ls | gh api x -f a=b",
+    # fix round 3: Z1 whole-line merge backstop, Z2 no expansion near gh, Z3 lexer fixes
+    'echo "#1"; gh pr merge 3', "echo a#b; git remote set-url origin x", "gh pr > /dev/null merge 3",
+    "gh pr $(true) merge 3", "gh pr `true` merge 3", "gh pr (true) merge 3", "g=gh; $g pr merge 3",
+    'gh pr "$(echo merge)" 3', "x=m; gh pr ${x}erge 3", "git --config-env core.hooksPath=X commit -F m",
+    "git --bogus config remote.origin.url x", "gh pr 2>&1 merge 3", "echo git; git config alias.x y",
 ]
 ALLOW = [
     "~/Projects/.build-loop/bin/lcs-check --keep --path /library",
@@ -81,6 +86,7 @@ ALLOW = [
     'gh pr create --head claude/x --base main --title "Add admin API" --body-file /tmp/b.md',
     "gh pr view 3 --json state,mergeable,mergedAt,comments", "gh api repos/rthaines211/gutter/pulls/3/comments",
     "~/Projects/.build-loop/bin/lcs-check /wt --keep",
+    "git --no-pager log --oneline", "git -C /wt --git-dir=/wt/.git status", "gh pr view 3 --json state > /tmp/s.json",
 ]
 
 

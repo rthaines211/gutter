@@ -26,7 +26,11 @@ GH_DENY = re.compile(r"\bgh\s+(repo\s+(edit|delete|rename)|ruleset|release|secre
 GIT_CONFIG_KEY = re.compile(r"^(remote|url|alias|include|includeif|credential)\.|pushurl|insteadof"
                             r"|^core\.(hookspath|sshcommand|fsmonitor|pager)$")
 GIT_CONFIG_READ = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l", "--show-origin"}
-GIT_GLOBAL_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
+GIT_GLOBAL_WITH_VALUE = {"-C", "-c", "--config-env", "--attr-source", "--namespace", "--git-dir", "--work-tree",
+                         "--exec-path", "--super-prefix"}
+GIT_GLOBAL_FLAGS = {"-p", "--paginate", "-P", "--no-pager", "--bare", "--no-replace-objects", "--literal-pathspecs",
+                    "--glob-pathspecs", "--noglob-pathspecs", "--icase-pathspecs", "--no-optional-locks", "--no-advice",
+                    "--version", "--help", "-h", "--html-path", "--man-path", "--info-path"}
 GIT_FILES = re.compile(r"\.gitconfig|\.config/git|\.git/config")
 
 
@@ -80,21 +84,26 @@ def simple_commands(cmd):
     for line in cmd.replace("\\\n", "").split("\n"):
         lex = shlex.shlex(collapse(line), posix=True, punctuation_chars=SEPS)
         lex.whitespace_split = True
-        cur = []
+        lex.commenters = ""  # a # is just a character; the shell rarely treats it as a comment mid-word
+        cur, redirect = [], False
         for tok in lex:
-            if tok and all(c in SEPS for c in tok):
-                out.append(cur)
-                cur = []
+            if redirect:  # the redirect's target: drop it, the command goes on
+                redirect = False
+            elif tok and all(c in SEPS for c in tok):
+                if re.fullmatch(r"&?[<>]+&?", tok):  # < > >> >& &> << <<< and 2> (the 2 stays, harmless)
+                    redirect = True
+                else:
+                    out.append(cur)
+                    cur = []
             else:
                 cur.append(tok)
         out.append(cur)
     return [c for c in out if c]
 
 
-def _from(argv, name):
-    """argv from the first entry whose basename is name (so /usr/bin/gh and `env X=1 gh` count), else None."""
-    i = next((i for i, t in enumerate(argv) if t.rsplit("/", 1)[-1] == name), None)
-    return None if i is None else argv[i:]
+def _subs(argv, name):
+    """argv from every entry whose basename is name (so /usr/bin/gh, `env X=1 gh` and `echo git; git` all count)."""
+    return [argv[i:] for i, t in enumerate(argv) if t.rsplit("/", 1)[-1] == name]
 
 
 def gh_api_writes(rest):
@@ -151,7 +160,12 @@ def git_reason(sub):
         key = nxt if t in ("-c", "--config-env") else t[len("--config-env="):] if t.startswith("--config-env=") else None
         if key is not None and GIT_CONFIG_KEY.search(key.split("=", 1)[0].lower()):
             return "git -c of remotes/urls/aliases/includes/hooks/credentials is not allowed"
-        j += 2 if t in GIT_GLOBAL_WITH_VALUE else 1
+        if t in GIT_GLOBAL_WITH_VALUE:
+            j += 2
+        elif t in GIT_GLOBAL_FLAGS or t.split("=", 1)[0] in GIT_GLOBAL_WITH_VALUE and "=" in t:
+            j += 1
+        else:
+            return f"unknown git option {t}"
     cmd = sub[j:]
     if cmd[:1] == ["config"]:  # deny by default: reads, and setting user.name/user.email, only
         args = cmd[1:]
@@ -182,12 +196,20 @@ def reason(cmd):
         return "git config files are read-only"
     if re.search(r"gh_token|github_token|api\.github\.com", low):
         return "no direct GitHub API access"
+    flat = collapse(cmd)
+    if re.search(r"\bgh\b", flat.lower()):
+        if "$" in flat or "`" in flat:
+            return "no shell expansion in a line that runs gh"
+        # whole-line backstop: separators, substitutions and redirects can't hide a merge
+        line = re.sub(r"(?<!\S)(--head|-H)[ =]claude/[A-Za-z0-9._/-]+(?=\s|$)", "", flat).lower()
+        if re.search(r"\bmerge\b|mergepullrequest|enablepullrequestautomerge|--auto", line):
+            return "merging is not allowed"
     for argv in cmds:  # gh and git rules run on each simple command on its own
         for name, check in (("gh", gh_reason), ("git", git_reason)):
-            sub = _from(argv, name)
-            why = sub and check(sub)
-            if why:
-                return why
+            for sub in _subs(argv, name):
+                why = check(sub)
+                if why:
+                    return why
     if any(s in path for s in SELF):
         return "the loop's own files are off limits"
     if "lcs.haineshome.org" in low or ":8081" in low:
