@@ -197,6 +197,8 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   /// jumpToEnd because fade lands 300ms later and none lands synchronously.
   bool _landAtEnd = false;
   final GlobalKey<PageReaderState> _pageReaderKey = GlobalKey<PageReaderState>();
+  // True while PageReader runs a curl: the panel pop-out and dim step aside.
+  final _curling = ValueNotifier<bool>(false);
 
   late ReadingSessionTracker _sessionTracker;
   late ReaderScreenController _screenController;
@@ -514,6 +516,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       }
     }
     _transformController.dispose();
+    _curling.dispose();
     _panAnim.dispose();
     _overlayAnim.dispose();
     _prefetcher?.dispose();
@@ -2567,6 +2570,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
             onCurlTurned: () {
               if (settings.pageSound) PageSound.play();
             },
+            curling: _curling,
             onPageChanged: (page) {
               ref.read(readerProvider(_readerKey).notifier).goToPage(page);
               _countTurn(page);
@@ -2648,8 +2652,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         // the pan step or transform changes.
         ListenableBuilder(
           // the transform too: a pinch off the step hides the pop-out
-          listenable: Listenable.merge([_panController, _transformController]),
-          builder: (context, _) => Stack(
+          // and the curl: the sheet curls from the last step, under these.
+          listenable: Listenable.merge([_panController, _transformController, _curling]),
+          builder: (context, _) => _curling.value ? const SizedBox.shrink() : Stack(
             children: [
               _buildPanelDim(readerState.currentPage, settings),
               _buildBubbleOverlay(readerState.currentPage, settings) ??

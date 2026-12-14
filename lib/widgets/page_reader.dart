@@ -65,6 +65,10 @@ class PageReader extends StatefulWidget {
   /// Fires once each time a curl turns the page (not on a spring-back).
   final VoidCallback? onCurlTurned;
 
+  /// Set true while a curl runs (prep included), false after. Owned by the
+  /// caller, which hides what it floats over the page (panel pop-outs).
+  final ValueNotifier<bool>? curling;
+
   /// Painted behind the pages, so curl snapshots are opaque. Match the
   /// reader's background.
   final Color background;
@@ -113,6 +117,7 @@ class PageReader extends StatefulWidget {
     this.readyPages = const {},
     this.pageAnimation = 'slide',
     this.onCurlTurned,
+    this.curling,
     this.background = Colors.black,
     this.endCardBuilder,
     this.onTransformEnd,
@@ -138,8 +143,23 @@ class PageReaderState extends State<PageReader>
 
   AnimationController? _curlController; // value = curl progress, 0 flat, 1 gone
   _Curl? _curl;
-  bool _curlBusy = false; // from the first request to the end, prep included
-  bool get isCurling => _curlBusy;
+  bool _busy = false; // from the first request to the end, prep included
+  bool get isCurling => _busy;
+  bool get _curlBusy => _busy;
+  set _curlBusy(bool v) {
+    _busy = v;
+    final n = widget.curling;
+    if (n == null || n.value == v) return;
+    // Mid-build (a drop from didUpdateWidget, say) a listener elsewhere in
+    // the tree can't be marked dirty: tell it after the frame.
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) n.value = _busy;
+      });
+    } else {
+      n.value = v;
+    }
+  }
   // endCurl called before the overlay was ready: applied once it is.
   double? _pendingVelocity;
   Completer<bool>? _pendingEnd;
