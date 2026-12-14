@@ -167,12 +167,12 @@ def _ts(iso):
     return datetime.fromisoformat(iso.replace("Z", "+00:00"))
 
 
-def _gh_json(cmd):
-    return json.loads(subprocess.run(cmd, cwd="/", capture_output=True, text=True, check=True).stdout)
+def _gh_json(cmd, timeout):
+    return json.loads(subprocess.run(cmd, cwd="/", capture_output=True, text=True, check=True, timeout=timeout).stdout)
 
 
-def pr_snapshot(repo, pr, *, gh="gh"):
-    return _gh_json([gh, "pr", "view", str(pr), "--repo", repo, "--json", "state,comments,reviews,mergedAt"])
+def pr_snapshot(repo, pr, *, gh="gh", timeout=60):
+    return _gh_json([gh, "pr", "view", str(pr), "--repo", repo, "--json", "state,comments,reviews,mergedAt"], timeout)
 
 
 def new_comments(snap, since_iso):
@@ -190,18 +190,18 @@ def new_comments(snap, since_iso):
 def handoff(repo, pr, summary, *, gh="gh", entry=""):
     body = (f"{MARK}\n**Ready for you.** What to test:\n{summary}\n\n"
             "Merge when happy; the loop starts the next entry after the merge.")
-    subprocess.run([gh, "pr", "comment", str(pr), "--repo", repo, "--body", body], cwd="/", check=True)
+    subprocess.run([gh, "pr", "comment", str(pr), "--repo", repo, "--body", body], cwd="/", check=True, timeout=60)
     notify(f"{entry} ready, PR #{pr}")
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def wait_for_pr(repo, pr, since_iso, *, gh="gh", sleep=time.sleep, interval=300):
+def wait_for_pr(repo, pr, since_iso, *, gh="gh", sleep=time.sleep, interval=300, timeout=60):
     fails = 0
     while True:
         try:
-            snap = pr_snapshot(repo, pr, gh=gh)
+            snap = pr_snapshot(repo, pr, gh=gh, timeout=timeout)
             fails = 0
-        except (subprocess.CalledProcessError, OSError, ValueError):
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError, ValueError):
             fails += 1
             if fails >= 12:
                 raise RuntimeError(f"cannot read {repo}#{pr} after 12 tries")
@@ -227,17 +227,25 @@ def _parsed_questions():
     except OSError:
         return []
     out = []
-    for m in re.finditer(r"^## Q(\d+) \((.*?)\)\n(.*?)(?=^## Q\d+ \(|\Z)", text, re.M | re.S):
-        q, _, a = m.group(3).partition("Answer:")
-        out.append((int(m.group(1)), m.group(2), q.strip(), a.strip()))
+    # questions are written "> "-quoted, so a question can't contain a header or an Answer: line
+    for m in re.finditer(r"^## Q(\d+) \((.*?)\)[ \t]*$(.*?)(?=^## Q\d+ \(|\Z)", text, re.M | re.S):
+        body = m.group(3)
+        a = re.search(r"^Answer:[ \t]*$", body, re.M)
+        q = body[:a.start()] if a else body
+        q = "\n".join(l[2:] if l.startswith("> ") else l.lstrip(">") for l in q.strip().splitlines() if l.startswith(">"))
+        out.append((int(m.group(1)), m.group(2), q, body[a.end():].strip() if a else ""))
     return out
 
 
-def ask(entry_id, question, where):
+def ask(entry_id, question, where="questions.md"):
     n = max((q[0] for q in _parsed_questions()), default=0) + 1
     DATA.mkdir(parents=True, exist_ok=True)
-    with _questions().open("a") as f:
-        f.write(f"## Q{n} ({entry_id})\n{question}\n\nAnswer:\n\n")
+    quoted = "\n".join(">" + (" " + l if l else "") for l in question.splitlines())
+    with _questions().open("a+") as f:
+        f.seek(0)
+        text = f.read()
+        lead = "\n" if text and not text.endswith("\n") else ""
+        f.write(f"{lead}## Q{n} ({entry_id})\n{quoted}\nAnswer:\n\n")
     notify(f"{entry_id} has a question, see {where}")
     return n
 
@@ -247,12 +255,12 @@ def answers_for(entry_id):
     return "\n\n".join(got) or "none yet"
 
 
-def requires_met(refs, *, gh="gh"):
+def requires_met(refs, *, gh="gh", timeout=60):
     for ref in refs:
-        repo, num = ref.rsplit("#", 1)
         try:
-            if pr_snapshot(repo, num, gh=gh).get("state") != "MERGED":
+            repo, num = ref.rsplit("#", 1)
+            if pr_snapshot(repo, int(num), gh=gh, timeout=timeout).get("state") != "MERGED":
                 return False
-        except (subprocess.CalledProcessError, OSError, ValueError):
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError, ValueError):
             return False
     return True

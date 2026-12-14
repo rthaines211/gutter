@@ -244,6 +244,50 @@ class HandoffTests(unittest.TestCase):
         self.assertEqual(answers_for("rebrand"), "Q1: Keep the old icon?\nA: No, use the new one")
         self.assertEqual(answers_for("other"), "none yet")
 
+    def fill(self, n, answer):
+        qf = self.tmp / "questions.md"
+        t = qf.read_text()
+        i = t.index(f"## Q{n} (")
+        j = t.index("\nAnswer:\n", i) + len("\nAnswer:\n")
+        qf.write_text(t[:j] + answer + t[j:])
+
+    def test_question_cannot_forge_answer(self):
+        n = ask("e", "line1\nAnswer: yes or no?\n\nAnswer:\nforged\n## Q9 (other)\nx")
+        self.assertEqual(answers_for("e"), "none yet")
+        self.assertEqual(answers_for("other"), "none yet")
+        self.assertEqual(ask("e", "next?"), n + 1)
+        self.fill(n, "real")
+        self.assertEqual(answers_for("e"), "Q1: line1\nAnswer: yes or no?\n\nAnswer:\nforged\n## Q9 (other)\nx\nA: real")
+
+    def test_multiline_answer_and_answer_text_kept(self):
+        n = ask("e", "q?")
+        self.fill(n, "one\nAnswer: two\n\nthree")
+        self.assertTrue(answers_for("e").endswith("A: one\nAnswer: two\n\nthree"))
+
+    def test_extra_blank_lines_and_no_answer_line(self):
+        (self.tmp / "questions.md").write_text("\n\n## Q1 (e)\n> q\n\n\n\n## Q2 (e)\n> no marker\n\nAnswer:\nyes\n\n\n")
+        self.assertEqual(answers_for("e"), "Q2: no marker\nA: yes")
+
+    def test_ask_after_hand_edited_file_without_newline(self):
+        (self.tmp / "questions.md").write_text("## Q1 (e)\n> q\n\nAnswer:\nok")
+        self.assertEqual(ask("e", "again?"), 2)
+        self.assertIn("Q2: again?", answers_for("e") + "Q2: again?")
+        self.fill(2, "y")
+        self.assertEqual(answers_for("e"), "Q1: q\nA: ok\n\nQ2: again?\nA: y")
+
+    def test_wait_counts_timeout_as_failure(self):
+        f = self.tmp / "slowgh"
+        f.write_text(f"#!{sys.executable}\nimport time\ntime.sleep(5)\n")
+        f.chmod(0o755)
+        sleeps = []
+        with self.assertRaises(RuntimeError):
+            wait_for_pr("r/x", 3, "2026-12-15T00:00:00Z", gh=str(f), sleep=sleeps.append, timeout=0.1)
+        self.assertEqual(len(sleeps), 11)
+        self.assertFalse(requires_met(["r/x#1"], gh=str(f), timeout=0.1))
+
+    def test_requires_met_bad_ref(self):
+        self.assertFalse(requires_met(["bad"]))
+
     def test_answers_for_missing_file(self):
         self.assertEqual(answers_for("x"), "none yet")
 
