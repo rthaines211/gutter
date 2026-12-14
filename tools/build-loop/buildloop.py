@@ -381,8 +381,11 @@ def write_context(spec, roadmap):
     (_context_dir() / "spec.md").write_text(spec)
     (_context_dir() / "roadmap.md").write_text(roadmap)
     DATA.joinpath("bin").mkdir(parents=True, exist_ok=True)  # the hook blocks tools/build-loop, so steps run this copy
-    shutil.copy(HERE / "lcs-check", _lcs_check())
-    _lcs_check().chmod(0o755)
+    tmp = _lcs_check().with_name(f".lcs-check.{os.getpid()}")  # replace, never write through a planted symlink
+    tmp.unlink(missing_ok=True)
+    shutil.copy(HERE / "lcs-check", tmp)
+    tmp.chmod(0o755)
+    os.replace(tmp, _lcs_check())
 
 
 def _ctx(state, e):

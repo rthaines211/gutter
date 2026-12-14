@@ -23,6 +23,8 @@ fi
 
 TMP=$(mktemp -d); PID=""; OK=0
 cleanup() {
+  rc=$?
+  [ "$rc" != 0 ] && [ -f "$TMP/server.log" ] && { echo "--- server.log (last 30 lines)" >&2; tail -30 "$TMP/server.log" >&2; }
   if [ "$KEEP" = 1 ] && [ "$OK" = 1 ]; then return; fi
   [ -n "$PID" ] && kill "$PID" 2>/dev/null && wait "$PID" 2>/dev/null
   rm -rf "$TMP"
@@ -50,19 +52,20 @@ YAML
 grep -q '^port: 8081$' "$TMP/config.yaml" && { echo "lcs-check: port 8081 is off limits" >&2; exit 2; }
 
 URL="http://127.0.0.1:$PORT"
-get() { curl -s -o "$2" -w '%{http_code}' -u "x:$PW" "$URL$1"; }  # get <path> <outfile>
+get() { curl -s -m 10 -o "$2" -w '%{http_code}' -u "x:$PW" "$URL$1"; }  # get <path> <outfile>
 js() { python3 -c "import sys,json; d=json.load(open(sys.argv[1])); $2" "$1"; }
 
-( cd "$TMP" && exec ./lcs -config "$TMP/config.yaml" ) > "$TMP/server.log" 2>&1 &
+( cd "$TMP" && exec env -i HOME="$HOME" PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" ./lcs -config "$TMP/config.yaml" ) > "$TMP/server.log" 2>&1 &
 PID=$!
 
 up=0
 for _ in $(seq 30); do
-  [ "$(curl -s -o /dev/null -w '%{http_code}' "$URL/healthz")" = 200 ] && { up=1; break; }
+  [ "$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$URL/healthz")" = 200 ] && { up=1; break; }
   kill -0 "$PID" 2>/dev/null || break
   sleep 1
 done
-[ "$up" = 1 ] || { echo "lcs-check: server did not answer /healthz in 30s" >&2; tail -20 "$TMP/server.log" >&2; exit 1; }
+[ "$up" = 1 ] || { echo "lcs-check: server did not answer /healthz in 30s" >&2; exit 1; }
+kill -0 "$PID" 2>/dev/null || { echo "lcs-check: port taken (our server is not running)" >&2; exit 1; }
 
 done_scan=0
 for _ in $(seq 1200); do  # 20 min

@@ -563,6 +563,16 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(f.read_text(), (buildloop.HERE / "lcs-check").read_text())
         self.assertEqual(self.ctxs[0]["lcs_check"], str(f))
 
+    def test_install_replaces_planted_symlink(self):  # T2
+        target = self.tmp / "other"
+        target.write_text("keep")
+        (self.tmp / "bin").mkdir()
+        (self.tmp / "bin" / "lcs-check").symlink_to(target)
+        self.run_loop(entries=self.entries[:1])
+        f = self.tmp / "bin" / "lcs-check"
+        self.assertFalse(f.is_symlink())
+        self.assertEqual(target.read_text(), "keep")
+
     def test_roadmap_reread_between_entries(self):  # P2
         later = self.entries[:1] + [Entry("added", "gutter", [], "s", "d")]
         self.fake_wait([("merged", None), ("merged", None)])

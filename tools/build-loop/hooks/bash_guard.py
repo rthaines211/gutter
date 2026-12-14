@@ -46,8 +46,13 @@ def push_allowed(cmd):
     return bool(REFSPEC.match(rest[1]))
 
 
+BIN_OK = re.compile(r"^\S*/\.build-loop/bin/lcs-check( [^;&|<>`$\n]*)?$")
+
+
 def reason(cmd):
     low = cmd.lower()
+    if ".build-loop/bin" in cmd and not BIN_OK.match(cmd.strip()):
+        return "only running DATA/bin/lcs-check is allowed there"
     if re.search(r"\bpush\b", cmd, re.I) and not push_allowed(cmd.strip()):
         return "only `git push origin claude/<branch>` may mention push"
     if re.search(r"\bgit\s+config\b", low) and re.search(r"alias|pushurl|url\.|insteadof", low):

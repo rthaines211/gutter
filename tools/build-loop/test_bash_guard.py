@@ -25,7 +25,13 @@ DENY = [
     "echo x >> ~/Projects/.build-loop/state.json", "echo x > ~/Projects/.build-loop/context/spec.md", "cd ~/Mounts/Media && rm x", "rm -rf ~/mounts/Media/x",
     'git commit -m "push the button"', "GIT_DIR=x git push origin claude/a", "git push origin claude/a; ls", "rm -rf ~/Mounts/Media/x", "echo hi > ~/Mounts/Media/a",
 ]
+DENY += [
+    "echo x > ~/Projects/.build-loop/bin/lcs-check", "ln -sf x ~/Projects/.build-loop/bin/lcs-check",
+    "cp a ~/Projects/.build-loop/bin/lcs-check", "~/Projects/.build-loop/bin/lcs-check --keep; rm -rf x",
+]
 ALLOW = [
+    "~/Projects/.build-loop/bin/lcs-check --keep --path /library",
+    "/Users/ryanhaines/Projects/.build-loop/bin/lcs-check /wt",
     "git push -u origin claude/rebrand", "git push origin HEAD:claude/rebrand",
     "git push --force-with-lease origin claude/rebrand", "git status",
     "gh pr create --base main --head claude/rebrand", "gh pr view 3 --json state", "ls ~/Mounts/Media/comics",
