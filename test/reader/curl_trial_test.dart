@@ -107,6 +107,26 @@ void main() {
     await disposeReader(tester);
   });
 
+  testWidgets('zoom and curl trials end on the same open: one sheet', (tester) async {
+    server.settings = {'page_fit': 'fitHeight', 'page_animation': 'curl', 'zoom_mode': 'panels'};
+    final h = await pumpReader(tester,
+        server: server,
+        tempDir: env,
+        extraPrefs: {
+          'zoom_trial_comics': ['x', 'y', 'z'],
+          curlTrialKey: ['a'],
+        },
+        extraOverrides: [proStoreProvider.overrideWithValue(FakeProStore())]);
+    await settleImages(tester);
+    expect(animOf(tester, h), 'slide');
+    expect(find.text('SpinRack Pro'), findsOneWidget, reason: 'the zoom sheet only');
+    expect(find.textContaining(zoomTrialOver), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('curl_trial_offer_shown'), isNot(true),
+        reason: 'the curl offer is still due');
+    await disposeReader(tester);
+  });
+
   testWidgets('no auto-enable', (tester) async {
     server.settings = {'page_fit': 'fitHeight', 'page_animation': 'slide'};
     final h = await open(tester, {});

@@ -199,6 +199,8 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   final GlobalKey<PageReaderState> _pageReaderKey = GlobalKey<PageReaderState>();
   // True while PageReader runs a curl: the panel pop-out and dim step aside.
   final _curling = ValueNotifier<bool>(false);
+  // The zoom trial's Pro sheet showed in this open (see the settings listener).
+  bool _zoomSheetShown = false;
 
   late ReadingSessionTracker _sessionTracker;
   late ReaderScreenController _screenController;
@@ -412,6 +414,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
             // The offer is due at the end of the last free issue; this is
             // the fallback when that issue wasn't finished.
             if (takeZoomTrialOffer(prefs)) {
+              _zoomSheetShown = true;
               showProSheet(context, reason: zoomTrialOver);
             } else {
               _clipHint(zoomTrialOver);
@@ -437,7 +440,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
             if (!mounted) return;
             final now = ref.read(settingsProvider).value ?? b;
             ref.read(settingsProvider.notifier).save(now.copyWith(pageAnimation: 'slide'));
-            if (takeCurlTrialOffer(prefs)) {
+            // One Pro sheet per open: after the zoom one, a note (and the
+            // curl offer stays due).
+            if (!_zoomSheetShown && takeCurlTrialOffer(prefs)) {
               showProSheet(context, reason: curlTrialOver);
             } else {
               _clipHint(curlTrialOver);
