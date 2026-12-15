@@ -4,6 +4,7 @@ import AppKit
 /// (gutter-server's macapp). The database isn't copied: the new server rescans.
 struct LCSMigration {
     static let flagKey = "migratedFromLCS"
+    static let pendingKey = "lcsFolderPending"
     static let oldKeychainService = "com.ryanhaines.gutter.server"
     static let oldBundleID = "com.ryanhaines.gutter.server"
 
@@ -37,27 +38,51 @@ struct LCSMigration {
     @MainActor
     static func run(supervisor: ServerSupervisor, defaults: UserDefaults, dirs: [URL],
                     oldPassword: () -> String?, confirmQuitLCS: () -> Bool) {
-        guard !defaults.bool(forKey: flagKey) else { return }
         let hasFolders = !(supervisor.status()["folders"] as? [Any] ?? []).isEmpty
+        if defaults.bool(forKey: flagKey) {
+            // Later launches retry only an offline old folder, never port or password.
+            guard defaults.bool(forKey: pendingKey) else { return }
+            if !hasFolders, let old = findOldInstall(in: dirs) {
+                importFolder(from: old, into: supervisor, defaults: defaults)
+            } else {
+                defaults.set(false, forKey: pendingKey)
+            }
+            return
+        }
         guard !hasFolders, let old = findOldInstall(in: dirs) else {
             defaults.set(true, forKey: flagKey)
             return
         }
         guard confirmQuitLCS() else { return }
 
-        // An unresolvable bookmark (moved folder, foreign format) imports port and password only.
-        if let bm = try? Data(contentsOf: old.appendingPathComponent("folder.bookmark")) {
-            var stale = false
-            if let url = try? URL(resolvingBookmarkData: bm, options: .withoutUI, bookmarkDataIsStale: &stale) {
-                try? supervisor.addFolder(url)
-            }
-        }
+        importFolder(from: old, into: supervisor, defaults: defaults)
         if let cfg = try? String(contentsOf: old.appendingPathComponent("config.yaml"), encoding: .utf8),
            let p = port(fromConfig: cfg) {
             supervisor.setPort(p)
         }
         if let pw = oldPassword(), !pw.isEmpty { supervisor.setPassword(pw) }
         defaults.set(true, forKey: flagKey)
+    }
+
+    /// Never mounts (launch must not block on a share). A bookmark that still names a path
+    /// is an offline folder: `pendingKey` stays set so the next launch retries it.
+    /// No bookmark, or one with no path, imports nothing and clears it.
+    @MainActor
+    private static func importFolder(from old: URL, into supervisor: ServerSupervisor, defaults: UserDefaults) {
+        var pending = false
+        if let bm = try? Data(contentsOf: old.appendingPathComponent("folder.bookmark")) {
+            var stale = false
+            if let url = try? URL(resolvingBookmarkData: bm, options: [.withoutUI, .withoutMounting],
+                                  bookmarkDataIsStale: &stale) {
+                do { try supervisor.addFolder(url) } catch { NSLog("LCS import: could not add \(url.path): \(error)") }
+            } else if let path = URL.resourceValues(forKeys: [.pathKey], fromBookmarkData: bm)?.path {
+                NSLog("LCS import: \(path) is offline; will retry on next launch")
+                pending = true
+            } else {
+                NSLog("LCS import: old folder bookmark is unreadable; folder not imported")
+            }
+        }
+        defaults.set(pending, forKey: pendingKey)
     }
 
     /// True when LCS isn't running or the user quit it; false for "Not Now".

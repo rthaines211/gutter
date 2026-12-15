@@ -99,6 +99,35 @@ final class LCSMigrationTests: XCTestCase {
         XCTAssertFalse(defaults.bool(forKey: LCSMigration.flagKey))
     }
 
+    func testNoOldInstallSetsFlag() throws {
+        let s = make()
+        LCSMigration.run(supervisor: s, defaults: defaults, dirs: [try dir("empty")], oldPassword: { "pw" }, confirmQuitLCS: { true })
+        XCTAssertTrue(defaults.bool(forKey: LCSMigration.flagKey))
+        XCTAssertEqual(s.status()["password"] as? String, "")
+    }
+
+    func testOfflineFolderRetriedOnLaterLaunch() throws {
+        let (old, comics) = try oldInstall()
+        try FileManager.default.removeItem(at: comics) // like an unmounted share: path known, won't resolve
+        let s = make()
+        LCSMigration.run(supervisor: s, defaults: defaults, dirs: [old], oldPassword: { "pw" }, confirmQuitLCS: { true })
+        XCTAssertTrue(folders(s).isEmpty)
+        XCTAssertEqual(s.status()["port"] as? Int, 9191)
+        XCTAssertEqual(s.status()["password"] as? String, "pw")
+        XCTAssertTrue(defaults.bool(forKey: LCSMigration.flagKey))
+        XCTAssertTrue(defaults.bool(forKey: LCSMigration.pendingKey))
+
+        // Next launch, the share is back; port and password are not re-imported.
+        try FileManager.default.createDirectory(at: comics, withIntermediateDirectories: true)
+        s.setPort(9300)
+        LCSMigration.run(supervisor: s, defaults: defaults, dirs: [old], oldPassword: { "other" },
+                         confirmQuitLCS: { XCTFail("no prompt on retry"); return false })
+        XCTAssertEqual(folders(s), [comics.resolvingSymlinksInPath().path])
+        XCTAssertEqual(s.status()["port"] as? Int, 9300)
+        XCTAssertEqual(s.status()["password"] as? String, "pw")
+        XCTAssertFalse(defaults.bool(forKey: LCSMigration.pendingKey))
+    }
+
     func testUnresolvableBookmarkImportsPortAndPassword() throws {
         let old = try dir("old")
         try Data("not a bookmark".utf8).write(to: old.appendingPathComponent("folder.bookmark"))
@@ -109,5 +138,6 @@ final class LCSMigrationTests: XCTestCase {
         XCTAssertEqual(s.status()["port"] as? Int, 9191)
         XCTAssertEqual(s.status()["password"] as? String, "pw")
         XCTAssertTrue(defaults.bool(forKey: LCSMigration.flagKey))
+        XCTAssertFalse(defaults.bool(forKey: LCSMigration.pendingKey), "no path: nothing to retry")
     }
 }
