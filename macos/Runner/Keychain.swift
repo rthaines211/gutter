@@ -20,13 +20,14 @@ enum Keychain {
         return String(data: d, encoding: .utf8)
     }
 
-    /// nil or empty deletes the item.
-    static func setPassword(_ value: String?, service: String) {
+    /// nil or empty deletes the item. Returns false if the keychain refused the write.
+    @discardableResult
+    static func setPassword(_ value: String?, service: String) -> Bool {
         SecItemDelete(base(service) as CFDictionary)
-        guard let v = value, !v.isEmpty else { return }
+        guard let v = value, !v.isEmpty else { return true }
         var q = base(service)
         q[kSecValueData as String] = Data(v.utf8)
-        SecItemAdd(q as CFDictionary, nil)
+        return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
     }
 
     static func newPassword() -> String {

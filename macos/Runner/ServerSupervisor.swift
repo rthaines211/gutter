@@ -123,14 +123,22 @@ final class ServerSupervisor {
 
     func setPassword(_ s: String) {
         guard !s.isEmpty else { return }
-        Keychain.setPassword(s, service: keychainService)
-        password = s
+        savePassword(s)
         settingChanged()
     }
 
     func setLaunchAtLogin(_ on: Bool) throws {
         defer { changed() }
         try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+    }
+
+    /// The helper still gets the password this session; a failed save is logged so a
+    /// password that changes on the next launch can be traced.
+    private func savePassword(_ s: String) {
+        password = s
+        if !Keychain.setPassword(s, service: keychainService) {
+            note("could not save the server password to the keychain")
+        }
     }
 
     private func folderListChanged() {
@@ -169,10 +177,7 @@ final class ServerSupervisor {
         guard let exe = helperURL else {
             state = .stopped; detail = "Helper missing from the app bundle."; return
         }
-        if password == nil {
-            password = Keychain.newPassword()
-            Keychain.setPassword(password, service: keychainService)
-        }
+        if password == nil { savePassword(Keychain.newPassword()) }
         do {
             for u in folderURLs { if u.startAccessingSecurityScopedResource() { scoped.append(u) } }
             // The helper can't use our app-scoped bookmarks; plain bookmarks made
@@ -199,6 +204,7 @@ final class ServerSupervisor {
             var env = ProcessInfo.processInfo.environment
             env["GUTTER_PASSWORD"] = password ?? ""
             pr.environment = env
+            rotateLog()
             let log = try openLog()
             pr.standardOutput = log
             pr.standardError = log
@@ -247,8 +253,10 @@ final class ServerSupervisor {
         let deadline = Date().addingTimeInterval(3)
         while p.isRunning && Date() < deadline { usleep(50_000) }
         if p.isRunning {
-            kill(p.processIdentifier, SIGKILL) // still unreaped, so the pid is still ours
-            p.waitUntilExit()
+            // isRunning is still true, so Foundation hasn't reaped it and the pid should still be ours.
+            kill(p.processIdentifier, SIGKILL)
+            // Not waitUntilExit: it spins the run loop and channel calls could re-enter here.
+            while p.isRunning { usleep(10_000) }
         }
         note("helper stopped")
     }
@@ -392,14 +400,18 @@ final class ServerSupervisor {
 
     // MARK: log
 
-    /// helper.log gets the helper's stdout/stderr plus "[app]" lifecycle lines; rotated at 5 MB.
-    private func openLog() throws -> FileHandle {
+    /// helper.log at 5 MB becomes helper.log.1. Only called in launch() before spawning,
+    /// never while a helper holds the file open.
+    private func rotateLog() {
         let fm = FileManager.default
-        if let size = try? fm.attributesOfItem(atPath: logURL.path)[.size] as? Int, size > 5_000_000 {
-            let old = support.appendingPathComponent("helper.log.1")
-            try? fm.removeItem(at: old)
-            try? fm.moveItem(at: logURL, to: old)
-        }
+        guard let size = try? fm.attributesOfItem(atPath: logURL.path)[.size] as? Int, size > 5_000_000 else { return }
+        let old = support.appendingPathComponent("helper.log.1")
+        try? fm.removeItem(at: old)
+        try? fm.moveItem(at: logURL, to: old)
+    }
+
+    /// helper.log gets the helper's stdout/stderr plus "[app]" lifecycle lines.
+    private func openLog() throws -> FileHandle {
         // O_APPEND: the helper and the app both write here; plain offsets would clobber each other.
         let fd = open(logURL.path, O_WRONLY | O_APPEND | O_CREAT, 0o644)
         guard fd >= 0 else { throw CocoaError(.fileWriteUnknown) }
