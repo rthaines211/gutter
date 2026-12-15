@@ -7,6 +7,7 @@ import '../config/flavor.dart';
 import '../config/scheme.dart';
 import '../providers/accent_provider.dart';
 import '../providers/collection_provider.dart';
+import '../providers/connectivity_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/mac_server_provider.dart';
 import '../providers/navigation_provider.dart';
@@ -39,15 +40,16 @@ class DesktopSidebar extends ConsumerWidget {
     (dest: NavDestination.arcs, icon: Icons.account_tree_rounded, label: 'Arcs'),
     (dest: NavDestination.creators, icon: Icons.people_alt_outlined, label: 'Creators'),
     (dest: NavDestination.queues, icon: Icons.playlist_play_rounded, label: 'Queues'),
-    (dest: NavDestination.downloads, icon: Icons.download_rounded, label: 'Downloads'),
-    (dest: NavDestination.stats, icon: Icons.bar_chart_rounded, label: 'Stats'),
-    (dest: NavDestination.settings, icon: Icons.settings_rounded, label: 'Settings'),
   ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(navigationProvider);
-    final hidden = ref.watch(hiddenDestinationsProvider);
+    final online = ref.watch(connectivityProvider);
+    final hidden = {
+      ...ref.watch(hiddenDestinationsProvider),
+      if (!online) ...onlineOnlyDestinations,
+    };
     final features = ref.watch(libraryFeaturesProvider);
     final accent = ref.watch(accentProvider).value ?? AppTheme.accent;
     final reviewCount = ref.watch(reviewCountProvider);
@@ -63,6 +65,16 @@ class DesktopSidebar extends ConsumerWidget {
       HapticFeedback.selectionClick();
       ref.read(navigationProvider.notifier).go(d);
     }
+
+    Widget navRow(({NavDestination dest, IconData icon, String label}) r) =>
+        _NavRow(
+          icon: r.icon,
+          label: r.label,
+          active: current == r.dest,
+          accent: accent,
+          badge: r.dest == NavDestination.review ? reviewCount : 0,
+          onTap: () => go(r.dest),
+        );
 
     return Container(
       width: 232,
@@ -92,17 +104,12 @@ class DesktopSidebar extends ConsumerWidget {
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               children: [
+                for (final r in _rows.take(2))
+                  if (!hidden.contains(r.dest)) navRow(r),
+                const SizedBox(height: 16),
                 const _GroupHeader('Library'),
-                for (final r in _rows)
-                  if (!hidden.contains(r.dest))
-                    _NavRow(
-                      icon: r.icon,
-                      label: r.label,
-                      active: current == r.dest,
-                      accent: accent,
-                      badge: r.dest == NavDestination.review ? reviewCount : 0,
-                      onTap: () => go(r.dest),
-                    ),
+                for (final r in _rows.skip(2))
+                  if (!hidden.contains(r.dest)) navRow(r),
                 if (collections.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   const _GroupHeader('Collections'),

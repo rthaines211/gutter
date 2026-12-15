@@ -172,14 +172,17 @@ class AppShell extends ConsumerWidget {
   }
 
   Widget _buildDesktop(BuildContext context, WidgetRef ref) {
+    // Same three slots as _buildTablet, so the screens' Expanded keeps its
+    // index (and every screen its state) across a resize or a sidebar toggle.
+    final visible = ref.watch(sidebarVisibleProvider);
     return Scaffold(
       backgroundColor: context.scheme.bg,
       body: Row(
         children: [
-          if (ref.watch(sidebarVisibleProvider)) ...[
-            const DesktopSidebar(),
-            Container(width: 0.5, color: context.scheme.hair),
-          ],
+          visible ? const DesktopSidebar() : const SizedBox.shrink(),
+          visible
+              ? Container(width: 0.5, color: context.scheme.hair)
+              : const SizedBox.shrink(),
           Expanded(child: _screens(context, ref)),
         ],
       ),

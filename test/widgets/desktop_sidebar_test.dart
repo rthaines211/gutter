@@ -1,4 +1,13 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:comic_reader_app/providers/connectivity_provider.dart';
+import 'package:comic_reader_app/services/app_logger.dart';
+import 'package:comic_reader_app/widgets/app_shell.dart';
+import 'package:comic_reader_app/screens/library_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -50,12 +59,14 @@ Series _series(String id) => Series.fromJson({
 
 final _now = DateTime(2026);
 
-/// A tiny host that swaps the sidebar for the rail below the desktop width,
-/// as AppShell does, so resizing can be tested without the whole shell.
+/// The real AppShell with the sidebar's data faked.
 Widget _host(SharedPreferences prefs,
-    {bool custom = true, NavDestination nav = NavDestination.read}) {
+    {bool custom = true,
+    bool online = true,
+    NavDestination nav = NavDestination.read}) {
   return ProviderScope(
     overrides: [
+      connectivityProvider.overrideWith(() => _Online(online)),
       sharedPrefsProvider.overrideWithValue(prefs),
       issueCoverPathsProvider.overrideWith((ref) => Stream.value(const {})),
       isCustomSourceProvider.overrideWithValue(custom),
@@ -78,19 +89,15 @@ Widget _host(SharedPreferences prefs,
             )
           ]),
     ],
-    child: MaterialApp(
-      home: Scaffold(
-        body: Consumer(
-          builder: (context, ref, _) => Row(children: [
-            if (MediaQuery.sizeOf(context).width < 900)
-              const IconRail()
-            else if (ref.watch(sidebarVisibleProvider))
-              const DesktopSidebar(),
-          ]),
-        ),
-      ),
-    ),
+    child: const MaterialApp(home: AppShell()),
   );
+}
+
+class _Online extends ConnectivityNotifier {
+  final bool online;
+  _Online(this.online);
+  @override
+  bool build() => online;
 }
 
 class _Collections extends CollectionsNotifier {
@@ -100,23 +107,58 @@ class _Collections extends CollectionsNotifier {
       ];
 }
 
+/// Runs [body], then unmounts the shell and drains its timers inside the
+/// test body: the real screens schedule connection-check and shimmer timers,
+/// and the pending-timer check runs before tearDown.
+void shellTest(String name, Future<void> Function(WidgetTester) body) =>
+    testWidgets(name, (t) async {
+      await body(t);
+      await t.pumpWidget(const SizedBox());
+      await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 1)));
+      await t.pump();
+      await t.pump(const Duration(seconds: 31));
+    });
+
 void main() {
   setUp(() => isMac = true);
   tearDown(() => isMac = false);
 
   Future<void> pump(WidgetTester t,
-      {bool custom = true, NavDestination nav = NavDestination.read}) async {
+      {bool custom = true,
+      bool online = true,
+      NavDestination nav = NavDestination.read}) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
+    await AppLogger.init(logDirFactory: () async => null);
+    final tmp = (await t.runAsync(
+        () => Directory.systemTemp.createTemp('sidebar_test_')))!;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (call) async => tmp.path,
+    );
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+      (call) async => call.method == 'readAll' ? <String, String>{} : null,
+    );
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'), null);
+      messenger.setMockMethodCallHandler(
+          const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+          null);
+    });
     t.view.physicalSize = const Size(1280, 800);
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.reset);
-    await t.pumpWidget(_host(prefs, custom: custom, nav: nav));
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    await t.pumpWidget(_host(prefs, custom: custom, nav: nav, online: online));
     await t.pump();
     await t.pump();
   }
 
-  testWidgets('shows sidebar rows', (t) async {
+  shellTest('shows sidebar rows', (t) async {
     await pump(t);
     for (final s in [
       'Home',
@@ -134,7 +176,7 @@ void main() {
     }
   });
 
-  testWidgets('komga source hides LCS rows', (t) async {
+  shellTest('komga source hides LCS rows', (t) async {
     await pump(t, custom: false);
     for (final s in ['Inbox', 'Arcs', 'Creators']) {
       expect(find.text(s), findsNothing, reason: s);
@@ -142,7 +184,7 @@ void main() {
     expect(find.text('Series'), findsOneWidget);
   });
 
-  testWidgets('tapping a collection opens Series filtered', (t) async {
+  shellTest('tapping a collection opens Series filtered', (t) async {
     await pump(t);
     final c = ProviderScope.containerOf(t.element(find.byType(DesktopSidebar)));
     c.read(librarySmartFilterProvider.notifier).select(4);
@@ -153,7 +195,7 @@ void main() {
     expect(c.read(librarySmartFilterProvider), 'all');
   });
 
-  testWidgets('footer opens Servers', (t) async {
+  shellTest('footer opens Servers', (t) async {
     await pump(t);
     await t.tap(find.text('This Mac'));
     await t.pump();
@@ -161,7 +203,7 @@ void main() {
     expect(find.byType(ServersScreen), findsOneWidget);
   });
 
-  testWidgets('resizing keeps destination', (t) async {
+  shellTest('resizing keeps destination', (t) async {
     await pump(t, nav: NavDestination.arcs);
     expect(find.byType(DesktopSidebar), findsOneWidget);
     t.view.physicalSize = const Size(800, 800);
@@ -173,14 +215,50 @@ void main() {
     t.view.physicalSize = const Size(1280, 800);
     await t.pump();
     expect(find.byType(DesktopSidebar), findsOneWidget);
+    expect(c.read(navigationProvider), NavDestination.arcs);
   });
 
-  testWidgets('toggle hides the sidebar', (t) async {
-    await pump(t);
+  shellTest('toggle hides the sidebar and keeps the destination', (t) async {
+    await pump(t, nav: NavDestination.arcs);
     final c = ProviderScope.containerOf(t.element(find.byType(DesktopSidebar)));
     expect(c.read(sidebarVisibleProvider), isTrue);
     c.read(sidebarVisibleProvider.notifier).toggle();
     await t.pump();
     expect(find.byType(DesktopSidebar), findsNothing);
+    expect(c.read(navigationProvider), NavDestination.arcs);
+  });
+
+  shellTest('screens keep their state across a resize with the sidebar hidden',
+      (t) async {
+    await pump(t);
+    final c = ProviderScope.containerOf(t.element(find.byType(DesktopSidebar)));
+    c.read(sidebarVisibleProvider.notifier).toggle();
+    await t.pump();
+    final before = t.element(find.byType(IndexedStack).first);
+    final screenBefore = t.state(find.byType(LibraryScreen, skipOffstage: false));
+    t.view.physicalSize = const Size(800, 800);
+    await t.pump();
+    expect(find.byType(IconRail), findsOneWidget);
+    expect(t.element(find.byType(IndexedStack).first), same(before));
+    expect(t.state(find.byType(LibraryScreen, skipOffstage: false)),
+        same(screenBefore));
+    t.view.physicalSize = const Size(1280, 800);
+    await t.pump();
+    expect(t.element(find.byType(IndexedStack).first), same(before));
+  });
+
+  shellTest('offline hides the online-only rows', (t) async {
+    await pump(t, online: false);
+    for (final s in ['Inbox', 'Creators']) {
+      expect(find.text(s), findsNothing, reason: s);
+    }
+    expect(find.text('Series'), findsOneWidget);
+  });
+
+  shellTest('no Downloads, Stats or Settings rows', (t) async {
+    await pump(t);
+    for (final s in ['Downloads', 'Stats', 'Settings']) {
+      expect(find.text(s), findsNothing, reason: s);
+    }
   });
 }

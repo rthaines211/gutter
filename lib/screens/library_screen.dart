@@ -112,17 +112,25 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     _searchController.text = ref.read(libraryFilterProvider).query;
     // Offline, open on "On iPad" (when on All); back online, return to All —
     // unless the reader picked another view meanwhile.
-    ref.listenManual<bool>(connectivityProvider, (_, online) {
-      final status = ref.read(libraryFilterProvider).status;
-      final filters = ref.read(libraryFilterProvider.notifier);
-      if (!online && status == 'all') {
-        _autoOnDevice = true;
-        filters.setStatus('on_device');
-      } else if (online && _autoOnDevice) {
-        _autoOnDevice = false;
-        if (status == 'on_device') filters.setStatus('all');
-      }
-    }, fireImmediately: true);
+    ref.listenManual<bool>(
+        connectivityProvider, (_, online) => _onConnectivity(online));
+    // The first value is applied after this frame: setting a provider while
+    // the tree builds (initState) asserts.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _onConnectivity(ref.read(connectivityProvider));
+    });
+  }
+
+  void _onConnectivity(bool online) {
+    final status = ref.read(libraryFilterProvider).status;
+    final filters = ref.read(libraryFilterProvider.notifier);
+    if (!online && status == 'all') {
+      _autoOnDevice = true;
+      filters.setStatus('on_device');
+    } else if (online && _autoOnDevice) {
+      _autoOnDevice = false;
+      if (status == 'on_device') filters.setStatus('all');
+    }
   }
 
   bool _autoOnDevice = false;
