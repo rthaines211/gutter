@@ -115,6 +115,23 @@ void main() {
     expect(c.read(activeSourceProvider).baseUrl, '');
   });
 
+  test('a second consumer of the client does not steal updates', () async {
+    final c = await _container(statusMap(), defaultSource: _local(18081, 'old'));
+    await _settle(c);
+    expect(c.read(macServerClientProvider),
+        same(c.read(macServerClientProvider)));
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(
+          MethodCall('status', statusMap(port: 18083, password: 'later'))),
+      (_) {},
+    );
+    await _settle(c);
+    expect(c.read(macServerProvider)?.port, 18083);
+    expect(c.read(activeSourceProvider).password, 'later');
+  });
+
   test('is null off macOS', () async {
     isMac = false;
     final c = await _container(statusMap());

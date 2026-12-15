@@ -77,6 +77,12 @@ class MacServer {
   /// Every status the Swift side pushes (state, folders, scan progress).
   Stream<MacServerStatus> get changes => _changes.stream;
 
+  /// Releases the channel's one handler; the instance is unusable after.
+  void dispose() {
+    _channel.setMethodCallHandler(null);
+    _changes.close();
+  }
+
   Future<MacServerStatus> status() async =>
       MacServerStatus.fromMap(await _channel.invokeMethod('status') as Map);
 
