@@ -22,6 +22,14 @@ flutter pub get
 flutter run
 ```
 
+On a Mac, `make mac` builds `build/macos/Build/Products/Release/SpinRack.app`,
+which bundles and runs its own Gutter server. The build needs Go and a clone of
+[gutter-server](https://github.com/rthaines211/gutter-server) at
+`~/Projects/gutter-server` (or set `GUTTER_SERVER_DIR`); it builds that repo's
+`origin/main` (or `GUTTER_SERVER_REF`). With Xcode 27, use
+`FLUTTER_XCODE_ARCHS=arm64 make mac` (see CLAUDE.md). Check the bundled server with
+`macos/scripts/check-helper.sh build/macos/Build/Products/Release/SpinRack.app`.
+
 Personal build settings (device IDs, a default server) can go in an untracked
 `Makefile.local`; see the top of `Makefile`.
 
