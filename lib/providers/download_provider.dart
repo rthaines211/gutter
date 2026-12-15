@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import '../config/platform.dart';
 import '../models/download_item.dart';
@@ -20,7 +19,7 @@ import 'cache_providers.dart';
 
 /// Provides the app documents directory path.
 final _docsDirProvider = FutureProvider<String>((ref) async {
-  final dir = await getApplicationDocumentsDirectory();
+  final dir = await appDataDirectory();
   return dir.path;
 });
 
@@ -157,14 +156,14 @@ final downloadStateProvider = StreamProvider<DownloadManagerState>((ref) {
 
 /// Get the local pages directory path for a completely downloaded comic.
 Future<String?> downloadedPagesPath(String sourceId, String comicId) async {
-  final docsDir = await getApplicationDocumentsDirectory();
+  final docsDir = await appDataDirectory();
   final comicDir = p.join(docsDir.path, 'downloads', sourceId, comicId);
   return isDownloadComplete(comicDir) ? p.join(comicDir, 'pages') : null;
 }
 
 /// Get total storage used by downloads.
 Future<int> downloadedStorageBytes() async {
-  final docsDir = await getApplicationDocumentsDirectory();
+  final docsDir = await appDataDirectory();
   final downloadsDir = Directory(p.join(docsDir.path, 'downloads'));
   if (!downloadsDir.existsSync()) return 0;
 
@@ -218,7 +217,7 @@ class AutoCleanupNotifier extends Notifier<bool> {
 final downloadedLibraryProvider =
     FutureProvider.autoDispose<List<Series>>((ref) async {
   ref.watch(downloadStateProvider);
-  final docsDir = await getApplicationDocumentsDirectory();
+  final docsDir = await appDataDirectory();
   final downloadsDir = Directory(p.join(docsDir.path, 'downloads'));
   if (!downloadsDir.existsSync()) return [];
 

@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app.dart';
 import 'providers/app_breadcrumbs.dart';
@@ -59,10 +58,10 @@ void main() async {
   CachedNetworkImageProvider.defaultCacheManager = SourceImageCacheManager();
 
   await AppLogger.init(
-    logDirFactory: () async => getApplicationDocumentsDirectory(),
+    logDirFactory: () async => appDataDirectory(),
   );
 
-  final docsDir = await getApplicationDocumentsDirectory();
+  final docsDir = await appDataDirectory();
   final heartbeatFile = File('${docsDir.path}/heartbeat.json');
 
   await CrashDetector.runOnce(heartbeatFile: heartbeatFile);

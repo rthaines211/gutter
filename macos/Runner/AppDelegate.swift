@@ -7,8 +7,9 @@ class AppDelegate: FlutterAppDelegate {
   /// server, its support dir or keychain item.
   static let underTest = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
+  // No super calls: FlutterAppDelegate doesn't implement these two, and
+  // calling super raises an exception AppKit swallows, silently skipping the rest.
   override func applicationDidFinishLaunching(_ notification: Notification) {
-    super.applicationDidFinishLaunching(notification)
     // Started here, not from Dart, so the server runs before Flutter asks.
     if !Self.underTest { ServerSupervisor.shared.boot() }
   }
@@ -16,7 +17,6 @@ class AppDelegate: FlutterAppDelegate {
   override func applicationWillTerminate(_ notification: Notification) {
     // Quit never leaves the helper holding the port.
     if !Self.underTest { ServerSupervisor.shared.stop() }
-    super.applicationWillTerminate(notification)
   }
 
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

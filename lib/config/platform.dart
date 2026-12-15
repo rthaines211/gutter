@@ -1,6 +1,7 @@
-import 'dart:io' show Platform;
+import 'dart:io' show Directory, Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:path_provider/path_provider.dart';
 
 /// True on Android. Read this, not `Platform.isAndroid`, so tests can flip it
 /// (like `isStore`; only tests assign it). `flutter test` runs on the host,
@@ -10,6 +11,12 @@ bool isAndroid = !kIsWeb && Platform.isAndroid;
 /// True on macOS. Read this, not `Platform.isMacOS`, so tests can flip it;
 /// `flutter_test_config.dart` sets it false so the suite stays iOS.
 bool isMac = !kIsWeb && Platform.isMacOS;
+
+/// Where the app keeps its data (mirror, covers, downloads, logs). The Mac
+/// app isn't sandboxed, so its documents directory is the user's real
+/// ~/Documents (a TCC prompt, and clutter): it uses Application Support.
+Future<Directory> appDataDirectory() =>
+    isMac ? getApplicationSupportDirectory() : getApplicationDocumentsDirectory();
 
 /// Whether panels can be found on the device (the Core ML model behind the
 /// `app.comic_reader/panels` channel, iOS only). Off on Android until the
