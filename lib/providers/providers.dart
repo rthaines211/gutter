@@ -5,6 +5,7 @@ import 'cache_providers.dart';
 import '../services/source_auth_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/flavor.dart';
+import '../config/platform.dart';
 import '../config/server_config.dart';
 import '../models/server_source.dart';
 import '../services/api_client.dart';
@@ -128,6 +129,12 @@ final isLocalSourceProvider = Provider<bool>(
 /// Kavita answer those endpoints with their web app's HTML, OPDS with 404s.
 final gutterFeaturesProvider = Provider<bool>(
     (ref) => !isStore && ref.watch(isCustomSourceProvider));
+
+/// Inbox, Arcs and Creators: the personal features, plus the Mac store app
+/// on a Gutter server (its bundled one).
+final libraryFeaturesProvider = Provider<bool>((ref) =>
+    ref.watch(gutterFeaturesProvider) ||
+    (isMac && ref.watch(isCustomSourceProvider)));
 
 /// Points [SourceAuthClient] (image loads, cover sync) at the active source
 /// and its credentials. Watched by the app root.
