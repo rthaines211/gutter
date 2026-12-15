@@ -5,6 +5,8 @@ import 'providers/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'config/app_theme.dart';
 import 'config/flavor.dart';
+import 'config/platform.dart';
+import 'widgets/mac_menus.dart';
 import 'providers/app_breadcrumbs.dart';
 import 'providers/scheme_provider.dart';
 import 'providers/source_provider.dart';
@@ -46,7 +48,9 @@ class ComicReaderApp extends ConsumerWidget {
       // offline strip while onboarding.
       builder: (context, child) {
         final splash = SpinRackSplash(child: child ?? const SizedBox.shrink());
-        return needsServer ? splash : ConnectivityOverlay(child: splash);
+        final app = needsServer ? splash : ConnectivityOverlay(child: splash);
+        // Above the Navigator, so the menus and ⌘F work on every route.
+        return isMac ? MacMenus(child: app) : app;
       },
       // Saving a URL in onboarding rebuilds this into the shell.
       home: needsServer ? const OnboardingScreen() : const AppShell(),

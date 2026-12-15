@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show FocusNode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/library_filter.dart';
 import '../models/series.dart';
@@ -5,6 +6,13 @@ import '../services/mirror/library_view.dart';
 import 'download_provider.dart';
 import 'mirror_provider.dart';
 import 'providers.dart';
+
+/// The Library search field's focus, so ⌘F can focus it from the menus.
+final librarySearchFocusProvider = Provider<FocusNode>((ref) {
+  final node = FocusNode(debugLabel: 'library search');
+  ref.onDispose(node.dispose);
+  return node;
+});
 
 class LibraryFilterNotifier extends Notifier<LibraryFilter> {
   @override

@@ -496,6 +496,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
           child: LibrarySearchBar(
             controller: _searchController,
+            focusNode: ref.watch(librarySearchFocusProvider),
             onChanged: (v) => ref.read(libraryFilterProvider.notifier).setQuery(v),
             onFilterTap: () {
               showModalBottomSheet(
