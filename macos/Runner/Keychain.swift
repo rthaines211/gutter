@@ -32,8 +32,8 @@ enum Keychain {
     @discardableResult
     static func setPassword(_ value: String?, service: String, account: String = passwordAccount) -> Bool {
         guard let v = value, !v.isEmpty else {
-            SecItemDelete(base(service, account) as CFDictionary)
-            return true
+            let status = SecItemDelete(base(service, account) as CFDictionary)
+            return status == errSecSuccess || status == errSecItemNotFound
         }
         // Update in place: delete-then-add would lose the old item if the add failed.
         let data = [kSecValueData as String: Data(v.utf8)]

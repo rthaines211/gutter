@@ -35,6 +35,14 @@ Series _series(String id) => Series.fromJson({
       'created_at': '2026-01-0${id}T00:00:00Z',
     });
 
+/// Its first status arrives only when [first] completes.
+class _SlowMacServer extends FakeMacServer {
+  final Future<MacServerStatus> first;
+  _SlowMacServer(super.current, this.first);
+  @override
+  Future<MacServerStatus> status() => first;
+}
+
 const _comics = MacFolder(path: '/tmp/lib', online: true, hasComics: true);
 const _empty = MacFolder(path: '/tmp/empty', online: true, hasComics: false);
 
@@ -83,6 +91,25 @@ void main() {
     c.read(macFirstRunProvider.notifier).finish();
     expect(c.read(macFirstRunProvider), isFalse);
     expect(c.read(sharedPrefsProvider).getBool(macFirstRunDonePref), isTrue);
+  });
+
+  testWidgets('a first status after the 3 s fallback still decides', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final first = Completer<MacServerStatus>();
+    final fake = _SlowMacServer(macStatus(), first.future);
+    final c = ProviderContainer(overrides: [
+      sharedPrefsProvider.overrideWithValue(prefs),
+      macServerClientProvider.overrideWithValue(fake),
+    ]);
+    addTearDown(c.dispose);
+    c.listen(macFirstRunProvider, (_, _) {});
+    c.listen(macServerProvider, (_, _) {});
+    await t.pump(const Duration(seconds: 4));
+    expect(c.read(macFirstRunProvider), isFalse);
+    first.complete(macStatus());
+    await t.pump();
+    expect(c.read(macFirstRunProvider), isTrue);
   });
 
   test('off the Mac it never shows', () async {

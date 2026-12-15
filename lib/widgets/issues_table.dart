@@ -169,10 +169,13 @@ class _IssuesTableState extends ConsumerState<IssuesTable> {
   Future<void> _menu(int row, Offset at) async {
     if (!_sel.selected.contains(row)) setState(() => _sel.click(row));
     final targets = _selected;
+    final clicked = _rows[row];
     final queues = ref.read(queuesProvider).value ?? const [];
     final local =
         ref.read(activeSourceProvider).baseUrl.startsWith('http://127.0.0.1:');
-    final pos = RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy);
+    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final pos = RelativeRect.fromRect(
+        at & Size.zero, Offset.zero & overlay.size);
     final choice = await showMenu<String>(context: context, position: pos, items: [
       const PopupMenuItem(value: 'read', child: Text('Mark as Read')),
       const PopupMenuItem(value: 'unread', child: Text('Mark as Unread')),
@@ -193,13 +196,13 @@ class _IssuesTableState extends ConsumerState<IssuesTable> {
           for (var k = 0; k < queues.length; k++)
             PopupMenuItem(value: k, child: Text(queues[k].name)),
         ]);
-        if (q != null) {
+        if (q != null && mounted) {
           await ref.read(queueActionsProvider).addSeries(queues[q], widget.seriesId);
         }
       case 'finder':
         await ref
             .read(macServerClientProvider)
-            .revealInFinder('${widget.folderPath}/${targets.first.name}');
+            .revealInFinder('${widget.folderPath}/${clicked.name}');
     }
   }
 

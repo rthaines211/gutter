@@ -219,9 +219,10 @@ class _NavRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = active ? accent : context.scheme.t2;
-    return GestureDetector(
+    // InkWell, not GestureDetector: Tab/Space reach the row on the Mac.
+    return InkWell(
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
+      borderRadius: BorderRadius.circular(8),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         height: 34,
@@ -274,9 +275,8 @@ class _FilterRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
       child: SizedBox(
         height: 28,
         child: Padding(

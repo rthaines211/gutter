@@ -16,8 +16,12 @@ class MacFirstRunNotifier extends Notifier<bool?> {
   @override
   bool? build() {
     if (!isMac) return false;
+    // The first status decides, even if it lands after the fallback below.
+    var decided = false;
     ref.listen<MacServerStatus?>(macServerProvider, (_, s) {
-      if (state == null && s != null) state = _decide(s);
+      if (decided || s == null) return;
+      decided = true;
+      if (state != true) state = _decide(s);
     });
     // ponytail: a status that never comes (channel broken) mustn't leave a
     // blank window; the normal launch path shows what the server says.
@@ -26,7 +30,9 @@ class MacFirstRunNotifier extends Notifier<bool?> {
     });
     ref.onDispose(fallback.cancel);
     final s = ref.read(macServerProvider);
-    return s == null ? null : _decide(s);
+    if (s == null) return null;
+    decided = true;
+    return _decide(s);
   }
 
   bool _decide(MacServerStatus s) =>

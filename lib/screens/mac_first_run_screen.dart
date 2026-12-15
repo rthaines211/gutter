@@ -408,6 +408,7 @@ class _MetadataStep extends ConsumerStatefulWidget {
 class _MetadataStepState extends ConsumerState<_MetadataStep> {
   final _key = TextEditingController();
   bool _saving = false;
+  bool _failed = false;
 
   @override
   void dispose() {
@@ -421,9 +422,16 @@ class _MetadataStepState extends ConsumerState<_MetadataStep> {
     try {
       await ref.read(macServerClientProvider).setComicVineKey(_key.text.trim());
     } catch (e) {
+      // Keep the key for a retry; Skip stays available.
       debugPrint('MacFirstRun: saving the ComicVine key failed: $e');
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _failed = true;
+        });
+      }
+      return;
     }
-    // Never strand the user on the last step.
     firstRun.finish();
   }
 
@@ -453,6 +461,12 @@ class _MetadataStepState extends ConsumerState<_MetadataStep> {
             child: const Text('Get a key'),
           ),
         ]),
+        if (_failed)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text("Couldn't save the key. Try again or skip.",
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
         const Spacer(),
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
           TextButton(
