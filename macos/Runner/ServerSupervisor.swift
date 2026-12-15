@@ -176,12 +176,16 @@ final class ServerSupervisor {
         }
     }
 
-    func setComicVineKey(_ key: String) {
+    /// False if the keychain refused the write; the helper isn't restarted then.
+    @discardableResult
+    func setComicVineKey(_ key: String) -> Bool {
         let k = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !Keychain.setPassword(k, service: keychainService, account: Keychain.comicVineAccount) {
+        guard Keychain.setPassword(k, service: keychainService, account: Keychain.comicVineAccount) else {
             note("could not save the ComicVine key to the keychain")
+            return false
         }
         settingChanged()
+        return true
     }
 
     func hasComicVineKey() -> Bool { comicVineKey() != nil }

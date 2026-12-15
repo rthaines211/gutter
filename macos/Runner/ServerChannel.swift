@@ -56,8 +56,10 @@ final class ServerChannel {
             if let path = args["path"] as? String { Self.reveal(path) }
             result(nil)
         case "setComicVineKey":
-            supervisor.setComicVineKey(args["key"] as? String ?? "")
-            result(nil)
+            // A FlutterError makes first run show "Couldn't save the key".
+            result(supervisor.setComicVineKey(args["key"] as? String ?? "")
+                ? nil
+                : FlutterError(code: "keychain", message: "could not save the ComicVine key", details: nil))
         case "hasComicVineKey": result(supervisor.hasComicVineKey())
         case "closeWindow": NSApp.mainWindow?.performClose(nil); result(nil)
         case "openUrl":

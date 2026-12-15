@@ -152,6 +152,8 @@ class MacMenus extends ConsumerWidget {
       go(NavDestination.library);
       WidgetsBinding.instance.addPostFrameCallback(
           (_) => ref.read(librarySearchFocusProvider).requestFocus());
+      // Already on Series, go() rebuilds nothing: make sure a frame comes.
+      WidgetsBinding.instance.ensureVisualUpdate();
     }
 
     final actions = MacMenuActions(
