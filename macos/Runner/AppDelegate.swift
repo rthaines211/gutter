@@ -14,6 +14,10 @@ class AppDelegate: FlutterAppDelegate {
   override func applicationDidFinishLaunching(_ notification: Notification) {
     if Self.underTest { return }
     statusMenu = StatusMenu(supervisor: .shared) { [weak self] in self?.showMainWindow() }
+    // Once, before the first start: folder, port and password from the old LCS app.
+    LCSMigration.run(supervisor: .shared, defaults: .standard, dirs: LCSMigration.oldSupportDirs,
+                     oldPassword: { Keychain.password(service: LCSMigration.oldKeychainService) },
+                     confirmQuitLCS: LCSMigration.askToQuitLCS)
     // Started here, not from Dart, so the server runs before Flutter asks.
     ServerSupervisor.shared.boot()
   }
