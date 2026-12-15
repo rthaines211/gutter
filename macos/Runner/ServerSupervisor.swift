@@ -325,7 +325,8 @@ final class ServerSupervisor {
                 }
                 // A share that remounted elsewhere (Comics-1) gets a fresh bookmark, so the
                 // recorded volume follows it.
-                let moved = recorded != nil && recorded?.resolvingSymlinksInPath().path != current?.resolvingSymlinksInPath().path
+                let moved = recorded != nil && current != nil
+                    && recorded?.resolvingSymlinksInPath().path != current?.resolvingSymlinksInPath().path
                 if stale || moved, let fresh = try? u.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) {
                     bms[i] = fresh
                     note("refreshed bookmark for \(u.path)")
