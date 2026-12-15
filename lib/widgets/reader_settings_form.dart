@@ -473,7 +473,7 @@ List<Widget> sleepSettingsRows({
               onChanged(settings.copyWith(sleepWarningSec: int.parse(v))),
         ),
         // Shortcuts is iOS-only.
-        if (!isAndroid)
+        if (!isAndroid && !isMac)
         Consumer(
           builder: (context, ref, _) => Column(mainAxisSize: MainAxisSize.min, children: [
             SettingsToggleRow(
