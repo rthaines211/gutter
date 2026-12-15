@@ -76,7 +76,9 @@ class DesktopSidebar extends ConsumerWidget {
           onTap: () => go(r.dest),
         );
 
-    return Container(
+    // Ink, not Container: the colour goes on the Material, so the rows'
+    // InkWell hover and focus highlights show above it.
+    return Ink(
       width: 232,
       color: context.scheme.bgRaised,
       child: Column(
