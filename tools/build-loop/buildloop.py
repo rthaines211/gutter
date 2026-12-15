@@ -89,7 +89,7 @@ def fingerprint(own_result=None):
                     h.update(os.readlink(fp).encode())
                 elif root.name == ".git" and rel.parts[:1] != ("hooks",):  # a step's push/PR adds branch.claude/<x>.*
                     out = subprocess.run(["git", "config", "--file", str(fp), "--list"], capture_output=True, text=True)
-                    keep = "".join(l for l in out.stdout.splitlines(True) if not l.startswith("branch.claude/"))
+                    keep = "".join(l for l in out.stdout.splitlines(True) if not l.startswith(("branch.claude/", "coderabbit.")))
                     if out.returncode != 0:
                         raise GuardTripped(f"cannot parse {fp}")
                     h.update(keep.encode())
