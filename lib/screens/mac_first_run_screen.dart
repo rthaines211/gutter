@@ -417,13 +417,14 @@ class _MetadataStepState extends ConsumerState<_MetadataStep> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
+    final firstRun = ref.read(macFirstRunProvider.notifier);
     try {
       await ref.read(macServerClientProvider).setComicVineKey(_key.text.trim());
     } catch (e) {
       debugPrint('MacFirstRun: saving the ComicVine key failed: $e');
     }
     // Never strand the user on the last step.
-    ref.read(macFirstRunProvider.notifier).finish();
+    firstRun.finish();
   }
 
   @override
