@@ -58,6 +58,12 @@ def guard(before, after, step):
         raise GuardTripped(f"default branch moved during {step}: {before[:8]} -> {after[:8]}")
 
 
+# git config keys a step's own work writes: push -u / gh pr create (branch.claude/<x>.remote/.merge) and the
+# CodeRabbit CLI (coderabbit.basebranch). Matched on the exact key of each NUL-separated entry, so a value
+# can't pose as one of these.
+OWN_GIT_KEY = re.compile(r"^(branch\.claude/[A-Za-z0-9._/-]+\.(remote|merge)|coderabbit\.basebranch)$")
+
+
 def fingerprint(own_result=None):
     """Hash of everything a step must not change: the loop's data except worktrees/logs and the step's own
     result file, the loop's own code, and both repos' git config and hooks. The local twin of guard(): it
@@ -88,8 +94,8 @@ def fingerprint(own_result=None):
                 if fp.is_symlink():
                     h.update(os.readlink(fp).encode())
                 elif root.name == ".git" and rel.parts[:1] != ("hooks",):  # a step's push/PR adds branch.claude/<x>.*
-                    out = subprocess.run(["git", "config", "--file", str(fp), "--list"], capture_output=True, text=True)
-                    keep = "".join(l for l in out.stdout.splitlines(True) if not l.startswith(("branch.claude/", "coderabbit.")))
+                    out = subprocess.run(["git", "config", "--file", str(fp), "--list", "-z"], capture_output=True, text=True)
+                    keep = "\0".join(e for e in out.stdout.split("\0") if not OWN_GIT_KEY.match(e.split("\n", 1)[0]))
                     if out.returncode != 0:
                         raise GuardTripped(f"cannot parse {fp}")
                     h.update(keep.encode())
