@@ -8,6 +8,9 @@ import '../providers/accent_provider.dart';
 import '../providers/providers.dart';
 import '../providers/source_provider.dart';
 import '../models/server_source.dart';
+import '../config/comic_style.dart';
+import '../config/layout_breakpoint.dart';
+import '../providers/local_import_provider.dart';
 import '../widgets/local_import_button.dart';
 import '../services/kavita_client.dart';
 import '../widgets/spinrack_mark.dart';
@@ -55,6 +58,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   bool _useKey = false;
   bool _probing = false;
   String? _error;
+  // First launch on iOS opens on the free sample comic; Connect a server
+  // brings up the form.
+  bool _showForm = false;
   // Gutter server only: set once a candidate answered 401, so the server
   // needs a password.
   String? _authUrl;
@@ -258,9 +264,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         ),
       );
 
+  /// First launch with somewhere to put a comic (iOS: the local source).
+  /// Android has no Files picker in v1, so it opens on the form.
+  bool get _welcome =>
+      widget.onConnected == null && !isAndroid && !_showForm;
+
   @override
   Widget build(BuildContext context) {
     final accent = ref.watch(accentProvider).value ?? AppTheme.accent;
+    if (_welcome) return _buildWelcome(context, accent);
     return Scaffold(
       backgroundColor: context.scheme.bg,
       appBar: widget.onConnected == null
@@ -278,6 +290,27 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (widget.onConnected == null && !isAndroid)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: () => setState(() {
+                          _showForm = false;
+                          _error = null;
+                        }),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.arrow_back, color: accent, size: 18),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text('Start with a free comic',
+                                  style: TextStyle(color: accent)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   SpinRackMark(size: 72, accent: accent),
                   const SizedBox(height: 20),
                   Text(appName,
@@ -379,18 +412,220 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         textAlign: TextAlign.center,
                         style: TextStyle(color: context.scheme.t2)),
                   ],
-                  // No server needed. iOS only in v1 (no Android picker).
-                  if (widget.onConnected == null && !isAndroid) ...[
-                    const SizedBox(height: 12),
-                    const LocalImportButton(intoLocal: true),
-                    const SizedBox(height: 8),
-                    const SampleComicButton(),
-                  ],
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+  /// Read first: the bundled sample is the hero, one tap opens it in the
+  /// reader. A server or Files import is the second choice below it.
+  Widget _buildWelcome(BuildContext context, Color accent) {
+    final comic = ComicTokens.watch(ref, context, accent);
+    final busy = ref.watch(localImportProvider) != null;
+    final t2 = context.scheme.t2;
+    return Scaffold(
+      backgroundColor: context.scheme.bg,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      SpinRackMark(size: 36, accent: accent),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(wordmarkText,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                AppTheme.wordmarkStyle(comic, fontSize: 22)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  Text('Start with a free comic',
+                      style: AppTheme.displayTextStyle(comic, fontSize: 30)),
+                  const SizedBox(height: 16),
+                  _SampleCard(
+                    accent: accent,
+                    busy: busy,
+                    onStart: () =>
+                        startSampleComic(context, ref, openReader: true),
+                  ),
+                  const SizedBox(height: 28),
+                  Text('OR BRING YOUR OWN',
+                      style: AppTheme.monoLabel
+                          .copyWith(fontSize: 11, color: t2)),
+                  const SizedBox(height: 10),
+                  _WelcomeRow(
+                    icon: Icons.dns_outlined,
+                    accent: accent,
+                    title: 'Connect a server',
+                    subtitle: 'Komga, Kavita, OPDS or Gutter Server',
+                    onTap: busy
+                        ? null
+                        : () => setState(() => _showForm = true),
+                  ),
+                  const SizedBox(height: 8),
+                  _WelcomeRow(
+                    icon: Icons.folder_open,
+                    accent: accent,
+                    title: busy
+                        ? importProgressLabel(ref.watch(localImportProvider)!)
+                        : 'Import from Files',
+                    subtitle:
+                        'CBZ comics, kept on this ${LayoutBreakpoint.deviceNoun}',
+                    onTap: busy
+                        ? null
+                        : () =>
+                            importComicsFromFiles(context, ref, intoLocal: true),
+                  ),
+                  const SizedBox(height: 20),
+                  Text('No account. Your comics stay on your server.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 13, color: t2)),
+                  const SizedBox(height: 6),
+                  Text(sampleComicCredit,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: t2)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Onboarding's hero: the sample's cover, what it is, and Start reading.
+class _SampleCard extends StatelessWidget {
+  final Color accent;
+  final bool busy;
+  final VoidCallback onStart;
+  const _SampleCard(
+      {required this.accent, required this.busy, required this.onStart});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.scheme;
+    return Material(
+      color: scheme.s1,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.r18),
+        side: BorderSide(color: scheme.hair),
+      ),
+      child: InkWell(
+        onTap: busy ? null : onStart,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Stack(
+              children: [
+                AspectRatio(
+                  aspectRatio: 657 / 438,
+                  child: Image.asset(sampleComicCoverAsset,
+                      fit: BoxFit.cover,
+                      semanticLabel: 'Pepper&Carrot #1 cover'),
+                ),
+                Positioned(
+                  top: 10,
+                  left: 10,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: accent,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text('FREE',
+                        style: AppTheme.monoLabel.copyWith(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white)),
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Pepper&Carrot #1',
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text('Potion of Flight · 5 pages · about 3 minutes',
+                      style: TextStyle(color: scheme.t2)),
+                  if (onDevicePanels) ...[
+                    const SizedBox(height: 4),
+                    Text('Try Panels zoom from the reader\'s Aa menu.',
+                        style: TextStyle(color: scheme.t2)),
+                  ],
+                  const SizedBox(height: 14),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: accent,
+                        minimumSize: const Size.fromHeight(48)),
+                    onPressed: busy ? null : onStart,
+                    child: busy
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Text('Start reading'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One of onboarding's "bring your own" choices.
+class _WelcomeRow extends StatelessWidget {
+  final IconData icon;
+  final Color accent;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+  const _WelcomeRow(
+      {required this.icon,
+      required this.accent,
+      required this.title,
+      required this.subtitle,
+      required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.scheme;
+    return Material(
+      color: scheme.s1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.r12),
+        side: BorderSide(color: scheme.hair),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        onTap: onTap,
+        leading: Icon(icon, color: accent),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(subtitle, style: TextStyle(color: scheme.t2)),
+        trailing: Icon(Icons.chevron_right, color: scheme.t3),
       ),
     );
   }

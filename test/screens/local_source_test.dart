@@ -166,6 +166,9 @@ void main() {
     expect(c.read(navigationProvider), NavDestination.library);
     final done = c.read(downloadManagerProvider)!.currentState.completed;
     expect(done.map((i) => (i.seriesName, i.sourceId)), [('Pepper&Carrot', 'loc')]);
+    // Onboarding's Start reading opens the reader on these ids.
+    expect(done.single.comicId, sampleComicId);
+    expect(done.single.seriesId, sampleSeriesId);
     final meta = jsonDecode(File(p.join(tmp.path, 'downloads', 'loc',
             done.single.comicId, 'metadata.json'))
         .readAsStringSync());

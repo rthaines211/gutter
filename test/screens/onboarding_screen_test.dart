@@ -24,6 +24,7 @@ final _url = find.widgetWithText(TextField, 'Server address');
 Future<ProviderContainer> _pump(
     WidgetTester t, Future<int?> Function(String, Map<String, String>) probe,
     {bool gutter = true,
+    bool welcome = false,
     void Function(ServerSource)? onProbe,
     ServerSource? initial,
     Future<String?> Function(ServerSource)? kavitaLogin,
@@ -57,7 +58,12 @@ Future<ProviderContainer> _pump(
               return probe(source.baseUrl, source.authHeaders);
             })),
   ));
-  if (gutter && initial == null) {
+  // First launch on iOS opens on the sample comic; the form is one tap on.
+  if (!welcome && initial == null && onConnected == null && !isAndroid) {
+    await t.tap(find.text('Connect a server'));
+    await t.pump();
+  }
+  if (gutter && !welcome && initial == null) {
     await t.tap(find.text('Gutter server'));
     await t.pump();
   }
@@ -472,20 +478,26 @@ void main() {
   });
 
   group('read files on this device', () {
-    final action = find.text('Import comics from Files');
-    final sample = find.text('Try a sample comic');
+    final action = find.text('Import from Files');
+    final start = find.text('Start reading');
 
     for (final store in [true, false]) {
-      testWidgets('sets up the local source (store: $store)', (t) async {
+      testWidgets('opens on the free comic, sets up the local source '
+          '(store: $store)', (t) async {
         isStore = store;
         addTearDown(() => isStore = false);
-        final c = await _pump(t, (_, _) async => null, gutter: false);
+        final c = await _pump(t, (_, _) async => null, welcome: true);
         final blankId = c.read(activeSourceProvider).id;
         expect(c.read(activeSourceProvider).baseUrl, isEmpty);
 
+        expect(find.text('Start with a free comic'), findsOneWidget);
+        expect(find.text('Pepper&Carrot #1'), findsOneWidget);
+        expect(start, findsOneWidget);
         expect(action, findsOneWidget);
-        expect(sample, findsOneWidget);
+        expect(find.text('Connect a server'), findsOneWidget);
         expect(find.textContaining('CC BY 4.0'), findsOneWidget);
+        // The form waits behind Connect a server.
+        expect(_url, findsNothing);
         // Once a file is picked, the import calls this.
         c.read(serverActionsProvider).useLocal();
         await t.pump();
@@ -499,20 +511,37 @@ void main() {
       });
     }
 
-    testWidgets('not offered on Android', (t) async {
+    testWidgets('Connect a server opens the form, back returns', (t) async {
+      await _pump(t, (_, _) async => null, welcome: true);
+      await t.tap(find.text('Connect a server'));
+      await t.pump();
+      expect(_url, findsOneWidget);
+      expect(start, findsNothing);
+
+      await t.tap(find.text('Start with a free comic'));
+      await t.pump();
+      expect(_url, findsNothing);
+      expect(start, findsOneWidget);
+    });
+
+    testWidgets('not offered on Android: opens on the form', (t) async {
       isAndroid = true;
       addTearDown(() => isAndroid = false);
       isStore = true;
       addTearDown(() => isStore = false);
       await _pump(t, (_, _) async => null, gutter: false);
+      expect(_url, findsOneWidget);
       expect(action, findsNothing);
-      expect(sample, findsNothing);
+      expect(start, findsNothing);
+      expect(find.text('Start with a free comic'), findsNothing);
     });
 
     testWidgets('not in the Servers add/edit form', (t) async {
       await _pump(t, (_, _) async => null,
           gutter: false, onConnected: (_) async {});
+      expect(_url, findsOneWidget);
       expect(action, findsNothing);
+      expect(start, findsNothing);
     });
   });
 }
