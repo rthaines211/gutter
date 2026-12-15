@@ -10,7 +10,10 @@ final class ServerSupervisor {
         support: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("SpinRack"),
         defaults: .standard,
-        helperURL: Bundle.main.url(forAuxiliaryExecutable: "gutter-server"))
+        helperURL: Bundle.main.url(forAuxiliaryExecutable: "gutter-server"),
+        // ponytail: dev runs set `keychainService` so a rebuilt (re-signed) app
+        // doesn't hit the real item's access prompt at launch.
+        keychainService: UserDefaults.standard.string(forKey: "keychainService") ?? Keychain.service)
 
     enum State: String { case stopped, starting, running, scanning, offline }
 
