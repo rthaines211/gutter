@@ -17,4 +17,11 @@ class MainFlutterWindow: NSWindow {
 
     super.awakeFromNib()
   }
+
+  // Not released (releasedWhenClosed="NO"), so Flutter keeps running; without
+  // a window the app lives only in the menu bar, with no Dock icon.
+  override func close() {
+    super.close()
+    if !AppDelegate.underTest { NSApp.setActivationPolicy(.accessory) }
+  }
 }

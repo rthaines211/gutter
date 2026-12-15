@@ -52,24 +52,28 @@ final class ServerChannel {
 
     /// Directories only, several at once. Null when cancelled, else the new status.
     private func pickFolders(_ result: @escaping FlutterResult) {
+        Self.chooseFolders { [weak self] urls in
+            guard let self, !urls.isEmpty else { return result(nil) }
+            do {
+                // ponytail: each folder restarts a running helper; batch if picking many hurts.
+                for url in urls { try self.supervisor.addFolder(url) }
+                result(self.supervisor.status())
+            } catch {
+                result(FlutterError(code: "addFolder", message: error.localizedDescription, details: nil))
+            }
+        }
+    }
+
+    /// The folder panel, shared with the menu bar item. `done` gets [] when cancelled.
+    static func chooseFolders(_ done: @escaping ([URL]) -> Void) {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
         panel.prompt = "Add"
         panel.message = "Choose the folders your comics are in."
-        panel.begin { [weak self] response in
-            MainActor.assumeIsolated {
-                guard let self else { return result(nil) }
-                guard response == .OK else { return result(nil) }
-                do {
-                    // ponytail: each folder restarts a running helper; batch if picking many hurts.
-                    for url in panel.urls { try self.supervisor.addFolder(url) }
-                    result(self.supervisor.status())
-                } catch {
-                    result(FlutterError(code: "addFolder", message: error.localizedDescription, details: nil))
-                }
-            }
+        panel.begin { response in
+            MainActor.assumeIsolated { done(response == .OK ? panel.urls : []) }
         }
     }
 }

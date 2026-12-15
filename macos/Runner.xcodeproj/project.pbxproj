@@ -24,6 +24,7 @@
 		5A1E00000000000000000002 /* ServerSupervisor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000000001 /* ServerSupervisor.swift */; };
 		5A1E00000000000000000004 /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000000003 /* Keychain.swift */; };
 		5A1E00000000000000000008 /* ServerChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000000007 /* ServerChannel.swift */; };
+		5A1E0000000000000000000A /* StatusMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000000009 /* StatusMenu.swift */; };
 		5A1E00000000000000000006 /* ServerSupervisorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000000005 /* ServerSupervisorTests.swift */; };
 		210540D1C91C408A72CB08C8 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 41E6EA10CB36B3BBD36A82E3 /* Pods_Runner.framework */; };
 		331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C80D7294CF71000263BE5 /* RunnerTests.swift */; };
@@ -69,6 +70,7 @@
 		5A1E00000000000000000001 /* ServerSupervisor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSupervisor.swift; sourceTree = "<group>"; };
 		5A1E00000000000000000003 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
 		5A1E00000000000000000007 /* ServerChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerChannel.swift; sourceTree = "<group>"; };
+		5A1E00000000000000000009 /* StatusMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusMenu.swift; sourceTree = "<group>"; };
 		5A1E00000000000000000005 /* ServerSupervisorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSupervisorTests.swift; sourceTree = "<group>"; };
 		18FDB2163F1044DF82F05502 /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		331C80D5294CF71000263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -188,6 +190,7 @@
 				5A1E00000000000000000001 /* ServerSupervisor.swift */,
 				5A1E00000000000000000003 /* Keychain.swift */,
 				5A1E00000000000000000007 /* ServerChannel.swift */,
+				5A1E00000000000000000009 /* StatusMenu.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
@@ -473,6 +476,7 @@
 				5A1E00000000000000000002 /* ServerSupervisor.swift in Sources */,
 				5A1E00000000000000000004 /* Keychain.swift in Sources */,
 				5A1E00000000000000000008 /* ServerChannel.swift in Sources */,
+				5A1E0000000000000000000A /* StatusMenu.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
