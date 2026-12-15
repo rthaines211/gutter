@@ -417,7 +417,12 @@ class _MetadataStepState extends ConsumerState<_MetadataStep> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    await ref.read(macServerClientProvider).setComicVineKey(_key.text.trim());
+    try {
+      await ref.read(macServerClientProvider).setComicVineKey(_key.text.trim());
+    } catch (e) {
+      debugPrint('MacFirstRun: saving the ComicVine key failed: $e');
+    }
+    // Never strand the user on the last step.
     ref.read(macFirstRunProvider.notifier).finish();
   }
 
@@ -429,7 +434,7 @@ class _MetadataStepState extends ConsumerState<_MetadataStep> {
         const FirstRunHeading(
           'Metadata (optional)',
           'A free ComicVine API key fills in series details like publisher, '
-              'years and creators. You can add it later in Settings.',
+              'years and creators.',
         ),
         Row(children: [
           Expanded(

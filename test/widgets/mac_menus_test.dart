@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:comic_reader_app/app.dart' show navigatorKey;
 import 'package:comic_reader_app/config/platform.dart';
 import 'package:comic_reader_app/providers/library_provider.dart';
 import 'package:comic_reader_app/providers/navigation_provider.dart';
@@ -17,7 +18,6 @@ MacMenuActions _actions({Set<NavDestination> hidden = const {}}) =>
       addFolder: () {},
       closeWindow: () {},
       toggleSidebar: () {},
-      find: () {},
       go: _went.add,
       hidden: hidden,
     );
@@ -112,6 +112,27 @@ void main() {
       final c = ProviderScope.containerOf(t.element(find.byType(TextField)));
       expect(c.read(navigationProvider), NavDestination.library);
       expect(c.read(librarySearchFocusProvider).hasFocus, isTrue);
+    });
+
+    testWidgets('cmd-F does nothing over a pushed route', (t) async {
+      await t.pumpWidget(ProviderScope(
+        overrides: [isCustomSourceProvider.overrideWithValue(true)],
+        child: MaterialApp(
+          navigatorKey: navigatorKey,
+          builder: (context, child) =>
+              MacMenus(useMenuBar: false, child: child!),
+          home: const Scaffold(),
+        ),
+      ));
+      navigatorKey.currentState!.push(MaterialPageRoute(
+          builder: (_) => const Scaffold(body: Text('reader'))));
+      await t.pumpAndSettle();
+      await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await t.pump();
+      final c = ProviderScope.containerOf(t.element(find.text('reader')));
+      expect(c.read(navigationProvider), isNot(NavDestination.library));
     });
   });
 }

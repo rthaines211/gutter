@@ -11,7 +11,7 @@ import 'desktop_sidebar.dart';
 
 /// What the Mac menus do; [macMenus] only lays them out.
 class MacMenuActions {
-  final VoidCallback settings, addFolder, closeWindow, toggleSidebar, find;
+  final VoidCallback settings, addFolder, closeWindow, toggleSidebar;
   final void Function(NavDestination) go;
 
   /// Go items for these are left out.
@@ -22,7 +22,6 @@ class MacMenuActions {
     required this.addFolder,
     required this.closeWindow,
     required this.toggleSidebar,
-    required this.find,
     required this.go,
     this.hidden = const {},
   });
@@ -140,9 +139,16 @@ class MacMenus extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    void go(NavDestination d) => ref.read(navigationProvider.notifier).go(d);
+    // Only from the root screens: switching the stack under a pushed route
+    // (the reader, Settings) would steal that route's keyboard focus.
+    bool atRoot() => navigatorKey.currentState?.canPop() != true;
+
+    void go(NavDestination d) {
+      if (atRoot()) ref.read(navigationProvider.notifier).go(d);
+    }
 
     void find() {
+      if (!atRoot()) return;
       go(NavDestination.library);
       WidgetsBinding.instance.addPostFrameCallback(
           (_) => ref.read(librarySearchFocusProvider).requestFocus());
@@ -154,7 +160,6 @@ class MacMenus extends ConsumerWidget {
       addFolder: () => ref.read(macServerClientProvider).addFolder(),
       closeWindow: () => ref.read(macServerClientProvider).closeWindow(),
       toggleSidebar: () => ref.read(sidebarVisibleProvider.notifier).toggle(),
-      find: find,
       go: go,
       hidden: ref.watch(hiddenDestinationsProvider),
     );
