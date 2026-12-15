@@ -1,0 +1,185 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:comic_reader_app/config/platform.dart';
+import 'package:comic_reader_app/models/review_item.dart';
+import 'package:comic_reader_app/models/series.dart';
+import 'package:comic_reader_app/models/server_source.dart';
+import 'package:comic_reader_app/providers/library_provider.dart';
+import 'package:comic_reader_app/providers/mirror_provider.dart';
+import 'package:comic_reader_app/providers/navigation_provider.dart';
+import 'package:comic_reader_app/providers/providers.dart';
+import 'package:comic_reader_app/providers/review_provider.dart';
+import 'package:comic_reader_app/providers/source_provider.dart';
+import 'package:comic_reader_app/widgets/desktop_series_detail.dart';
+
+SeriesIssue issue(String n,
+        {String status = 'unread',
+        int? page,
+        String? date,
+        String? name,
+        String? writeback}) =>
+    SeriesIssue(
+      id: 'c$n',
+      name: name ?? 'Saga ${n.padLeft(3, '0')}.cbz',
+      number: n,
+      coverUrl: '',
+      status: status,
+      currentPage: page,
+      totalPages: 20,
+      coverDate: date,
+      writebackStatus: writeback,
+    );
+
+SeriesDetail series(List<SeriesIssue> issues,
+        {int read = 0, String folder = '/lib/Saga'}) =>
+    SeriesDetail(
+      id: 's1',
+      name: 'Saga',
+      folderPath: folder,
+      issueCount: issues.length,
+      readCount: read,
+      coverUrl: '',
+      writer: 'Tom King',
+      publisher: 'DC',
+      startYear: 2016,
+      issues: issues,
+    );
+
+final threeIssues = [
+  issue('1', date: '2016-03-01'),
+  issue('2', status: 'in_progress', page: 4, date: '2018-01-01'),
+  issue('3', date: '2020-07-01'),
+];
+
+class _Queue extends ReviewQueueNotifier {
+  _Queue(this.ids);
+  final List<String> ids;
+  @override
+  Future<ReviewQueueState> build() async => ReviewQueueState(items: [
+        for (final id in ids)
+          ReviewItem(
+            seriesId: id,
+            name: 'x',
+            state: 'unmatched',
+            localCoverUrl: '',
+            guessVolumeId: '',
+            guessSource: '',
+            guessName: '',
+            guessPublisher: '',
+            guessYear: '',
+            guessIssueCount: 0,
+            guessCoverUrl: '',
+          )
+      ]);
+}
+
+const macSource = ServerSource(
+  id: 'mac',
+  name: 'This Mac',
+  type: SourceType.custom,
+  baseUrl: 'http://127.0.0.1:18081',
+  authType: AuthType.basic,
+);
+
+/// Overrides every desktop detail test needs; [extra] adds more.
+Future<List<Object>> detailOverrides(SeriesDetail d,
+    {List<String> review = const [],
+    ServerSource source = macSource,
+    List<Object> extra = const []}) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  return [
+    sharedPrefsProvider.overrideWithValue(prefs),
+    seriesDetailProvider.overrideWith((ref, id) => Stream.value(d)),
+    reviewQueueProvider.overrideWith(() => _Queue(review)),
+    libraryFeaturesProvider.overrideWithValue(true),
+    activeSourceProvider.overrideWithValue(source),
+    issueCoverPathsProvider.overrideWith((ref) => Stream.value(const {})),
+    ...extra,
+  ];
+}
+
+Future<ProviderContainer> pumpDetail(WidgetTester t, SeriesDetail d,
+    {List<String> review = const [],
+    ServerSource source = macSource,
+    VoidCallback? onBack,
+    List<Object> extra = const []}) async {
+  t.view.physicalSize = const Size(1280, 800);
+  t.view.devicePixelRatio = 1.0;
+  addTearDown(t.view.reset);
+  final overrides =
+      await detailOverrides(d, review: review, source: source, extra: extra);
+  await t.pumpWidget(ProviderScope(
+    overrides: overrides.cast(),
+    child: MaterialApp(
+      home: Scaffold(
+        body: DesktopSeriesDetail(seriesId: 's1', onBack: onBack ?? () {}),
+      ),
+    ),
+  ));
+  await t.pump();
+  await t.pump();
+  return ProviderScope.containerOf(t.element(find.byType(DesktopSeriesDetail)));
+}
+
+void main() {
+  setUp(() => isMac = true);
+  tearDown(() => isMac = false);
+
+  testWidgets('header shows publisher, years, creators, progress', (t) async {
+    await pumpDetail(t, series(threeIssues));
+    expect(find.text('Saga'), findsOneWidget);
+    expect(find.text('DC · 2016–2020'), findsOneWidget);
+    expect(find.text('Tom King'), findsOneWidget);
+    expect(find.text('0 of 3 read'), findsOneWidget);
+  });
+
+  testWidgets('continue names the in-progress issue', (t) async {
+    await pumpDetail(t, series(threeIssues));
+    expect(find.text('Continue #2'), findsOneWidget);
+  });
+
+  testWidgets('start when unread', (t) async {
+    await pumpDetail(t, series([issue('1'), issue('2')]));
+    expect(find.text('Start #1'), findsOneWidget);
+  });
+
+  testWidgets('read again when all read', (t) async {
+    await pumpDetail(
+        t,
+        series([issue('1', status: 'completed'), issue('2', status: 'completed')],
+            read: 2));
+    expect(find.text('Read again'), findsOneWidget);
+    expect(find.text('2 of 2 read'), findsOneWidget);
+  });
+
+  testWidgets('banner when unmatched', (t) async {
+    final c = await pumpDetail(t, series(threeIssues), review: ['s1']);
+    expect(find.text('Not matched yet.'), findsOneWidget);
+    await t.tap(find.text('Review'));
+    await t.pump();
+    expect(c.read(navigationProvider), NavDestination.review);
+  });
+
+  testWidgets('no banner when matched', (t) async {
+    await pumpDetail(t, series(threeIssues), review: ['other']);
+    expect(find.text('Not matched yet.'), findsNothing);
+  });
+
+  testWidgets('esc goes back', (t) async {
+    var back = 0;
+    await pumpDetail(t, series(threeIssues), onBack: () => back++);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pump();
+    expect(back, 1);
+    await t.tap(find.text('Back'));
+    expect(back, 2);
+  });
+
+  test('meta line drops missing parts', () {
+    expect(seriesMetaLine(series([issue('1', date: '2016-01-01')])), 'DC · 2016');
+  });
+}

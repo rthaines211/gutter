@@ -43,6 +43,7 @@ import '../providers/scan_status_provider.dart';
 import '../widgets/scan_banner.dart';
 import '../widgets/sync_progress_view.dart';
 import '../widgets/creator_search_rows.dart';
+import '../widgets/desktop_series_detail.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -119,6 +120,17 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _onConnectivity(ref.read(connectivityProvider));
     });
+    // ⌘F with a desktop Series detail open: the search is under it.
+    _searchFocus = ref.read(librarySearchFocusProvider)..addListener(_onSearchFocus);
+  }
+
+  late final FocusNode _searchFocus;
+
+  void _onSearchFocus() {
+    if (_searchFocus.hasFocus && _selectedSeriesId != null &&
+        LayoutBreakpoint.isDesktop(context)) {
+      setState(() => _selectedSeriesId = null);
+    }
   }
 
   void _onConnectivity(bool online) {
@@ -137,6 +149,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   @override
   void dispose() {
+    _searchFocus.removeListener(_onSearchFocus);
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -242,6 +255,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final activeCollection = ref.watch(activeCollectionProvider);
     final collectionsAsync = ref.watch(collectionsProvider);
     final tablet = LayoutBreakpoint.isTablet(context);
+    final desktop = LayoutBreakpoint.isDesktop(context);
     final density = ref.watch(gridDensityProvider);
     final columns = columnsForWidth(
       MediaQuery.of(context).size.width,
@@ -278,7 +292,22 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         if (isCustom) _rescanLibrary();
                       }
                     },
-                    child: _selectedSeriesId == null
+                    child: desktop
+                        // The detail fills the pane; the grid stays mounted
+                        // underneath so Back returns to the same scroll spot.
+                        ? Stack(children: [
+                            Offstage(
+                              offstage: _selectedSeriesId != null,
+                              child: _buildScrollView(tablet, columns, libraryAsync, serverUrl, filter, viewMode, activeCollection, collectionsAsync, isCustom, isOnline),
+                            ),
+                            if (_selectedSeriesId != null)
+                              DesktopSeriesDetail(
+                                key: ValueKey(_selectedSeriesId),
+                                seriesId: _selectedSeriesId!,
+                                onBack: () => setState(() => _selectedSeriesId = null),
+                              ),
+                          ])
+                        : _selectedSeriesId == null
                         ? _buildScrollView(tablet, columns, libraryAsync, serverUrl, filter, viewMode, activeCollection, collectionsAsync, isCustom, isOnline)
                         // Split view: grid keeps ~60%, panel takes 40%
                         // landscape / 46% portrait with a left ink border
