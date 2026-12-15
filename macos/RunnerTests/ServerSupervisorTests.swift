@@ -124,6 +124,21 @@ final class ServerSupervisorTests: XCTestCase {
         XCTAssertEqual(s.status()["state"] as? String, ServerSupervisor.State.stopped.rawValue)
     }
 
+    func testFailedKeychainReadNeverReplacesPassword() throws {
+        Keychain.setPassword(nil, service: service)
+        let s = ServerSupervisor(support: tmp.appendingPathComponent("support"), defaults: defaults,
+                                 helperURL: helper, keychainService: service,
+                                 readPassword: { _ in (nil, errSecInteractionNotAllowed) })
+        sup = s
+        try s.addFolder(try folder("comics"))
+        s.boot()
+        let st = s.status()
+        XCTAssertEqual(st["state"] as? String, ServerSupervisor.State.stopped.rawValue)
+        XCTAssertEqual(st["detail"] as? String, "Can't read the server password from the keychain.")
+        XCTAssertNil(s.helperPID)
+        XCTAssertEqual(Keychain.read(service: service).status, errSecItemNotFound, "no new password written")
+    }
+
     /// A listening socket on 127.0.0.1:port, like another app holding it.
     private func listen(_ port: Int) throws -> Int32 {
         let fd = socket(AF_INET, SOCK_STREAM, 0)

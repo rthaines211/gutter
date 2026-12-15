@@ -26,7 +26,8 @@ On a Mac, `make mac` builds `build/macos/Build/Products/Release/SpinRack.app`,
 which bundles and runs its own Gutter server. The build needs Go and a clone of
 [gutter-server](https://github.com/rthaines211/gutter-server) at
 `~/Projects/gutter-server` (or set `GUTTER_SERVER_DIR`); it builds that repo's
-`origin/main` (or `GUTTER_SERVER_REF`). With Xcode 27, use
+last-fetched `origin/main` (or `GUTTER_SERVER_REF`) and never fetches, so run
+`git -C ~/Projects/gutter-server fetch` first for the latest. With Xcode 27, use
 `FLUTTER_XCODE_ARCHS=arm64 make mac` (see CLAUDE.md). Check the bundled server with
 `macos/scripts/check-helper.sh build/macos/Build/Products/Release/SpinRack.app`.
 

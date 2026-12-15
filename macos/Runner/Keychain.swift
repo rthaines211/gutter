@@ -12,12 +12,16 @@ enum Keychain {
          kSecAttrAccount as String: account]
     }
 
-    static func password(service: String) -> String? {
+    /// Any failure is nil. Use `read` where "missing" and "couldn't read" differ.
+    static func password(service: String) -> String? { read(service: service).password }
+
+    /// The password and the keychain's status: errSecItemNotFound = no item.
+    static func read(service: String) -> (password: String?, status: OSStatus) {
         var q = base(service)
         q[kSecReturnData as String] = true
         var out: AnyObject?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
-        return String(data: d, encoding: .utf8)
+        let status = SecItemCopyMatching(q as CFDictionary, &out)
+        return ((out as? Data).flatMap { String(data: $0, encoding: .utf8) }, status)
     }
 
     /// nil or empty deletes the item. Returns false if the keychain refused the write.

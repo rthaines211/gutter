@@ -44,13 +44,17 @@ final class ServerSupervisor {
     private var poller: Timer?
     private var observers: [() -> Void] = []
 
-    init(support: URL, defaults: UserDefaults, helperURL: URL?, keychainService: String = Keychain.service) {
+    private let readPassword: (String) -> (password: String?, status: OSStatus)
+
+    init(support: URL, defaults: UserDefaults, helperURL: URL?, keychainService: String = Keychain.service,
+         readPassword: @escaping (String) -> (password: String?, status: OSStatus) = Keychain.read) {
         self.support = support
         self.defaults = defaults
         self.helperURL = helperURL
         self.keychainService = keychainService
+        self.readPassword = readPassword
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
-        password = Keychain.password(service: keychainService)
+        password = readPassword(keychainService).password
         _ = resolveFolders()
     }
 
@@ -180,7 +184,20 @@ final class ServerSupervisor {
         guard let exe = helperURL else {
             state = .stopped; detail = "Helper missing from the app bundle."; return
         }
-        if password == nil { savePassword(Keychain.newPassword()) }
+        if password == nil {
+            // Only a missing item gets a new password: replacing one we merely couldn't
+            // read (denied, locked, ACL) would lock every paired device out.
+            let r = readPassword(keychainService)
+            if r.status == errSecItemNotFound {
+                savePassword(Keychain.newPassword())
+            } else if r.status == errSecSuccess, let p = r.password {
+                password = p
+            } else {
+                state = .stopped; detail = "Can't read the server password from the keychain."
+                note("not starting: keychain read failed (\(r.status))")
+                return
+            }
+        }
         do {
             for u in folderURLs { if u.startAccessingSecurityScopedResource() { scoped.append(u) } }
             // The helper can't use our app-scoped bookmarks; plain bookmarks made
