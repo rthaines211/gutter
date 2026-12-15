@@ -3,6 +3,22 @@ import FlutterMacOS
 
 @main
 class AppDelegate: FlutterAppDelegate {
+  /// Under XCTest the real app is only the test host: never touch the real
+  /// server, its support dir or keychain item.
+  static let underTest = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+
+  override func applicationDidFinishLaunching(_ notification: Notification) {
+    super.applicationDidFinishLaunching(notification)
+    // Started here, not from Dart, so the server runs before Flutter asks.
+    if !Self.underTest { ServerSupervisor.shared.boot() }
+  }
+
+  override func applicationWillTerminate(_ notification: Notification) {
+    // Quit never leaves the helper holding the port.
+    if !Self.underTest { ServerSupervisor.shared.stop() }
+    super.applicationWillTerminate(notification)
+  }
+
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
     return true
   }

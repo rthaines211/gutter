@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'providers/pro_provider.dart';
+import 'providers/mac_server_provider.dart';
 import 'services/source_auth_client.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
@@ -81,6 +82,9 @@ void main() async {
   // Listen to StoreKit from launch: purchases approved while the app was
   // closed (Ask to Buy, a kill mid-purchase) arrive now, not at a paywall.
   container.read(proProvider);
+  // The app's own server (started by AppDelegate) becomes the default
+  // source once it's up, so a fresh Mac install skips onboarding.
+  if (isMac) container.read(macServerProvider);
 
   HeartbeatWriter(
     heartbeatFile: heartbeatFile,
