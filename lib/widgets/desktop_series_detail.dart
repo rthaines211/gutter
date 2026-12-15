@@ -8,12 +8,14 @@ import '../config/scheme.dart';
 import '../models/series.dart';
 import '../providers/accent_provider.dart';
 import '../providers/library_provider.dart';
+import '../providers/mac_server_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/providers.dart';
 import '../providers/review_provider.dart';
 import '../providers/source_provider.dart';
 import '../screens/reader_screen.dart';
 import 'cover_flight_route.dart';
+import 'issue_list_view.dart' show WritebackBadge;
 import 'issues_table.dart';
 
 /// Opens [issue] in the reader with the rest of [detail] as its run.
@@ -68,6 +70,68 @@ String seriesMetaLine(SeriesDetail d) {
 }
 
 enum SeriesDetailTab { issues, files }
+
+/// Where the series lives on disk and each issue's file.
+class _FilesTab extends ConsumerWidget {
+  final SeriesDetail detail;
+  const _FilesTab({required this.detail});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.scheme;
+    final path = detail.folderPath;
+    if (path.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text("This source doesn't share file locations.",
+            style: TextStyle(fontSize: 13, color: s.t2)),
+      );
+    }
+    final local = ref.watch(
+        activeSourceProvider.select((s) => s.baseUrl.startsWith('http://127.0.0.1:')));
+    final mac = ref.read(macServerClientProvider);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+      children: [
+        Row(children: [
+          Icon(Icons.folder_outlined, size: 18, color: s.t2),
+          const SizedBox(width: 8),
+          Expanded(
+            child: SelectableText(path, style: TextStyle(fontSize: 13, color: s.tx)),
+          ),
+          TextButton(
+            onPressed: () => Clipboard.setData(ClipboardData(text: path)),
+            child: const Text('Copy'),
+          ),
+          if (local)
+            TextButton(
+              onPressed: () => mac.revealInFinder(path),
+              child: const Text('Show in Finder'),
+            ),
+        ]),
+        const SizedBox(height: 8),
+        for (final i in detail.issues)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(children: [
+              Icon(Icons.insert_drive_file_outlined, size: 15, color: s.t3),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(i.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, color: s.t2)),
+              ),
+              if (i.writebackStatus != null)
+                Tooltip(
+                  message: i.writebackError ?? '',
+                  child: WritebackBadge(issue: i),
+                ),
+            ]),
+          ),
+      ],
+    );
+  }
+}
 
 /// The desktop Series detail: it fills the content pane (the Issues table
 /// needs the width), Back or Esc returns to the grid.
@@ -237,7 +301,7 @@ class _DesktopSeriesDetailState extends ConsumerState<DesktopSeriesDetail> {
                 folderPath: d.folderPath,
                 onOpen: (i) => openSeriesIssue(context, d, i),
               ),
-            SeriesDetailTab.files => const SizedBox.shrink(),
+            SeriesDetailTab.files => _FilesTab(detail: d),
           },
         ),
       ],

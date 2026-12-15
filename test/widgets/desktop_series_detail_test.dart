@@ -179,6 +179,53 @@ void main() {
     expect(back, 2);
   });
 
+  group('files tab', () {
+    Future<void> openFiles(WidgetTester t, SeriesDetail d) async {
+      await pumpDetail(t, d);
+      await t.tap(find.text('Files'));
+      await t.pump();
+    }
+
+    testWidgets('files tab shows path and files', (t) async {
+      await openFiles(t, series(threeIssues));
+      expect(find.text('/lib/Saga'), findsOneWidget);
+      expect(find.text('Saga 001.cbz'), findsOneWidget);
+      expect(find.text('Show in Finder'), findsOneWidget);
+    });
+
+    testWidgets('copy puts the path on the clipboard', (t) async {
+      String? copied;
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(() => t.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+      await openFiles(t, series(threeIssues));
+      await t.tap(find.text('Copy'));
+      await t.pump();
+      expect(copied, '/lib/Saga');
+    });
+
+    testWidgets('writeback badge only when status set', (t) async {
+      await openFiles(t, series([
+        issue('1', writeback: 'error'),
+        issue('2'),
+      ]));
+      expect(find.byType(Tooltip), findsOneWidget);
+      expect(find.byIcon(Icons.sync_problem), findsOneWidget);
+    });
+
+    testWidgets('empty path explains', (t) async {
+      await openFiles(t, series(threeIssues, folder: ''));
+      expect(find.text("This source doesn't share file locations."), findsOneWidget);
+      expect(find.text('Saga 001.cbz'), findsNothing);
+    });
+  });
+
   test('meta line drops missing parts', () {
     expect(seriesMetaLine(series([issue('1', date: '2016-01-01')])), 'DC · 2016');
   });
