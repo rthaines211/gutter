@@ -171,6 +171,53 @@ final class ServerSupervisorTests: XCTestCase {
         XCTAssertEqual(Keychain.read(service: service).status, errSecItemNotFound, "no new password written")
     }
 
+    func testHasComicsFindsNestedFile() throws {
+        let dir = try folder("lib")
+        let deep = dir.appendingPathComponent("a/b/c")
+        try FileManager.default.createDirectory(at: deep, withIntermediateDirectories: true)
+        try Data().write(to: deep.appendingPathComponent("x.CBZ"))
+        XCTAssertTrue(ServerSupervisor.folderHasComics(dir))
+    }
+
+    func testHasComicsFalseForEmptyTree() throws {
+        let dir = try folder("empty")
+        try FileManager.default.createDirectory(at: dir.appendingPathComponent("sub"), withIntermediateDirectories: true)
+        try Data().write(to: dir.appendingPathComponent("notes.txt"))
+        try Data().write(to: dir.appendingPathComponent("sub/cover.jpg"))
+        XCTAssertFalse(ServerSupervisor.folderHasComics(dir))
+    }
+
+    func testHasComicsRunsOffMainAndReportsNilWhileChecking() async throws {
+        let dir = try folder("comics")
+        try Data().write(to: dir.appendingPathComponent("Saga 001.cbz"))
+        let s = make()
+        let done = expectation(description: "check finished")
+        done.assertForOverFulfill = false // later changes (stop in tearDown) report it again
+        s.observe { [weak self] in
+            guard let self else { return }
+            if self.folders(s).first?["hasComics"] as? Bool == true { done.fulfill() }
+        }
+        try s.addFolder(dir)
+        XCTAssertTrue(folders(s).first?["hasComics"] is NSNull, "unknown while checking")
+        XCTAssertEqual(folders(s).first?["writable"] as? Bool, true)
+        await fulfillment(of: [done], timeout: 5)
+    }
+
+    func testComicVineKeyPassedAsEnv() {
+        XCTAssertTrue(Keychain.setPassword("cv-key", service: service, account: Keychain.comicVineAccount))
+        defer { Keychain.setPassword(nil, service: service, account: Keychain.comicVineAccount) }
+        let s = make()
+        XCTAssertTrue(s.hasComicVineKey())
+        XCTAssertEqual(s.helperEnvironment()["GUTTER_COMICVINE_KEY"], "cv-key")
+        Keychain.setPassword(nil, service: service, account: Keychain.comicVineAccount)
+        XCTAssertNil(s.helperEnvironment()["GUTTER_COMICVINE_KEY"])
+    }
+
+    func testQRCodeIsPNG() throws {
+        let png = try XCTUnwrap(ServerChannel.qrPNG("http://192.168.1.20:18081"))
+        XCTAssertEqual(Array(png.prefix(4)), [0x89, 0x50, 0x4E, 0x47])
+    }
+
     /// A listening socket on 127.0.0.1:port, like another app holding it.
     private func listen(_ port: Int) throws -> Int32 {
         let fd = socket(AF_INET, SOCK_STREAM, 0)

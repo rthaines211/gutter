@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage
 import FlutterMacOS
 
 /// The `app.spinrack/server` channel: Dart calls into `ServerSupervisor`,
@@ -46,8 +47,43 @@ final class ServerChannel {
                 result(FlutterError(code: "setLaunchAtLogin", message: error.localizedDescription, details: nil))
             }
         case "showLogs": NSWorkspace.shared.open(supervisor.logURL); result(nil)
+        case "qrCode":
+            guard let png = Self.qrPNG(args["text"] as? String ?? "") else {
+                return result(FlutterError(code: "qrCode", message: "Could not make a QR code", details: nil))
+            }
+            result(FlutterStandardTypedData(bytes: png))
+        case "revealInFinder":
+            if let path = args["path"] as? String { Self.reveal(path) }
+            result(nil)
+        case "setComicVineKey":
+            supervisor.setComicVineKey(args["key"] as? String ?? "")
+            result(nil)
+        case "hasComicVineKey": result(supervisor.hasComicVineKey())
+        case "closeWindow": NSApp.mainWindow?.performClose(nil); result(nil)
+        case "openUrl":
+            if let s = args["url"] as? String, let u = URL(string: s), u.scheme == "https" {
+                NSWorkspace.shared.open(u)
+            }
+            result(nil)
         default: result(FlutterMethodNotImplemented)
         }
+    }
+
+    /// Error correction M, scaled ×10 with nearest sampling so the modules stay sharp.
+    static func qrPNG(_ text: String) -> Data? {
+        guard let f = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        f.setValue(Data(text.utf8), forKey: "inputMessage")
+        f.setValue("M", forKey: "inputCorrectionLevel")
+        guard let img = f.outputImage?.samplingNearest()
+            .transformed(by: CGAffineTransform(scaleX: 10, y: 10)) else { return nil }
+        return NSBitmapImageRep(ciImage: img).representation(using: .png, properties: [:])
+    }
+
+    /// Selects the file in Finder, or opens its folder when the file is gone.
+    static func reveal(_ path: String) {
+        let u = URL(fileURLWithPath: path)
+        let target = FileManager.default.fileExists(atPath: path) ? u : u.deletingLastPathComponent()
+        NSWorkspace.shared.activateFileViewerSelecting([target])
     }
 
     /// Directories only, several at once. Null when cancelled, else the new status.

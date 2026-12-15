@@ -35,6 +35,10 @@ final class ServerSupervisor {
     private var folders: [(path: String, online: Bool)] = []
     private var scanned = 0, total = 0
     private var suggestedPort: Int?
+    /// Background folder checks by path; cleared when the folder list changes.
+    private var checks: [String: (writable: Bool, hasComics: Bool)] = [:]
+    private var checking: Set<String> = []
+    private var checkGeneration = 0
 
     private var proc: Process?
     private var wantRunning = false
@@ -47,7 +51,7 @@ final class ServerSupervisor {
     private let readPassword: (String) -> (password: String?, status: OSStatus)
 
     init(support: URL, defaults: UserDefaults, helperURL: URL?, keychainService: String = Keychain.service,
-         readPassword: @escaping (String) -> (password: String?, status: OSStatus) = Keychain.read) {
+         readPassword: @escaping (String) -> (password: String?, status: OSStatus) = { Keychain.read(service: $0) }) {
         self.support = support
         self.defaults = defaults
         self.helperURL = helperURL
@@ -94,7 +98,13 @@ final class ServerSupervisor {
             "activePort": activePort ?? port,
             "password": password ?? "",
             "urls": urls,
-            "folders": folders.map { ["path": $0.path, "online": $0.online] as [String: Any] },
+            "folders": folders.map { f -> [String: Any] in
+                let c = checks[f.path]
+                return ["path": f.path, "online": f.online,
+                        // Unknown until the background check is done: never stat a share here.
+                        "writable": c?.writable ?? true,
+                        "hasComics": c.map { $0.hasComics as Any } ?? NSNull()]
+            },
             "scanned": scanned,
             "total": total,
             "launchAtLogin": SMAppService.mainApp.status == .enabled,
@@ -166,8 +176,60 @@ final class ServerSupervisor {
         }
     }
 
+    func setComicVineKey(_ key: String) {
+        let k = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !Keychain.setPassword(k, service: keychainService, account: Keychain.comicVineAccount) {
+            note("could not save the ComicVine key to the keychain")
+        }
+        settingChanged()
+    }
+
+    func hasComicVineKey() -> Bool { comicVineKey() != nil }
+
+    private func comicVineKey() -> String? {
+        Keychain.password(service: keychainService, account: Keychain.comicVineAccount).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
     private func folderListChanged() {
+        checks = [:]
+        checking = []
+        checkGeneration += 1
         if wantRunning { restart() } else { _ = resolveFolders(); changed() }
+    }
+
+    /// Starts a background check for every online folder not checked yet.
+    private func checkFolders() {
+        let gen = checkGeneration
+        for f in folders where f.online && checks[f.path] == nil && !checking.contains(f.path) {
+            checking.insert(f.path)
+            let path = f.path
+            Task.detached(priority: .utility) { [weak self] in
+                let r = ServerSupervisor.checkFolder(URL(fileURLWithPath: path))
+                await self?.checked(path, r, gen)
+            }
+        }
+    }
+
+    private func checked(_ path: String, _ r: (writable: Bool, hasComics: Bool), _ gen: Int) {
+        guard gen == checkGeneration else { return }
+        checking.remove(path)
+        checks[path] = r
+        changed()
+    }
+
+    nonisolated static func checkFolder(_ url: URL) -> (writable: Bool, hasComics: Bool) {
+        let readOnly = (try? url.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly ?? false
+        return (FileManager.default.isWritableFile(atPath: url.path) && !readOnly, folderHasComics(url))
+    }
+
+    /// True at the first comic file at any depth; hidden files and packages are skipped.
+    nonisolated static func folderHasComics(_ url: URL) -> Bool {
+        let exts: Set<String> = ["cbz", "cbr", "cb7", "pdf"]
+        guard let e = FileManager.default.enumerator(
+            at: url, includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return false }
+        for case let f as URL in e where exts.contains(f.pathExtension.lowercased()) { return true }
+        return false
     }
 
     private func settingChanged() {
@@ -239,10 +301,7 @@ final class ServerSupervisor {
             pr.executableURL = exe
             pr.arguments = Self.helperArguments(config: cfg, bookmarkFiles: files)
             pr.currentDirectoryURL = support
-            // No inherited GUTTER_* (auth, writeback): only the app's settings apply.
-            var env = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("GUTTER_") }
-            env["GUTTER_PASSWORD"] = password ?? ""
-            pr.environment = env
+            pr.environment = helperEnvironment()
             rotateLog()
             let log = try openLog()
             pr.standardOutput = log
@@ -263,6 +322,14 @@ final class ServerSupervisor {
             detail = "Could not start: \(error.localizedDescription)"
             state = .stopped
         }
+    }
+
+    /// No inherited GUTTER_* (auth, writeback): only the app's settings apply.
+    func helperEnvironment() -> [String: String] {
+        var env = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("GUTTER_") }
+        env["GUTTER_PASSWORD"] = password ?? ""
+        if let k = comicVineKey() { env["GUTTER_COMICVINE_KEY"] = k }
+        return env
     }
 
     private func exited(_ p: Process) {
@@ -341,6 +408,7 @@ final class ServerSupervisor {
         }
         if bms != bookmarks { bookmarks = bms }
         folders = list
+        checkFolders()
         return out
     }
 
