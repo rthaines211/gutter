@@ -14,6 +14,7 @@ import '../providers/review_provider.dart';
 import '../providers/source_provider.dart';
 import '../screens/reader_screen.dart';
 import 'cover_flight_route.dart';
+import 'issues_table.dart';
 
 /// Opens [issue] in the reader with the rest of [detail] as its run.
 void openSeriesIssue(BuildContext context, SeriesDetail detail, SeriesIssue issue) {
@@ -230,7 +231,12 @@ class _DesktopSeriesDetailState extends ConsumerState<DesktopSeriesDetail> {
         Container(height: 0.5, color: s.hair),
         Expanded(
           child: switch (_tab) {
-            SeriesDetailTab.issues => const SizedBox.shrink(),
+            SeriesDetailTab.issues => IssuesTable(
+                seriesId: d.id,
+                issues: d.issues,
+                folderPath: d.folderPath,
+                onOpen: (i) => openSeriesIssue(context, d, i),
+              ),
             SeriesDetailTab.files => const SizedBox.shrink(),
           },
         ),
