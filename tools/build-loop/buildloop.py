@@ -8,6 +8,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -750,5 +751,10 @@ def main(argv=None):
     return loop(state, deps, state_path)
 
 
+def _term_as_interrupt(signum, frame):
+    raise KeyboardInterrupt  # kill <pid> takes the Ctrl-C path: subprocess.run kills the claude -p child, state is saved
+
+
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, _term_as_interrupt)
     sys.exit(main())
