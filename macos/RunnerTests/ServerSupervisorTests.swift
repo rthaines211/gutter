@@ -69,12 +69,17 @@ final class ServerSupervisorTests: XCTestCase {
         XCTAssertEqual(make().status()["port"] as? Int, 8081)
     }
 
-    func testSameVolume() {
-        let share = URL(fileURLWithPath: "/Volumes/Comics")
-        XCTAssertTrue(ServerSupervisor.sameVolume(recorded: share, current: URL(fileURLWithPath: "/Volumes/Comics/")))
+    func testLeftoverMountPoint() {
+        let u = { URL(fileURLWithPath: $0) }
+        let share = u("/Volumes/Comics")
+        // Mounted.
+        XCTAssertFalse(ServerSupervisor.leftoverMountPoint(recorded: share, current: u("/Volumes/Comics/"), path: u("/Volumes/Comics/DC")))
         // Unmounted: the leftover mount point sits on the boot volume.
-        XCTAssertFalse(ServerSupervisor.sameVolume(recorded: share, current: URL(fileURLWithPath: "/")))
-        XCTAssertTrue(ServerSupervisor.sameVolume(recorded: nil, current: URL(fileURLWithPath: "/")))
+        XCTAssertTrue(ServerSupervisor.leftoverMountPoint(recorded: share, current: u("/"), path: u("/Volumes/Comics/DC")))
+        // Remounted elsewhere: the bookmark followed the volume.
+        XCTAssertFalse(ServerSupervisor.leftoverMountPoint(recorded: share, current: u("/Volumes/Comics-1"), path: u("/Volumes/Comics-1/DC")))
+        XCTAssertFalse(ServerSupervisor.leftoverMountPoint(recorded: nil, current: u("/"), path: u("/Volumes/Comics/DC")))
+        XCTAssertFalse(ServerSupervisor.leftoverMountPoint(recorded: u("/"), current: u("/Volumes/X"), path: u("/Volumes/X/a")))
     }
 
     func testPasswordUpdateKeepsOneItem() {

@@ -60,7 +60,7 @@ final class ServerSupervisor {
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didUnmountNotification, object: nil, queue: .main
         ) { [weak self] n in
-            let vol = (n.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL)?.standardizedFileURL.path
+            let vol = (n.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL)?.resolvingSymlinksInPath().path
             MainActor.assumeIsolated { self?.volumeUnmounted(vol) }
         }
     }
@@ -314,13 +314,21 @@ final class ServerSupervisor {
             var stale = false
             if let u = try? URL(resolvingBookmarkData: bm, options: [.withSecurityScope, .withoutUI, .withoutMounting],
                                 bookmarkDataIsStale: &stale),
-               FileManager.default.fileExists(atPath: u.path),
-               // An unmounted share can leave its empty mount point behind: same path, other volume.
-               Self.sameVolume(recorded: URL.resourceValues(forKeys: [.volumeURLKey], fromBookmarkData: bm)?.volume,
-                               current: try? u.resourceValues(forKeys: [.volumeURLKey]).volume) {
-                if stale, let fresh = try? u.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) {
+               FileManager.default.fileExists(atPath: u.path) {
+                let recorded = URL.resourceValues(forKeys: [.volumeURLKey], fromBookmarkData: bm)?.volume
+                let current = try? u.resourceValues(forKeys: [.volumeURLKey]).volume
+                // An unmounted share can leave its empty mount point behind: same path, other volume.
+                if Self.leftoverMountPoint(recorded: recorded, current: current, path: u) {
+                    out.append(nil)
+                    list.append((u.path, false))
+                    continue
+                }
+                // A share that remounted elsewhere (Comics-1) gets a fresh bookmark, so the
+                // recorded volume follows it.
+                let moved = recorded != nil && recorded?.resolvingSymlinksInPath().path != current?.resolvingSymlinksInPath().path
+                if stale || moved, let fresh = try? u.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) {
                     bms[i] = fresh
-                    note("refreshed stale bookmark for \(u.path)")
+                    note("refreshed bookmark for \(u.path)")
                 }
                 out.append(u)
                 list.append((u.path, true))
@@ -353,10 +361,14 @@ final class ServerSupervisor {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    /// A bookmark with no recorded volume passes (nothing to compare).
-    nonisolated static func sameVolume(recorded: URL?, current: URL?) -> Bool {
-        guard let recorded else { return true }
-        return recorded.standardizedFileURL.path == current?.standardizedFileURL.path
+    /// True when `path` sits inside the bookmark's recorded mount point but that path is
+    /// now on another volume: the share is gone and only its empty directory is left.
+    /// No recorded volume, or the boot volume (it can't unmount), is never a leftover.
+    nonisolated static func leftoverMountPoint(recorded: URL?, current: URL?, path: URL) -> Bool {
+        guard let r = recorded?.resolvingSymlinksInPath().path, r != "/",
+              r != current?.resolvingSymlinksInPath().path else { return false }
+        let p = path.resolvingSymlinksInPath().path
+        return p == r || p.hasPrefix(r + "/")
     }
 
     static func backoff(failures: Int) -> TimeInterval { min(pow(2, Double(failures)), 60) }
