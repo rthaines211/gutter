@@ -5,15 +5,15 @@ class MainFlutterWindow: NSWindow {
   private var serverChannel: ServerChannel?
 
   override func awakeFromNib() {
+    // No Dart under XCTest: its keychain reads would prompt and hang the test host.
+    if AppDelegate.underTest { super.awakeFromNib(); return }
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
-    if !AppDelegate.underTest {
-      serverChannel = ServerChannel(messenger: flutterViewController.engine.binaryMessenger, supervisor: .shared)
-    }
+    serverChannel = ServerChannel(messenger: flutterViewController.engine.binaryMessenger, supervisor: .shared)
 
     super.awakeFromNib()
   }
