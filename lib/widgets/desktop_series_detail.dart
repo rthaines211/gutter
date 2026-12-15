@@ -156,9 +156,26 @@ class _DesktopSeriesDetailState extends ConsumerState<DesktopSeriesDetail> {
           child: Text('Failed to load: $e', style: TextStyle(color: context.scheme.t2))),
       data: _content,
     );
+    // Back sits outside the data state so loading and errors can leave too.
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): widget.onBack},
-      child: Focus(autofocus: true, child: body),
+      child: Focus(
+        autofocus: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 24, 0),
+              child: TextButton.icon(
+                onPressed: widget.onBack,
+                icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                label: const Text('Back'),
+              ),
+            ),
+            Expanded(child: body),
+          ],
+        ),
+      ),
     );
   }
 
@@ -179,14 +196,6 @@ class _DesktopSeriesDetailState extends ConsumerState<DesktopSeriesDetail> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 24, 0),
-          child: TextButton.icon(
-            onPressed: widget.onBack,
-            icon: const Icon(Icons.arrow_back_rounded, size: 16),
-            label: const Text('Back'),
-          ),
-        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
           child: Row(

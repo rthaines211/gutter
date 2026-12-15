@@ -150,11 +150,21 @@ class _IssuesTableState extends ConsumerState<IssuesTable> {
     if (first != null) widget.onOpen?.call(first);
   }
 
-  Future<void> _mark(List<SeriesIssue> issues, bool read) => Future.wait([
+  Future<void> _mark(List<SeriesIssue> issues, bool read) async {
+    try {
+      // Local-first: each writes the mirror, then the server (outbox on failure).
+      await Future.wait([
         for (final i in issues)
           widget.markIssueOverride(
               ref: ref, issue: i, seriesId: widget.seriesId, read: read),
       ]);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text("Couldn't update: $e")));
+      }
+    }
+  }
 
   Future<void> _menu(int row, Offset at) async {
     if (!_sel.selected.contains(row)) setState(() => _sel.click(row));
@@ -167,7 +177,8 @@ class _IssuesTableState extends ConsumerState<IssuesTable> {
       const PopupMenuItem(value: 'read', child: Text('Mark as Read')),
       const PopupMenuItem(value: 'unread', child: Text('Mark as Unread')),
       if (queues.isNotEmpty)
-        const PopupMenuItem(value: 'queue', child: Text('Add to Queue ▸')),
+        // Queues hold series, not issues.
+        const PopupMenuItem(value: 'queue', child: Text('Add Series to Queue ▸')),
       if (local && widget.folderPath.isNotEmpty)
         const PopupMenuItem(value: 'finder', child: Text('Show in Finder')),
     ]);

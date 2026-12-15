@@ -226,9 +226,10 @@ final class ServerSupervisor {
     nonisolated static func folderHasComics(_ url: URL) -> Bool {
         let exts: Set<String> = ["cbz", "cbr", "cb7", "pdf"]
         guard let e = FileManager.default.enumerator(
-            at: url, includingPropertiesForKeys: nil,
+            at: url, includingPropertiesForKeys: [.isRegularFileKey],
             options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return false }
-        for case let f as URL in e where exts.contains(f.pathExtension.lowercased()) { return true }
+        for case let f as URL in e where exts.contains(f.pathExtension.lowercased())
+            && (try? f.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true { return true }
         return false
     }
 

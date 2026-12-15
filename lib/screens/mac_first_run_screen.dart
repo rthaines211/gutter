@@ -262,7 +262,8 @@ class _ScanStepState extends ConsumerState<_ScanStep> {
         return;
       }
       _lastSync = now;
-      ref.read(syncEngineProvider)?.sync();
+      // A failed pull just waits for the next status push.
+      ref.read(syncEngineProvider)?.sync().catchError((Object _) {});
     });
   }
 

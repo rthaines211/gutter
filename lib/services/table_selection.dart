@@ -27,7 +27,11 @@ class TableSelection {
   void extend(int i) {
     final a = _anchor ??= i;
     _selected.removeAll(_range);
-    _range = {for (var k = min(a, i); k <= max(a, i); k++) k};
+    // Only rows this ⇧-click adds, so the next one keeps ⌘-clicked rows.
+    _range = {
+      for (var k = min(a, i); k <= max(a, i); k++)
+        if (!_selected.contains(k)) k
+    };
     _selected.addAll(_range);
   }
 
