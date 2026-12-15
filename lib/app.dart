@@ -8,6 +8,8 @@ import 'config/flavor.dart';
 import 'config/platform.dart';
 import 'widgets/mac_menus.dart';
 import 'providers/app_breadcrumbs.dart';
+import 'providers/mac_first_run_provider.dart';
+import 'screens/mac_first_run_screen.dart';
 import 'providers/scheme_provider.dart';
 import 'providers/source_provider.dart';
 import 'screens/onboarding_screen.dart';
@@ -53,7 +55,11 @@ class ComicReaderApp extends ConsumerWidget {
         return isMac ? MacMenus(child: app) : app;
       },
       // Saving a URL in onboarding rebuilds this into the shell.
-      home: needsServer ? const OnboardingScreen() : const AppShell(),
+      home: switch (isMac ? ref.watch(macFirstRunProvider) : false) {
+        null => const Scaffold(),
+        true => const MacFirstRunScreen(),
+        false => needsServer ? const OnboardingScreen() : const AppShell(),
+      },
     );
   }
 }
