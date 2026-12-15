@@ -72,3 +72,6 @@ CLAUDE.local.md
 
 # Written by the Makefile before every build (personal vs store)
 ios/Flutter/Flavor.xcconfig
+
+# QA toolkit plugin session files
+qa-artifacts/
