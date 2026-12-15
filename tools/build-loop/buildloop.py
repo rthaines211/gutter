@@ -63,7 +63,7 @@ def fingerprint(own_result=None):
     result file, the loop's own code, and both repos' git config and hooks. The local twin of guard(): it
     stops a step that got past bash_guard. An unreadable file raises GuardTripped."""
     h = hashlib.sha256()
-    roots = [(DATA, ("worktrees", "logs")), (HERE, ("__pycache__", "qa-artifacts"))]
+    roots = [(DATA, ("worktrees", "logs", "qa-artifacts")), (HERE, ("__pycache__", "qa-artifacts"))]
     roots += [(REPO_PATHS[r] / ".git", ()) for r in REPOS]
     for root, skip in roots:
         if not root.exists():
