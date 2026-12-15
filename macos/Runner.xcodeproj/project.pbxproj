@@ -364,6 +364,7 @@
 		};
 		A2B3C4D5E6F708192A3B4C5D /* Build gutter-server helper */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
