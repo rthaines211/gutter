@@ -56,10 +56,26 @@ final class ServerSupervisor {
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
         password = readPassword(keychainService).password
         _ = resolveFolders()
+        // A share unmounting under a running helper: restart, which holds it offline.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didUnmountNotification, object: nil, queue: .main
+        ) { [weak self] n in
+            let vol = (n.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL)?.standardizedFileURL.path
+            MainActor.assumeIsolated { self?.volumeUnmounted(vol) }
+        }
+    }
+
+    private func volumeUnmounted(_ vol: String?) {
+        guard let vol, proc != nil,
+              folders.contains(where: { $0.path == vol || $0.path.hasPrefix(vol.hasSuffix("/") ? vol : vol + "/") })
+        else { return }
+        note("volume unmounted: \(vol)")
+        restart()
     }
 
     /// The port saved in settings; takes effect on the next start.
-    private var port: Int { let p = defaults.integer(forKey: "port"); return p > 0 ? p : 8081 }
+    private var port: Int { let p = defaults.integer(forKey: "port"); return Self.validPort(p) ? p : 8081 }
+    nonisolated static func validPort(_ p: Int) -> Bool { (1...65535).contains(p) }
     private var bookmarks: [Data] {
         get { defaults.array(forKey: Self.bookmarksKey) as? [Data] ?? [] }
         set { defaults.set(newValue, forKey: Self.bookmarksKey) }
@@ -88,7 +104,8 @@ final class ServerSupervisor {
 
     // MARK: lifecycle
 
-    func boot() { restart() }
+    /// Starts unless the helper is already running (so a stray start never interrupts a scan).
+    func boot() { if proc == nil { restart() } }
 
     func restart() {
         killHelper()
@@ -124,6 +141,7 @@ final class ServerSupervisor {
     }
 
     func setPort(_ p: Int) {
+        guard Self.validPort(p) else { return }
         defaults.set(p, forKey: "port")
         settingChanged()
     }
@@ -221,7 +239,8 @@ final class ServerSupervisor {
             pr.executableURL = exe
             pr.arguments = Self.helperArguments(config: cfg, bookmarkFiles: files)
             pr.currentDirectoryURL = support
-            var env = ProcessInfo.processInfo.environment
+            // No inherited GUTTER_* (auth, writeback): only the app's settings apply.
+            var env = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("GUTTER_") }
             env["GUTTER_PASSWORD"] = password ?? ""
             pr.environment = env
             rotateLog()
@@ -295,7 +314,10 @@ final class ServerSupervisor {
             var stale = false
             if let u = try? URL(resolvingBookmarkData: bm, options: [.withSecurityScope, .withoutUI, .withoutMounting],
                                 bookmarkDataIsStale: &stale),
-               FileManager.default.fileExists(atPath: u.path) {
+               FileManager.default.fileExists(atPath: u.path),
+               // An unmounted share can leave its empty mount point behind: same path, other volume.
+               Self.sameVolume(recorded: URL.resourceValues(forKeys: [.volumeURLKey], fromBookmarkData: bm)?.volume,
+                               current: try? u.resourceValues(forKeys: [.volumeURLKey]).volume) {
                 if stale, let fresh = try? u.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) {
                     bms[i] = fresh
                     note("refreshed stale bookmark for \(u.path)")
@@ -329,6 +351,12 @@ final class ServerSupervisor {
             }
         }
         return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// A bookmark with no recorded volume passes (nothing to compare).
+    nonisolated static func sameVolume(recorded: URL?, current: URL?) -> Bool {
+        guard let recorded else { return true }
+        return recorded.standardizedFileURL.path == current?.standardizedFileURL.path
     }
 
     static func backoff(failures: Int) -> TimeInterval { min(pow(2, Double(failures)), 60) }

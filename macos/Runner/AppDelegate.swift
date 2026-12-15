@@ -8,6 +8,9 @@ class AppDelegate: FlutterAppDelegate {
   static let underTest = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
   private var statusMenu: StatusMenu?
+  /// Folders opened with the app arrive before didFinishLaunching; held until the
+  /// LCS migration has looked, or it would see folders and skip the import.
+  private var launchFolders: [URL]? = []
 
   // No super calls: FlutterAppDelegate doesn't implement these two, and
   // calling super raises an exception AppKit swallows, silently skipping the rest.
@@ -18,8 +21,17 @@ class AppDelegate: FlutterAppDelegate {
     LCSMigration.run(supervisor: .shared, defaults: .standard, dirs: LCSMigration.oldSupportDirs,
                      oldPassword: { Keychain.password(service: LCSMigration.oldKeychainService) },
                      confirmQuitLCS: LCSMigration.askToQuitLCS)
+    let pending = launchFolders ?? []
+    launchFolders = nil
+    addFolders(pending)
     // Started here, not from Dart, so the server runs before Flutter asks.
     ServerSupervisor.shared.boot()
+  }
+
+  @MainActor private func addFolders(_ urls: [URL]) {
+    for url in urls {
+      do { try ServerSupervisor.shared.addFolder(url) } catch { NSAlert(error: error).runModal() }
+    }
   }
 
   override func applicationWillTerminate(_ notification: Notification) {
@@ -45,9 +57,8 @@ class AppDelegate: FlutterAppDelegate {
     let others = urls.filter { !isDir($0) }
     if !others.isEmpty { super.application(application, open: others) }
     if Self.underTest { return }
-    for url in urls where isDir(url) {
-      do { try ServerSupervisor.shared.addFolder(url) } catch { NSAlert(error: error).runModal() }
-    }
+    let dirs = urls.filter(isDir)
+    if launchFolders != nil { launchFolders! += dirs } else { addFolders(dirs) }
   }
 
   func showMainWindow() {

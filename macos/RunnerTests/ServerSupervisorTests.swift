@@ -56,6 +56,33 @@ final class ServerSupervisorTests: XCTestCase {
                        "a: 1\nb: 3\nc: 4\n")
     }
 
+    func testSetPortIgnoresOutOfRange() {
+        let s = make()
+        let before = s.status()["port"] as? Int
+        s.setPort(70000)
+        s.setPort(0)
+        XCTAssertEqual(s.status()["port"] as? Int, before)
+    }
+
+    func testOutOfRangeStoredPortFallsBack() {
+        defaults.set(70000, forKey: "port")
+        XCTAssertEqual(make().status()["port"] as? Int, 8081)
+    }
+
+    func testSameVolume() {
+        let share = URL(fileURLWithPath: "/Volumes/Comics")
+        XCTAssertTrue(ServerSupervisor.sameVolume(recorded: share, current: URL(fileURLWithPath: "/Volumes/Comics/")))
+        // Unmounted: the leftover mount point sits on the boot volume.
+        XCTAssertFalse(ServerSupervisor.sameVolume(recorded: share, current: URL(fileURLWithPath: "/")))
+        XCTAssertTrue(ServerSupervisor.sameVolume(recorded: nil, current: URL(fileURLWithPath: "/")))
+    }
+
+    func testPasswordUpdateKeepsOneItem() {
+        XCTAssertTrue(Keychain.setPassword("first", service: service))
+        XCTAssertTrue(Keychain.setPassword("second", service: service))
+        XCTAssertEqual(Keychain.password(service: service), "second")
+    }
+
     func testHelperArgumentsOneBookmarkPerFolder() {
         let cfg = URL(fileURLWithPath: "/s/config.yaml")
         let f0 = URL(fileURLWithPath: "/s/folder-0.bookmark"), f1 = URL(fileURLWithPath: "/s/folder-1.bookmark")
