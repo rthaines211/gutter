@@ -23,7 +23,6 @@ import 'missing_issue_slot.dart';
 import 'riffle_entry.dart';
 import 'series_detail_header.dart';
 import 'series_download_sheet.dart';
-import 'series_stat_tiles.dart';
 import 'issue_grid_view.dart';
 import 'issue_list_view.dart';
 import 'metadata_edit_sheet.dart';
@@ -231,18 +230,15 @@ class _SeriesDetailPanelState extends ConsumerState<SeriesDetailPanel> {
               onFolderRenamed: widget.onClose,
             ),
             resumeButtonContent: _buildResumeLabel(resumeIssue, isOffline, oneShot: detail.issueCount == 1),
+            resumeProgress: _resumeProgress(resumeIssue),
+            downloadLabel: _downloadLabel(),
             progress: progress,
           ),
         ),
 
-        // Next-up card + stat tiles
+        // Issues header with view toggle + sort, right under the buttons.
         SliverToBoxAdapter(
-          child: _buildNextUpAndStats(detail, resumeIssue, serverUrl),
-        ),
-
-        // Issues header with view toggle + sort
-        SliverToBoxAdapter(
-          child: detail.issueCount > 1 ? _buildIssuesHeader() : const SizedBox.shrink(),
+          child: detail.issueCount > 1 ? _buildIssuesHeader(detail) : const SizedBox.shrink(),
         ),
 
         // Issue list / grid
@@ -260,78 +256,92 @@ class _SeriesDetailPanelState extends ConsumerState<SeriesDetailPanel> {
     );
   }
 
-  Widget _buildNextUpAndStats(SeriesDetail detail, SeriesIssue? resumeIssue, String serverUrl) {
-    // One issue: the resume button already says everything these would.
-    if (detail.issueCount <= 1) return const SizedBox(height: 8);
-    if (resumeIssue == null) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-        child: SeriesStatTiles(detail: detail),
-      );
-    }
+  /// In progress with a known page count: how far in, for the bar inside
+  /// the resume button.
+  static double? _resumeProgress(SeriesIssue? issue) {
+    if (issue == null || issue.status == 'completed') return null;
+    final page = issue.currentPage;
+    final total = issue.totalPages;
+    if (page == null || total == null || total <= 0) return null;
+    return (page + 1) / total;
+  }
+
+  /// "Download · 2 free" while free downloads are left without Pro.
+  String _downloadLabel() {
+    if (ref.watch(proProvider)) return 'Download';
+    final left = freeDownloadsLeft(ref.watch(sharedPrefsProvider));
+    return left > 0 ? 'Download · $left free' : 'Download';
+  }
+
+  Widget _buildResumeLabel(SeriesIssue? resumeIssue, bool isOffline, {required bool oneShot}) {
+    final ink = Scheme.onAccent(widget.accent);
+    final issue = resumeIssue;
+    final inProgress = issue != null &&
+        issue.status != 'completed' &&
+        issue.currentPage != null;
+    final verb = issue == null
+        ? (isOffline ? 'No Downloaded Issues' : 'All Read')
+        : issue.status == 'completed'
+            ? 'Read'
+            : inProgress ? 'Keep reading' : 'Start';
+    final label = issue == null || oneShot ? verb : '$verb ${issue.displayName}';
+    // "P.14/36" when the page count is known, else "P.14".
+    final page = inProgress
+        ? 'P.${issue.currentPage! + 1}${issue.totalPages != null ? '/${issue.totalPages}' : ''}'
+        : null;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-      child: Column(
+      // Clear of the progress bar along the bottom.
+      padding: EdgeInsets.fromLTRB(16, 0, 16, _resumeProgress(issue) != null ? 6 : 0),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          NextUpCard(
-            issue: resumeIssue,
-            accent: widget.accent,
-            coverImageUrl: ref.watch(issueCoverUrlProvider(resumeIssue.id)),
-            onTap: () => _openIssue(detail, resumeIssue),
-          ),
-          const SizedBox(height: 12),
-          SeriesStatTiles(detail: detail),
+          Icon(Icons.play_arrow_rounded, size: 20, color: ink),
+          const SizedBox(width: 8),
+          Flexible(child: Text(
+            label,
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: ink),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          )),
+          if (page != null) ...[
+            const SizedBox(width: 10),
+            Text(page, style: context.monoCaption.copyWith(
+                fontSize: 12, fontWeight: FontWeight.w700, color: ink)),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildResumeLabel(SeriesIssue? resumeIssue, bool isOffline, {required bool oneShot}) {
-    final ink = Scheme.onAccent(widget.accent);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.play_arrow_rounded, size: 20, color: ink),
-        const SizedBox(width: 8),
-        Flexible(child: Text(
-          resumeIssue != null
-              ? '${resumeIssue.status == 'completed' ? 'Read' : resumeIssue.status == 'unread' && resumeIssue.currentPage == null ? 'Start' : 'Resume'}${oneShot ? '' : ' ${resumeIssue.displayName}'}${resumeIssue.currentPage != null && resumeIssue.status != 'completed' ? ' · P.${resumeIssue.currentPage! + 1}' : ''}'
-              : isOffline ? 'No Downloaded Issues' : 'All Read',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: ink),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        )),
-        if (resumeIssue != null &&
-            resumeIssue.currentPage != null &&
-            resumeIssue.totalPages != null) ...[
-          const SizedBox(width: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: ink.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(AppTheme.pill),
-            ),
-            child: Text(
-              '${(resumeIssue.currentPage! / resumeIssue.totalPages! * 100).round()}%',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ink),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildIssuesHeader() {
+  Widget _buildIssuesHeader(SeriesDetail detail) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 1, 20, 3),
       child: Row(
         children: [
-          const Text('Issues', style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.4,
-          )),
-          const Spacer(),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                const Text('Issues', style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
+                )),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    '${detail.readCount} OF ${detail.issueCount} READ',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.monoCaption.copyWith(
+                        fontSize: 11, fontWeight: FontWeight.w700,
+                        color: context.scheme.t3),
+                  ),
+                ),
+              ],
+            ),
+          ),
           // View toggle. Each half takes taps over a 44pt-tall box around the
           // 30pt pill; the header's vertical padding is trimmed 7pt to match.
           SizedBox(

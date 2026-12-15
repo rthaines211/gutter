@@ -480,7 +480,7 @@ void main() {
       await t.pumpWidget(header(false));
       await t.pump();
       expect(find.text('Download'), findsNothing);
-      expect(find.text('Mark Read'), findsOneWidget);
+      expect(find.text('Mark read'), findsOneWidget);
       expect(t.takeException(), isNull);
       await t.pumpWidget(header(true));
       await t.pump();

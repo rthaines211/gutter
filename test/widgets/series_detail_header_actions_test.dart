@@ -7,10 +7,9 @@ import 'package:comic_reader_app/providers/providers.dart';
 import 'package:comic_reader_app/widgets/series_detail_header.dart';
 
 void main() {
-  // Regression: the Download / Mark Read / Favorite buttons laid an icon and a
-  // label side by side in a third of the row. In the iPad split-view panel
-  // (and on a phone) a third is narrower than "Mark Read", so the labels ran
-  // into each other.
+  // Regression: the action buttons laid an icon and a label side by side in a
+  // share of the row. In the iPad split-view panel (and on a phone) a share
+  // can be narrower than the label, so the labels ran into each other.
   for (final width in [330.0, 420.0, 900.0]) {
     testWidgets('secondary actions fit at width $width', (t) async {
       SharedPreferences.setMockInitialValues({});
@@ -39,6 +38,8 @@ void main() {
                 seriesId: 's1',
                 resumeButtonContent: const Text('Resume #1'),
                 progress: 0,
+                downloadLabel: 'Download · 2 free',
+                onEditMetadata: () {},
               ),
             ),
           ),
@@ -48,15 +49,15 @@ void main() {
 
       expect(t.takeException(), isNull,
           reason: 'no overflow at width $width');
-      for (final label in ['Download', 'Mark Read', 'Favorite']) {
+      for (final label in ['Download · 2 free', 'Mark read']) {
         expect(find.text(label), findsOneWidget);
       }
+      // Favorite did nothing yet, so it's gone.
+      expect(find.text('Favorite'), findsNothing);
       // Labels must not overlap each other.
-      final download = t.getRect(find.text('Download'));
-      final markRead = t.getRect(find.text('Mark Read'));
-      final favorite = t.getRect(find.text('Favorite'));
+      final download = t.getRect(find.text('Download · 2 free'));
+      final markRead = t.getRect(find.text('Mark read'));
       expect(download.right, lessThanOrEqualTo(markRead.left));
-      expect(markRead.right, lessThanOrEqualTo(favorite.left));
     });
   }
 }

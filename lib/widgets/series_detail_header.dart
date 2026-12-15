@@ -12,12 +12,10 @@ import '../config/scheme.dart';
 import '../models/series.dart';
 import '../services/mirror/library_view.dart' show splitCreators;
 import 'caption_box.dart';
-import 'corner_box.dart';
 import 'creator_detail_panel.dart' show openCreator;
 import 'glass_button.dart';
 import 'halftone_overlay.dart';
 import 'panel_frame.dart';
-import 'series_progress_bar.dart';
 import 'series_enrichment_section.dart';
 import 'shine_overlay.dart';
 
@@ -38,6 +36,15 @@ class SeriesDetailHeader extends ConsumerWidget {
   final VoidCallback? onMore;
   final Widget resumeButtonContent;
   final double progress;
+
+  /// How far into the resume issue the reader is (0–1), drawn as a bar
+  /// inside the resume button. Null hides the bar (not started, or the page
+  /// count isn't known yet).
+  final double? resumeProgress;
+
+  /// Download button label: "Download", or "Download · 2 free" while free
+  /// downloads are left without Pro.
+  final String downloadLabel;
 
   /// Cover shadow from the design handoff: `0 24 60 rgba(0,0,0,.5)`.
   static const _coverShadow = [
@@ -64,6 +71,8 @@ class SeriesDetailHeader extends ConsumerWidget {
     this.onMore,
     required this.resumeButtonContent,
     required this.progress,
+    this.resumeProgress,
+    this.downloadLabel = 'Download',
   });
 
   String _estimateReadTime(SeriesDetail detail) {
@@ -183,9 +192,6 @@ class SeriesDetailHeader extends ConsumerWidget {
 
               // Secondary actions row
               _buildSecondaryActions(context),
-
-              // Series progress section — meaningless for a single issue.
-              if (detail.issueCount > 1) _buildProgressSection(context),
             ],
           ),
         ),
@@ -484,6 +490,16 @@ class SeriesDetailHeader extends ConsumerWidget {
           child: Stack(
             children: [
               Center(child: resumeButtonContent),
+              if (resumeProgress != null)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 7,
+                  child: _ResumeBar(
+                    value: resumeProgress!.clamp(0.0, 1.0),
+                    ink: Scheme.onAccent(accent),
+                  ),
+                ),
               const ShineOverlay(),
             ],
           ),
@@ -492,36 +508,34 @@ class SeriesDetailHeader extends ConsumerWidget {
     );
   }
 
-  /// Download / Mark Read / Favorite / edit. A third of a split-view panel or
-  /// a phone is narrower than "Mark Read" set beside its icon, so below
+  /// Download / Mark all read / edit. Half of a split-view panel or a phone
+  /// can be narrower than a label set beside its icon, so below
   /// [_stackBelow] per button the icon sits above a smaller label instead.
   static const double _stackBelow = 120;
 
   Widget _buildSecondaryActions(BuildContext context) {
+    final markLabel = detail.issueCount > 1 ? 'Mark all read' : 'Mark read';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
       child: LayoutBuilder(builder: (context, constraints) {
-        // Three flexible buttons, the square edit button, three 8pt gaps.
-        final cell = (constraints.maxWidth - 42 - 3 * 8) / 3;
+        final buttons = showDownload ? 2 : 1;
+        final edit = onEditMetadata != null ? 42 + 8 : 0;
+        final cell =
+            (constraints.maxWidth - edit - (buttons - 1) * 8) / buttons;
         final stacked = cell < _stackBelow;
         final height = stacked ? 52.0 : 42.0;
         return Row(
           children: [
             if (showDownload) ...[
             Expanded(
-              child: _actionButton(context, Icons.download_rounded, 'Download',
-                  onDownload, stacked, height),
+              child: _actionButton(context, Icons.download_rounded,
+                  downloadLabel, onDownload, stacked, height),
             ),
             const SizedBox(width: 8),
             ],
             Expanded(
               child: _actionButton(context, Icons.check_circle_outline,
-                  'Mark Read', onMarkRead, stacked, height),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _actionButton(context, Icons.bookmark_border, 'Favorite',
-                  null, stacked, height),
+                  markLabel, onMarkRead, stacked, height),
             ),
             if (onEditMetadata != null) ...[
             const SizedBox(width: 8),
@@ -586,43 +600,28 @@ class SeriesDetailHeader extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Widget _buildProgressSection(BuildContext context) {
-    final left = detail.issueCount - detail.readCount;
-    final years = seriesRunYears(
-      detail.issues.map((i) => coverYear(i.coverDate)),
-      fallback: detail.startYear ?? detail.year,
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Corner-box stats badge: issue count big, run years and the
-          // read/left split in the stack.
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 280),
-            child: CornerBox(
-              band: 'Series',
-              bandColor: accent,
-              big: '${detail.issueCount}',
-              bigCaption: detail.issueCount == 1 ? 'Issue' : 'Issues',
-              stack: [
-                ?years,
-                '${detail.readCount} read',
-                left > 0 ? '$left left' : 'complete',
-              ],
-              accent: accent,
-            ),
+/// Thin read-so-far bar inside the resume button.
+class _ResumeBar extends StatelessWidget {
+  final double value;
+  final Color ink;
+  const _ResumeBar({required this.value, required this.ink});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(2),
+      child: SizedBox(
+        height: 4,
+        child: Stack(children: [
+          Positioned.fill(child: ColoredBox(color: ink.withValues(alpha: 0.25))),
+          FractionallySizedBox(
+            widthFactor: value,
+            heightFactor: 1,
+            child: ColoredBox(color: ink.withValues(alpha: 0.9)),
           ),
-          const SizedBox(height: 14),
-          SeriesProgressBar(
-            total: detail.issueCount,
-            read: detail.readCount,
-            currentIndex: detail.readCount < detail.issueCount ? detail.readCount : null,
-            accent: accent,
-          ),
-        ],
+        ]),
       ),
     );
   }

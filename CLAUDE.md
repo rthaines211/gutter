@@ -108,6 +108,7 @@ Configurable base URL (no built-in default in public builds). Backend: the Go/SQ
 - **Library split view**: On iPad, tapping a series opens `SeriesDetailPanel` on the right, at 0.40 width in landscape and 0.46 in portrait, with no animation (local `_selectedSeriesId` state). The Creators tab uses the same split for `CreatorDetailPanel`.
 - **Reader chrome on iPad**: `ReaderTopBar(rail: true)` is a vertical rail (side set in Aa → More → Rail, `railSideProvider`, `ReaderTopBar.railTop`); the bottom `FilmstripScrubber` bar stays on both form factors. Chrome shows only on swipe up — no tap bands near the rail.
 - `SeriesDetailPanel` is a reusable widget used by both the library split view (`onClose` callback) and `SeriesDetailScreen` (full-screen wrapper). Panel mode uses a compact vertical layout (cover above title); full-screen uses side-by-side.
+- **Series page**: the header ends in one resume button ("Keep reading #2" with "P.14/36" and a read-so-far bar inside, `resumeProgress`), then Download ("Download · N free" while free downloads are left without Pro) and Mark all read, then the Issues header ("N OF M READ"). No Next up card, stat tiles or series corner box above the issues; `NextUpCard`/`SeriesStatTiles` are no longer placed there.
 
 ## UI Animation Patterns
 
