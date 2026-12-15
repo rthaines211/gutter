@@ -21,6 +21,7 @@ import '../screens/settings_screen.dart';
 import '../screens/stats_screen.dart';
 import '../services/chapter_writer.dart';
 import 'chapter_review_sheet.dart';
+import 'desktop_sidebar.dart';
 import 'floating_tab_bar.dart';
 import 'icon_rail.dart';
 import 'scan_indicator.dart';
@@ -96,9 +97,10 @@ class AppShell extends ConsumerWidget {
       }
     });
 
-    final isTablet = LayoutBreakpoint.isTablet(context);
-
-    if (isTablet) {
+    if (LayoutBreakpoint.isDesktop(context)) {
+      return _buildDesktop(context, ref);
+    }
+    if (LayoutBreakpoint.isTablet(context)) {
       return _buildTablet(context, ref);
     }
     return _buildPhone(context, ref);
@@ -155,8 +157,6 @@ class AppShell extends ConsumerWidget {
   }
 
   Widget _buildTablet(BuildContext context, WidgetRef ref) {
-    final nav = ref.watch(navigationProvider);
-    final hidden = ref.watch(hiddenDestinationsProvider);
     final accent = ref.watch(accentProvider).value ?? AppTheme.accent;
 
     return Scaffold(
@@ -165,30 +165,50 @@ class AppShell extends ConsumerWidget {
         children: [
           IconRail(accent: accent),
           Container(width: 0.5, color: context.scheme.hair),
-          Expanded(
-            child: Column(
-              children: [
-                // IndexedStack, not a switch: rebuilding the destination on
-                // every rail tap threw away its scroll position and re-ran its
-                // providers, so switching felt like a cold start. The phone
-                // path has always kept its screens alive this way.
-                Expanded(
-                  child: IndexedStack(
-                    index: nav.index,
-                    children: [
-                      for (final d in NavDestination.values)
-                        hidden.contains(d)
-                            ? const SizedBox.shrink()
-                            : tabletScreens[d.index],
-                    ],
-                  ),
-                ),
-                const ScanIndicator(),
-              ],
-            ),
-          ),
+          Expanded(child: _screens(context, ref)),
         ],
       ),
+    );
+  }
+
+  Widget _buildDesktop(BuildContext context, WidgetRef ref) {
+    return Scaffold(
+      backgroundColor: context.scheme.bg,
+      body: Row(
+        children: [
+          if (ref.watch(sidebarVisibleProvider)) ...[
+            const DesktopSidebar(),
+            Container(width: 0.5, color: context.scheme.hair),
+          ],
+          Expanded(child: _screens(context, ref)),
+        ],
+      ),
+    );
+  }
+
+  /// The destination stack and scan indicator both wide layouts share.
+  Widget _screens(BuildContext context, WidgetRef ref) {
+    final nav = ref.watch(navigationProvider);
+    final hidden = ref.watch(hiddenDestinationsProvider);
+    return Column(
+      children: [
+        // IndexedStack, not a switch: rebuilding the destination on
+        // every rail tap threw away its scroll position and re-ran its
+        // providers, so switching felt like a cold start. The phone
+        // path has always kept its screens alive this way.
+        Expanded(
+          child: IndexedStack(
+            index: nav.index,
+            children: [
+              for (final d in NavDestination.values)
+                hidden.contains(d)
+                    ? const SizedBox.shrink()
+                    : tabletScreens[d.index],
+            ],
+          ),
+        ),
+        const ScanIndicator(),
+      ],
     );
   }
 
