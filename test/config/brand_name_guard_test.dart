@@ -53,4 +53,9 @@ void main() {
     expect(mk, contains(RegExp(r'^store_flavor = .*,SpinRack,', multiLine: true)));
     expect(mk.contains('Longbox'), isFalse);
   });
+
+  test('macOS product name is SpinRack', () {
+    expect(File('macos/Runner/Configs/AppInfo.xcconfig').readAsStringSync(),
+        contains('PRODUCT_NAME = SpinRack'));
+  });
 }

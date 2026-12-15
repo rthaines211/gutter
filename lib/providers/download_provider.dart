@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import '../config/platform.dart';
 import '../models/download_item.dart';
 import '../models/series.dart';
 import '../models/server_source.dart';
@@ -66,6 +67,7 @@ final downloadManagerProvider = Provider<DownloadManager?>((ref) {
 /// Free space on the device in bytes, or null where it can't be read (tests,
 /// non-iOS).
 Future<int?> deviceFreeBytes() async {
+  if (isMac) return null; // the files channel is iOS only
   try {
     return await const MethodChannel('app.comic_reader/files')
         .invokeMethod<int>('freeSpace');
@@ -84,6 +86,7 @@ Future<int?> deviceFreeBytes() async {
 /// now backed up too.
 @visibleForTesting
 Future<void> applyBackupFlags(String docsDir, List<ServerSource> sources) async {
+  if (isMac) return; // iCloud backup flags are iOS only
   const channel = MethodChannel('app.comic_reader/files');
   final root = p.join(docsDir, 'downloads');
   try {

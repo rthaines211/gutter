@@ -1,6 +1,8 @@
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../config/platform.dart';
+
 class ReaderScreenController {
   ReaderScreenController();
 
@@ -20,7 +22,8 @@ class ReaderScreenController {
 
   /// Sleep timer fired: lowest brightness until [undoSleepDim].
   Future<void> dimForSleep() async {
-    if (_sleepDimmed) return;
+    // ponytail: no sleep dim on the Mac (it would dim the whole display).
+    if (_sleepDimmed || isMac) return;
     _sleepDimmed = true;
     try {
       final b = ScreenBrightness.instance;
@@ -46,6 +49,7 @@ class ReaderScreenController {
 
   void dispose() {
     WakelockPlus.disable();
+    if (isMac) return;
     try {
       ScreenBrightness.instance.resetScreenBrightness();
     } catch (_) {}

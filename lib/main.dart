@@ -113,7 +113,7 @@ void main() async {
   // After the first frame so a cold-start tap can push onto a live navigator.
   // Push is personal-only: the store app has no aps-environment entitlement.
   // APNs only: no Android push.
-  if (!isStore && !isAndroid) {
+  if (!isStore && !isAndroid && !isMac) {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     final push = PushService(
       channel: const MethodChannel('app.comic_reader/push'),

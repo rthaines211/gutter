@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_volume_controller/flutter_volume_controller.dart';
 
+import '../config/platform.dart';
+
 /// Intercepts hardware volume key presses by monitoring system volume changes.
 ///
 /// Pins volume at midpoint (0.5) so both up and down presses are detectable.
@@ -52,6 +54,8 @@ class _VolumeKeyListenerState extends State<VolumeKeyListener> {
   }
 
   Future<void> _startListening() async {
+    // A Mac has no volume buttons to read, and this would move system volume.
+    if (isMac) return;
     _listening = true;
     await FlutterVolumeController.updateShowSystemUI(false);
     _originalVolume ??= await FlutterVolumeController.getVolume();
