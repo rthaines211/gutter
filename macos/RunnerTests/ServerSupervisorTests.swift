@@ -1,0 +1,141 @@
+import Darwin
+import XCTest
+@testable import SpinRack
+
+@MainActor
+final class ServerSupervisorTests: XCTestCase {
+    // Never the real service: tests write a password here and delete it in tearDown.
+    private let service = "com.ryanhaines.spinrack.server.tests"
+    private var tmp: URL!
+    private var suite: String!
+    private var defaults: UserDefaults!
+    private var helper: URL!
+    private var sup: ServerSupervisor?
+    private var listener: Int32 = -1
+
+    override func setUp() async throws {
+        tmp = FileManager.default.temporaryDirectory.appendingPathComponent("sup-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        suite = "spinrack.tests.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suite)
+        // A free port well away from 8081, so no test ever binds the real one.
+        defaults.set(ServerSupervisor.nextFreePort(after: 18200), forKey: "port")
+        helper = tmp.appendingPathComponent("fake-helper")
+        try "#!/bin/sh\nexec sleep 600\n".write(to: helper, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: helper.path)
+    }
+
+    override func tearDown() async throws {
+        sup?.stop()
+        sup = nil
+        if listener >= 0 { close(listener) }
+        Keychain.setPassword(nil, service: service)
+        defaults.removePersistentDomain(forName: suite)
+        try? FileManager.default.removeItem(at: tmp)
+    }
+
+    private func make() -> ServerSupervisor {
+        let s = ServerSupervisor(support: tmp.appendingPathComponent("support"), defaults: defaults,
+                                 helperURL: helper, keychainService: service)
+        sup = s
+        return s
+    }
+
+    private func folder(_ name: String) throws -> URL {
+        let u = tmp.appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        return u
+    }
+
+    private func folders(_ s: ServerSupervisor) -> [[String: Any]] {
+        s.status()["folders"] as? [[String: Any]] ?? []
+    }
+
+    func testMergeConfigReplacesAndAppends() {
+        XCTAssertEqual(ServerSupervisor.mergeConfig("a: 1\nb: 2\n", setting: [("b", "3"), ("c", "4")]),
+                       "a: 1\nb: 3\nc: 4\n")
+    }
+
+    func testHelperArgumentsOneBookmarkPerFolder() {
+        let cfg = URL(fileURLWithPath: "/s/config.yaml")
+        let f0 = URL(fileURLWithPath: "/s/folder-0.bookmark"), f1 = URL(fileURLWithPath: "/s/folder-1.bookmark")
+        XCTAssertEqual(ServerSupervisor.helperArguments(config: cfg, bookmarkFiles: [f0, f1]),
+                       ["-config", cfg.path, "-bookmark", f0.path, "-bookmark", f1.path])
+    }
+
+    func testBackoffCapsAtSixty() {
+        XCTAssertEqual(ServerSupervisor.backoff(failures: 1), 2)
+        XCTAssertEqual(ServerSupervisor.backoff(failures: 3), 8)
+        XCTAssertEqual(ServerSupervisor.backoff(failures: 10), 60)
+    }
+
+    func testAddFolderDedupesAndPersists() throws {
+        let dir = try folder("comics")
+        let s = make()
+        try s.addFolder(dir)
+        try s.addFolder(dir)
+        XCTAssertEqual(folders(s).count, 1)
+        XCTAssertNil(s.helperPID, "addFolder before boot must not start the helper")
+
+        let again = ServerSupervisor(support: tmp.appendingPathComponent("support"), defaults: defaults,
+                                     helperURL: helper, keychainService: service)
+        let listed = folders(again)
+        XCTAssertEqual(listed.count, 1)
+        XCTAssertEqual((listed.first?["path"] as? String).map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path },
+                       dir.resolvingSymlinksInPath().path)
+        XCTAssertEqual(listed.first?["online"] as? Bool, true)
+    }
+
+    func testOfflineFolderHoldsStart() throws {
+        let dir = try folder("share")
+        let s = make()
+        try s.addFolder(dir)
+        try FileManager.default.removeItem(at: dir)
+        s.boot()
+        XCTAssertEqual(s.status()["state"] as? String, ServerSupervisor.State.offline.rawValue)
+        XCTAssertEqual(folders(s).first?["online"] as? Bool, false)
+        XCTAssertNil(s.helperPID)
+    }
+
+    func testPortInUseReportsNextFree() throws {
+        let port = ServerSupervisor.nextFreePort(after: 18300)
+        listener = try listen(port)
+        let s = make()
+        try s.addFolder(try folder("comics"))
+        s.setPort(port)
+        s.boot()
+        let st = s.status()
+        XCTAssertEqual(st["state"] as? String, ServerSupervisor.State.stopped.rawValue)
+        XCTAssertTrue((st["detail"] as? String ?? "").contains("\(port)"), "detail: \(st["detail"] ?? "")")
+        XCTAssertNil(s.helperPID)
+        let suggested = try XCTUnwrap(st["suggestedPort"] as? Int)
+        XCTAssertNotEqual(suggested, port)
+        close(try listen(suggested))
+    }
+
+    func testStopKillsHelper() throws {
+        let s = make()
+        try s.addFolder(try folder("comics"))
+        s.boot()
+        let pid = try XCTUnwrap(s.helperPID)
+        XCTAssertEqual(kill(pid, 0), 0, "helper should be running")
+        s.stop()
+        XCTAssertNotEqual(kill(pid, 0), 0, "helper should be gone")
+        XCTAssertEqual(s.status()["state"] as? String, ServerSupervisor.State.stopped.rawValue)
+    }
+
+    /// A listening socket on 127.0.0.1:port, like another app holding it.
+    private func listen(_ port: Int) throws -> Int32 {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = in_port_t(UInt16(port).bigEndian)
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let ok = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+        }
+        guard ok == 0, Darwin.listen(fd, 1) == 0 else { close(fd); throw POSIXError(.EADDRINUSE) }
+        return fd
+    }
+}

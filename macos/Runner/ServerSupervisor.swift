@@ -1,0 +1,414 @@
+import AppKit
+import Darwin
+import ServiceManagement
+
+/// Runs the bundled gutter-server helper: comics folder bookmarks, config,
+/// restarts, logs, status. Ported from gutter-server's macapp/GutterServer/Server.swift.
+@MainActor
+final class ServerSupervisor {
+    static let shared = ServerSupervisor(
+        support: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("SpinRack"),
+        defaults: .standard,
+        helperURL: Bundle.main.url(forAuxiliaryExecutable: "gutter-server"))
+
+    enum State: String { case stopped, starting, running, scanning, offline }
+
+    private(set) var state = State.stopped
+    private(set) var detail = ""
+    let support: URL
+    var logURL: URL { support.appendingPathComponent("helper.log") }
+    /// The helper this supervisor spawned, if running. Nothing else is ever signalled.
+    var helperPID: pid_t? { proc?.processIdentifier }
+
+    private let defaults: UserDefaults
+    private let helperURL: URL?
+    private let keychainService: String
+    private static let bookmarksKey = "folderBookmarks"
+
+    private var password: String?
+    private var activePort: Int?
+    private var urls: [String] = []
+    private var folders: [(path: String, online: Bool)] = []
+    private var scanned = 0, total = 0
+    private var suggestedPort: Int?
+
+    private var proc: Process?
+    private var wantRunning = false
+    private var failures = 0
+    private var startedAt = Date()
+    private var scoped: [URL] = [] // security scope held while the helper runs
+    private var poller: Timer?
+    private var observers: [() -> Void] = []
+
+    init(support: URL, defaults: UserDefaults, helperURL: URL?, keychainService: String = Keychain.service) {
+        self.support = support
+        self.defaults = defaults
+        self.helperURL = helperURL
+        self.keychainService = keychainService
+        try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        password = Keychain.password(service: keychainService)
+        _ = resolveFolders()
+    }
+
+    /// The port saved in settings; takes effect on the next start.
+    private var port: Int { let p = defaults.integer(forKey: "port"); return p > 0 ? p : 8081 }
+    private var bookmarks: [Data] {
+        get { defaults.array(forKey: Self.bookmarksKey) as? [Data] ?? [] }
+        set { defaults.set(newValue, forKey: Self.bookmarksKey) }
+    }
+
+    // MARK: observing
+
+    func observe(_ f: @escaping () -> Void) { observers.append(f) }
+    private func changed() { observers.forEach { $0() } }
+
+    func status() -> [String: Any] {
+        [
+            "state": state.rawValue,
+            "detail": detail,
+            "port": port,
+            "activePort": activePort ?? port,
+            "password": password ?? "",
+            "urls": urls,
+            "folders": folders.map { ["path": $0.path, "online": $0.online] as [String: Any] },
+            "scanned": scanned,
+            "total": total,
+            "launchAtLogin": SMAppService.mainApp.status == .enabled,
+            "suggestedPort": suggestedPort.map { $0 as Any } ?? NSNull(),
+        ]
+    }
+
+    // MARK: lifecycle
+
+    func boot() { restart() }
+
+    func restart() {
+        killHelper()
+        wantRunning = true
+        failures = 0
+        launch()
+    }
+
+    func stop() {
+        wantRunning = false
+        killHelper()
+        state = .stopped
+        detail = ""
+        changed()
+    }
+
+    func addFolder(_ url: URL) throws {
+        let key = url.resolvingSymlinksInPath().path
+        guard !folders.contains(where: { URL(fileURLWithPath: $0.path).resolvingSymlinksInPath().path == key }) else { return }
+        let bm = try url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
+        bookmarks.append(bm)
+        note("comics folder added: \(url.path)")
+        folderListChanged()
+    }
+
+    func removeFolder(path: String) {
+        guard let i = folders.firstIndex(where: { $0.path == path }) else { return }
+        var bms = bookmarks
+        bms.remove(at: i)
+        bookmarks = bms
+        note("comics folder removed: \(path)")
+        folderListChanged()
+    }
+
+    func setPort(_ p: Int) {
+        defaults.set(p, forKey: "port")
+        settingChanged()
+    }
+
+    func setPassword(_ s: String) {
+        guard !s.isEmpty else { return }
+        Keychain.setPassword(s, service: keychainService)
+        password = s
+        settingChanged()
+    }
+
+    func setLaunchAtLogin(_ on: Bool) throws {
+        defer { changed() }
+        try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+    }
+
+    private func folderListChanged() {
+        if wantRunning { restart() } else { _ = resolveFolders(); changed() }
+    }
+
+    private func settingChanged() {
+        if wantRunning { restart() } else { changed() }
+    }
+
+    private func launch() {
+        defer { changed() }
+        guard proc == nil, wantRunning else { return }
+        suggestedPort = nil
+        let resolved = resolveFolders()
+        guard !resolved.isEmpty else {
+            state = .stopped; detail = "Add a comics folder to start the server."; return
+        }
+        // Offline folders hold the start, so the helper never prunes a share that isn't mounted.
+        let offline = folders.filter { !$0.online }.map(\.path)
+        guard offline.isEmpty else {
+            state = .offline
+            detail = "Waiting for \(offline.joined(separator: ", ")). Connect it, then retry."
+            note("not starting: offline \(offline.joined(separator: " "))")
+            return
+        }
+        let folderURLs = resolved.compactMap { $0 }
+        let p = port
+        if Self.portInUse(p) {
+            state = .stopped
+            suggestedPort = Self.nextFreePort(after: p)
+            detail = "Port \(p) is in use by another app."
+            note("not starting: port \(p) in use")
+            return
+        }
+        guard let exe = helperURL else {
+            state = .stopped; detail = "Helper missing from the app bundle."; return
+        }
+        if password == nil {
+            password = Keychain.newPassword()
+            Keychain.setPassword(password, service: keychainService)
+        }
+        do {
+            for u in folderURLs { if u.startAccessingSecurityScopedResource() { scoped.append(u) } }
+            // The helper can't use our app-scoped bookmarks; plain bookmarks made
+            // while we hold access carry the grant.
+            var files: [URL] = []
+            for (i, u) in folderURLs.enumerated() {
+                let f = support.appendingPathComponent("folder-\(i).bookmark")
+                try u.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil).write(to: f)
+                files.append(f)
+            }
+            // Only the keys the app owns are set; anything the status page saved stays.
+            let cfg = support.appendingPathComponent("config.yaml")
+            let existing = try? String(contentsOf: cfg, encoding: .utf8)
+            try Self.mergeConfig(existing, setting: [
+                ("port", "\(p)"),
+                ("db_path", "\"\(support.appendingPathComponent("gutter.db").path)\""),
+                ("writeback_disabled", "true"),
+            ]).write(to: cfg, atomically: true, encoding: .utf8)
+
+            let pr = Process()
+            pr.executableURL = exe
+            pr.arguments = Self.helperArguments(config: cfg, bookmarkFiles: files)
+            pr.currentDirectoryURL = support
+            var env = ProcessInfo.processInfo.environment
+            env["GUTTER_PASSWORD"] = password ?? ""
+            pr.environment = env
+            let log = try openLog()
+            pr.standardOutput = log
+            pr.standardError = log
+            pr.terminationHandler = { [weak self] done in Task { @MainActor in self?.exited(done) } }
+            try pr.run()
+            proc = pr
+            activePort = p
+            startedAt = Date()
+            urls = Self.lanURLs(port: p)
+            scanned = 0; total = 0
+            note("helper pid \(pr.processIdentifier) on port \(p); addresses: \(urls.joined(separator: " "))")
+            state = .starting
+            detail = ""
+            startPolling()
+        } catch {
+            releaseScope()
+            detail = "Could not start: \(error.localizedDescription)"
+            state = .stopped
+        }
+    }
+
+    private func exited(_ p: Process) {
+        guard p === proc else { return } // killHelper already handled it
+        proc = nil
+        poller?.invalidate()
+        releaseScope()
+        note("helper exited with status \(p.terminationStatus)")
+        state = .stopped
+        defer { changed() }
+        guard wantRunning else { return }
+        if Date().timeIntervalSince(startedAt) > 60 { failures = 0 }
+        failures += 1
+        let delay = Self.backoff(failures: failures)
+        detail = "Server exited (\(p.terminationStatus)); restarting in \(Int(delay))s. See logs."
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.launch() }
+    }
+
+    /// SIGTERM, then SIGKILL after 3s. Synchronous so quit never leaves an orphan.
+    private func killHelper() {
+        poller?.invalidate()
+        defer { releaseScope() }
+        guard let p = proc else { return }
+        proc = nil
+        p.terminationHandler = nil
+        p.terminate()
+        let deadline = Date().addingTimeInterval(3)
+        while p.isRunning && Date() < deadline { usleep(50_000) }
+        if p.isRunning {
+            kill(p.processIdentifier, SIGKILL) // still unreaped, so the pid is still ours
+            p.waitUntilExit()
+        }
+        note("helper stopped")
+    }
+
+    private func releaseScope() {
+        scoped.forEach { $0.stopAccessingSecurityScopedResource() }
+        scoped = []
+    }
+
+    /// Resolves every bookmark without UI or mounting; nil = offline. Refreshes stale ones.
+    private func resolveFolders() -> [URL?] {
+        var bms = bookmarks
+        var out: [URL?] = []
+        var list: [(path: String, online: Bool)] = []
+        for (i, bm) in bms.enumerated() {
+            var stale = false
+            if let u = try? URL(resolvingBookmarkData: bm, options: [.withSecurityScope, .withoutUI, .withoutMounting],
+                                bookmarkDataIsStale: &stale),
+               FileManager.default.fileExists(atPath: u.path) {
+                if stale, let fresh = try? u.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) {
+                    bms[i] = fresh
+                    note("refreshed stale bookmark for \(u.path)")
+                }
+                out.append(u)
+                list.append((u.path, true))
+            } else {
+                let path = URL.resourceValues(forKeys: [.pathKey], fromBookmarkData: bm)?.path ?? "a comics folder"
+                out.append(nil)
+                list.append((path, false))
+            }
+        }
+        if bms != bookmarks { bookmarks = bms }
+        folders = list
+        return out
+    }
+
+    // MARK: pure helpers
+
+    /// Sets top-level `key: value` lines in a flat YAML file, replacing a key's
+    /// line if present and appending it otherwise. Every other line is kept.
+    nonisolated static func mergeConfig(_ existing: String?, setting pairs: [(String, String)]) -> String {
+        var lines = (existing ?? "").components(separatedBy: "\n")
+        while lines.last == "" { lines.removeLast() }
+        for (key, value) in pairs {
+            let line = "\(key): \(value)"
+            if let i = lines.firstIndex(where: { $0.hasPrefix("\(key):") }) {
+                lines[i] = line
+            } else {
+                lines.append(line)
+            }
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    static func backoff(failures: Int) -> TimeInterval { min(pow(2, Double(failures)), 60) }
+
+    static func helperArguments(config: URL, bookmarkFiles: [URL]) -> [String] {
+        ["-config", config.path] + bookmarkFiles.flatMap { ["-bookmark", $0.path] }
+    }
+
+    /// The first port above `after` that binds on 127.0.0.1.
+    static func nextFreePort(after: Int) -> Int {
+        var p = after + 1
+        while p < 65535 && !canBind(p) { p += 1 }
+        return p
+    }
+
+    /// In use = can't bind and something answers. A bind that fails only because of
+    /// TIME_WAIT sockets left by our own last helper doesn't count.
+    private static func portInUse(_ p: Int) -> Bool { !canBind(p) && accepts(p) }
+
+    private static func loopback(_ port: Int) -> sockaddr_in {
+        var a = sockaddr_in()
+        a.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        a.sin_family = sa_family_t(AF_INET)
+        a.sin_port = in_port_t(UInt16(port).bigEndian)
+        a.sin_addr.s_addr = inet_addr("127.0.0.1")
+        return a
+    }
+
+    private static func withSocket(_ port: Int, _ op: (Int32, UnsafePointer<sockaddr>, socklen_t) -> Int32) -> Bool {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        var a = loopback(port)
+        return withUnsafePointer(to: &a) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { op(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+        } == 0
+    }
+
+    private static func canBind(_ p: Int) -> Bool { withSocket(p) { bind($0, $1, $2) } }
+    private static func accepts(_ p: Int) -> Bool { withSocket(p) { connect($0, $1, $2) } }
+
+    // MARK: status
+
+    private struct ScanStatus: Decodable { let is_scanning: Bool; let scanned: Int; let total: Int }
+
+    private func startPolling() {
+        poller?.invalidate()
+        poller = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            Task { @MainActor in await self?.poll() }
+        }
+        Task { await poll() }
+    }
+
+    private func poll() async {
+        guard proc != nil, let p = activePort else { return }
+        var req = URLRequest(url: URL(string: "http://127.0.0.1:\(p)/library/refresh/status")!, timeoutInterval: 2)
+        req.setValue("Basic " + Data("spinrack:\(password ?? "")".utf8).base64EncodedString(), forHTTPHeaderField: "Authorization")
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+              (resp as? HTTPURLResponse)?.statusCode == 200,
+              let s = try? JSONDecoder().decode(ScanStatus.self, from: data), proc != nil else { return }
+        let next: State = s.is_scanning ? .scanning : .running
+        guard next != state || s.scanned != scanned || s.total != total else { return }
+        state = next
+        scanned = s.scanned
+        total = s.total
+        detail = s.is_scanning && s.total > 0 ? "\(s.scanned) of \(s.total) files" : ""
+        changed()
+    }
+
+    /// Addresses phones and iPads on the LAN (or Tailscale) can use.
+    private static func lanURLs(port: Int) -> [String] {
+        var out: [String] = []
+        var ifa: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifa) == 0 else { return [] }
+        defer { freeifaddrs(ifa) }
+        var cur = ifa
+        while let i = cur?.pointee {
+            defer { cur = i.ifa_next }
+            let flags = Int32(i.ifa_flags)
+            guard let a = i.ifa_addr, a.pointee.sa_family == UInt8(AF_INET),
+                  flags & IFF_UP != 0, flags & IFF_LOOPBACK == 0 else { continue }
+            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(a, socklen_t(a.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
+            let ip = String(cString: host)
+            if !ip.hasPrefix("169.254."), !out.contains(ip) { out.append(ip) }
+        }
+        return out.map { "http://\($0):\(port)" }
+    }
+
+    // MARK: log
+
+    /// helper.log gets the helper's stdout/stderr plus "[app]" lifecycle lines; rotated at 5 MB.
+    private func openLog() throws -> FileHandle {
+        let fm = FileManager.default
+        if let size = try? fm.attributesOfItem(atPath: logURL.path)[.size] as? Int, size > 5_000_000 {
+            let old = support.appendingPathComponent("helper.log.1")
+            try? fm.removeItem(at: old)
+            try? fm.moveItem(at: logURL, to: old)
+        }
+        // O_APPEND: the helper and the app both write here; plain offsets would clobber each other.
+        let fd = open(logURL.path, O_WRONLY | O_APPEND | O_CREAT, 0o644)
+        guard fd >= 0 else { throw CocoaError(.fileWriteUnknown) }
+        return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    }
+
+    private func note(_ s: String) {
+        guard let h = try? openLog() else { return }
+        h.write(Data("\(Date().ISO8601Format()) [app] \(s)\n".utf8))
+        try? h.close()
+    }
+}
