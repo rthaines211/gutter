@@ -181,5 +181,6 @@ Tests exist for PagePrefetcher, PanSequenceController (Matrix4-based), display_r
 - `reader_chrome_test` "fitWidth step: vertical drag…" flakes under full-suite load and passes alone.
 - A bare `ProviderContainer` that calls `NavigationNotifier.go` needs `gutterFeaturesProvider.overrideWithValue(true)`. Widgets with issue covers need `issueCoverPathsProvider` overridden (`Stream.value(const {})`).
 - Phone-layout widget tests use 600 wide, not 390: Library/Arcs header rows overflow with the Ahem test font.
+- `brand_name_guard_test` fails on user-visible Longbox / Gutter-as-app-name strings; Gutter server keeps its name.
 
 Personal deploy notes, device setup and local tooling: see `CLAUDE.local.md` (untracked).
