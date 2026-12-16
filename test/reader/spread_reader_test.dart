@@ -2,12 +2,15 @@ import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:comic_reader_app/models/reader_settings.dart';
 import 'package:comic_reader_app/models/series.dart';
 import 'package:comic_reader_app/providers/settings_provider.dart';
 import 'package:comic_reader_app/config/platform.dart';
 import 'package:comic_reader_app/screens/reader_screen.dart';
+import 'package:comic_reader_app/widgets/filmstrip_scrubber.dart';
 import 'package:comic_reader_app/widgets/reader_aa_panel.dart';
 import 'package:comic_reader_app/widgets/spread_reader.dart';
 
@@ -106,6 +109,66 @@ void main() {
     await disposeReader(tester);
   });
 
+  testWidgets('a manifest of the wrong length pairs from decoded sizes',
+      (tester) async {
+    server.settings = {'page_fit': 'fitHeight'};
+    server.manifest = List.filled(5, const Size(1000, 1500));
+    await pumpReader(tester,
+        server: server, tempDir: env, initialPage: 3, extraPrefs: doublePref);
+    await settle(tester);
+    // Page 3 decodes landscape, so it leaves [3, 4] and shows alone.
+    final pages = pagesOnScreen(tester);
+    expect(pages.keys.toSet(), {3});
+    expect(pages[3]!.width, greaterThan(pages[3]!.height));
+    await disposeReader(tester);
+  });
+
+  testWidgets('arrow in double after a fit change moves to the next unit',
+      (tester) async {
+    server.settings = {'page_fit': 'fitHeight'};
+    final h = await pumpReader(tester, server: server, tempDir: env,
+        initialPage: 1);
+    await settle(tester);
+    final c = ProviderScope.containerOf(tester.element(find.byType(ReaderScreen)));
+    Future<void> save(ReaderSettings Function(ReaderSettings) edit) async {
+      c.read(settingsProvider.notifier).save(edit(c.read(settingsProvider).value!));
+      await settle(tester);
+    }
+
+    await save((s) => s.copyWith(pageLayout: 'double'));
+    expect(pagesOnScreen(tester).keys.toSet(), {1, 2});
+    // Fit width zooms page 1 (decoded in single) into steps; double has none.
+    await save((s) => s.copyWith(pageFit: 'fitWidth'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump(const Duration(milliseconds: 260));
+    await tester.pump(const Duration(milliseconds: 600));
+    await settle(tester);
+    expect(pagesOnScreen(tester).keys.toSet(), {3});
+    expect(h.stateOf(tester).currentPage, 3);
+    await disposeReader(tester);
+  });
+
+  testWidgets('a missing local page still hands over from the cover',
+      (tester) async {
+    var failed = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: SpreadReader(
+        controller: PageController(),
+        units: const [
+          [0],
+          [1, 2],
+        ],
+        pageUrlBuilder: (p) => 'http://unused/$p',
+        localPagesPath: '${env.path}/no-such-dir',
+        rtl: false,
+        onPageChanged: (_) {},
+        onPageFailed: () => failed++,
+      ),
+    ));
+    await tester.pump();
+    expect(failed, greaterThan(0));
+  });
+
   testWidgets('rtl unit puts the lower page on the right', (tester) async {
     server.settings = {'page_fit': 'fitHeight', 'reading_direction': 'rtl'};
     await pumpReader(tester,
@@ -195,6 +258,12 @@ void main() {
     await forward(tester);
     expect(find.byKey(const Key('endcard.next')), findsOneWidget);
     expect(h.stateOf(tester).currentPage, 6);
+    // The end card highlights nothing on the scrubber (not the cover).
+    tester.state<ReaderScreenState>(find.byType(ReaderScreen)).showChrome();
+    await tester.pump(const Duration(milliseconds: 260));
+    await tester.pump(const Duration(milliseconds: 350));
+    final scrubber = find.byType(FilmstripScrubber, skipOffstage: false);
+    expect(tester.widget<FilmstripScrubber>(scrubber).highlightPages, isEmpty);
     await disposeReader(tester);
     final put = server
         .requestsWhere((r) => r.method == 'PUT' && r.path == '/reading/c1')

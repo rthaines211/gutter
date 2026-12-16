@@ -23,7 +23,12 @@ class SpreadReader extends StatefulWidget {
     this.onImageLoaded,
     this.background = Colors.black,
     this.endCardBuilder,
+    this.onPageFailed,
   });
+
+  /// A page couldn't be shown (load error, missing local file): the reader
+  /// still has to hand over from the cover flight.
+  final VoidCallback? onPageFailed;
 
   /// When non-null, an end card follows the last unit; landing on it reports
   /// the page count, as PageReader's end card does.
@@ -89,10 +94,7 @@ class _SpreadReaderState extends State<SpreadReader> {
 
   Widget _page(int page, Alignment alignment) {
     final provider = _provider(page);
-    if (provider == null) {
-      return const Center(
-          child: Icon(Icons.broken_image, size: 64, color: Colors.grey));
-    }
+    if (provider == null) return _broken();
     if (widget.onImageLoaded != null && !_listeners.containsKey(page)) {
       final stream = provider.resolve(ImageConfiguration.empty);
       final listener = ImageStreamListener((info, _) {
@@ -112,9 +114,14 @@ class _SpreadReaderState extends State<SpreadReader> {
       alignment: alignment,
       width: double.infinity,
       height: double.infinity,
-      errorBuilder: (_, _, _) => const Center(
-          child: Icon(Icons.broken_image, size: 64, color: Colors.grey)),
+      errorBuilder: (_, _, _) => _broken(),
     );
+  }
+
+  Widget _broken() {
+    widget.onPageFailed?.call(); // CoverReveal.ready() is safe during build
+    return const Center(
+        child: Icon(Icons.broken_image, size: 64, color: Colors.grey));
   }
 
   @override

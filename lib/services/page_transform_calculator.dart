@@ -1,5 +1,13 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../config/platform.dart';
+
+/// The fit this device uses for the synced [pageFit]: 'original' is Mac only
+/// (fit screen elsewhere), and the Mac has no fit screen (it zooms a portrait
+/// page to a landscape window's width), so there it is fit height.
+String macFit(String pageFit) => isMac
+    ? (pageFit == 'fitScreen' ? 'fitHeight' : pageFit)
+    : (pageFit == 'original' ? 'fitScreen' : pageFit);
 
 /// Computes Matrix4 transforms for navigating through a page.
 ///

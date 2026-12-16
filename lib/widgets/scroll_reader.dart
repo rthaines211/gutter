@@ -70,20 +70,22 @@ class ScrollReaderState extends State<ScrollReader> {
   void initState() {
     super.initState();
     if (widget.scrollController == null && widget.initialPage > 0) {
-      // Only built pages have a layout: jump near the page using the
-      // placeholder height, then pin it to the top once it's built.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final pos = _effectiveController.position;
-        final pageHeight = (context.size?.width ?? 0) / widget.pageAspect;
-        if (pageHeight > 0) {
-          _effectiveController.jumpTo(
-            (widget.initialPage * pageHeight).clamp(0.0, pos.maxScrollExtent),
-          );
-        }
-        _pinInitialPage(3);
+        if (mounted) jumpToPage(widget.initialPage);
       });
     }
+  }
+
+  /// Put [page] at the top. Only built pages have a layout: jump near it
+  /// using the placeholder height, then pin it once it's built.
+  void jumpToPage(int page) {
+    final c = _effectiveController;
+    if (!c.hasClients) return;
+    final pageHeight = (context.size?.width ?? 0) / widget.pageAspect;
+    if (pageHeight > 0) {
+      c.jumpTo((page * pageHeight).clamp(0.0, c.position.maxScrollExtent));
+    }
+    _pinPage(page, 3);
   }
 
   bool _topCheckScheduled = false;
@@ -99,14 +101,14 @@ class ScrollReaderState extends State<ScrollReader> {
     });
   }
 
-  void _pinInitialPage(int tries) {
+  void _pinPage(int page, int tries) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final ctx = _keys[widget.initialPage]?.currentContext;
+      final ctx = _keys[page]?.currentContext;
       if (ctx != null) {
         Scrollable.ensureVisible(ctx);
       } else if (tries > 0) {
-        _pinInitialPage(tries - 1);
+        _pinPage(page, tries - 1);
       }
     });
   }

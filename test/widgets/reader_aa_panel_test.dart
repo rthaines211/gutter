@@ -8,7 +8,7 @@ import 'package:comic_reader_app/models/reader_settings.dart';
 import 'package:comic_reader_app/providers/pro_provider.dart';
 import 'package:comic_reader_app/providers/providers.dart' show isCustomSourceProvider, sharedPrefsProvider;
 import 'package:comic_reader_app/widgets/reader_aa_panel.dart';
-import 'package:comic_reader_app/widgets/reader_settings_form.dart' show SettingsToggleRow;
+import 'package:comic_reader_app/widgets/reader_settings_form.dart' show SettingsSegControl, SettingsToggleRow;
 
 import '../providers/pro_provider_test.dart' show FakeProStore;
 
@@ -163,6 +163,15 @@ void main() {
     await pump(t);
     await t.tap(find.text('Scroll'));
     expect(changed?.readingMode, 'scroll');
+  });
+
+  testWidgets('Mac: the default fitScreen shows as Height', (t) async {
+    isMac = true;
+    addTearDown(() => isMac = false);
+    await pump(t);
+    final fit = t.widget<SettingsSegControl>(find.ancestor(
+        of: find.text('Height'), matching: find.byType(SettingsSegControl)));
+    expect(fit.selected, 'fitHeight');
   });
 
   testWidgets('RTL sets readingDirection to rtl', (t) async {

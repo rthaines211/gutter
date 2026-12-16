@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:comic_reader_app/config/platform.dart';
+import 'package:comic_reader_app/widgets/scroll_reader.dart';
 
 import 'fake_comic_server.dart';
 import 'harness.dart';
@@ -47,6 +49,23 @@ void main() {
     await tester.tap(find.text('Jump'));
     await settleImages(tester, rounds: 5);
     expect(h.stateOf(tester).currentPage, 18);
+    await disposeReader(tester);
+  });
+
+  testWidgets('scroll mode: Jump puts the page at the top', (tester) async {
+    server.settings = {'page_fit': 'fitHeight', 'reading_mode': 'scroll'};
+    final h = await open(tester);
+    await remote(tester, h, 18);
+    await tester.tap(find.text('Jump'));
+    await settleImages(tester, rounds: 5);
+    await tester.pump(const Duration(milliseconds: 400));
+    final view = tester.getRect(find.byType(ScrollReader));
+    final page = find.byWidgetPredicate(
+        (w) => w is CachedNetworkImage && w.imageUrl.endsWith('/pages/18'));
+    expect(page, findsOneWidget, reason: 'page 19 is built');
+    final r = tester.getRect(page);
+    expect(r.top, lessThanOrEqualTo(view.top + 1));
+    expect(r.bottom, greaterThan(view.top + 1));
     await disposeReader(tester);
   });
 

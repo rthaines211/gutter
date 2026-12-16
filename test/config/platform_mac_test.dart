@@ -12,6 +12,7 @@ void main() {
   tearDown(() {
     isStore = false;
     isMac = false;
+    isAndroid = false;
   });
 
   test('mac has on device panels', () {
