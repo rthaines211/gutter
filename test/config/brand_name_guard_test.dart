@@ -65,4 +65,17 @@ void main() {
     final menu = File('macos/Runner/StatusMenu.swift').readAsStringSync();
     expect(menu.contains('SpinRack'), isFalse);
   });
+
+  // Ryan, Dec 16 2026: LCS has its own icon (the comic house), not the rack.
+  test('macOS icons are the LCS mark from tools/make_lcs_icons.py', () {
+    expect(File('assets/brand/lcs-icon.svg').readAsStringSync(),
+        contains('tools/make_lcs_icons.py'));
+    final menubar = File(
+            'macos/Runner/Assets.xcassets/MenuBarIcon.imageset/Contents.json')
+        .readAsStringSync();
+    expect(menubar, contains('"template-rendering-intent": "template"'));
+    final menu = File('macos/Runner/StatusMenu.swift').readAsStringSync();
+    expect(menu, contains('NSImage(named: "MenuBarIcon")'));
+    expect(menu.contains('systemSymbolName'), isFalse);
+  });
 }
