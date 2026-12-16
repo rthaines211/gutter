@@ -150,6 +150,10 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   bool _showToolbar = false;
   // Mac: the page-jump field is open (⌘G opens it, Esc closes it).
   final _jumpEditing = ValueNotifier(false);
+  // Mac: chrome shows on mouse move and hides after this long idle, unless
+  // the pointer is over the bars.
+  Timer? _idleTimer;
+  bool _overChrome = false;
   final _scrollReaderKey = GlobalKey<ScrollReaderState>();
   // Rightward travel of a drag that began on the left-edge exit strip.
   double _edgeDrag = 0;
@@ -532,6 +536,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
 
   @override
   void dispose() {
+    _idleTimer?.cancel();
     _jumpEditing.dispose();
     WidgetsBinding.instance.removeObserver(this);
     SleepTimer.instance.detach(this);
@@ -687,9 +692,50 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     }
     if (!_showToolbar) return;
     _overlayAnim.reverse().then((_) {
+      // A bar going away under the pointer sends no exit.
+      _overChrome = false;
       if (mounted) setState(() => _showToolbar = false);
     });
   }
+
+  /// Mac: the mouse moved over the reader.
+  void _onMouseMove() {
+    showChrome();
+    if (!_overChrome) _restartIdle();
+  }
+
+  void _restartIdle() {
+    _idleTimer?.cancel();
+    _idleTimer = Timer(const Duration(seconds: 2), () {
+      // Held up while something hangs off the chrome or covers the reader.
+      if (_overChrome ||
+          _quickSettingsOpen ||
+          _moreOpen ||
+          _jumpEditing.value ||
+          _oneHandAt != null ||
+          ModalRoute.of(context)?.isCurrent == false) {
+        return;
+      }
+      hideChrome();
+    });
+  }
+
+  /// Mac: the pointer over a bar keeps the chrome up.
+  Widget _holdsChrome(Widget child) => !isMac
+      ? child
+      : MouseRegion(
+          // Only where the bar paints: the iPad-style rail fills the screen.
+          hitTestBehavior: HitTestBehavior.deferToChild,
+          onEnter: (_) {
+            _overChrome = true;
+            _idleTimer?.cancel();
+          },
+          onExit: (_) {
+            _overChrome = false;
+            _restartIdle();
+          },
+          child: child,
+        );
 
   void _handleLeft(ReaderSettings settings) {
     if (settings.readingDirection == 'rtl') {
@@ -2672,7 +2718,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     final jumpChip = _buildJumpChip();
     final isTablet = LayoutBreakpoint.isTablet(context);
     final railOnLeft = ref.watch(railSideProvider) == RailSide.left;
-    final topBar = ReaderTopBar(
+    final topBar = _holdsChrome(ReaderTopBar(
       rail: isTablet,
       railOnLeft: railOnLeft,
       title: _topBarTitle(readerState.info),
@@ -2718,7 +2764,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       onTitleTap: _seriesId != null && _seriesId!.isNotEmpty
           ? _openIssueDetails
           : null,
-    );
+    ));
 
     final stack = Stack(
       children: [
@@ -2998,7 +3044,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
                       padding: const EdgeInsets.only(bottom: 8),
                       child: jumpChip,
                     ),
-                  FilmstripScrubber(
+                  _holdsChrome(FilmstripScrubber(
                     currentPage: readerState.currentPage,
                     totalPages: pageCount,
                     pageUrlBuilder: (p) => client.pageUrl(widget.comicId, p),
@@ -3013,7 +3059,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
                     onPageSelected: _jumpToPage,
                     accent: accent,
                     jumpEditing: isMac ? _jumpEditing : null,
-                  ),
+                  )),
                 ],
               ),
             ),
@@ -3149,6 +3195,15 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     );
 
     Widget body = stack;
+    if (isMac) {
+      // The chrome follows the mouse; idle, both it and the cursor go.
+      body = MouseRegion(
+        key: const Key('reader.cursor'),
+        cursor: _showToolbar ? MouseCursor.defer : SystemMouseCursors.none,
+        onHover: (_) => _onMouseMove(),
+        child: body,
+      );
+    }
     if (settings.readingMode != 'scroll' && settings.volumeKeys) {
       body = VolumeKeyListener(
         enabled: true,

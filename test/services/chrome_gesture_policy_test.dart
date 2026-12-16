@@ -284,4 +284,19 @@ void main() {
       expect(swipeShowsChrome(scrollMode: true, offStep: true), isFalse);
     });
   });
+
+  test('mouse: edges act with chrome up, the middle toggles on-step', () {
+    ChromeTapResult at(double x, {required bool visible}) => resolveReaderTap(
+          layout: 'standard',
+          normalized: Offset(x, 0.5),
+          chromeVisible: visible,
+          scrollMode: false,
+          offStep: false,
+          mouse: true,
+        );
+    expect(at(0.9, visible: true), ChromeTapResult.right);
+    expect(at(0.1, visible: true), ChromeTapResult.left);
+    expect(at(0.5, visible: false), ChromeTapResult.toggleChrome);
+    expect(at(0.5, visible: true), ChromeTapResult.toggleChrome);
+  });
 }

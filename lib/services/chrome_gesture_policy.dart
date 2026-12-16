@@ -21,6 +21,8 @@ enum ChromeTapResult { left, right, back, forward, toggleChrome, hideChrome, non
 /// chrome only when [offStep] (paged mode, mid-zoom/mid-spread); on-step it's
 /// a no-op so the controls don't flash open while stepping through a spread.
 /// [leftHand] and [compact] (phone) shape the one-handed 'thumb' layout.
+/// [mouse] (the Mac): the chrome follows the pointer, so a click on the
+/// page acts even with it up, and the middle always toggles it.
 ChromeTapResult resolveReaderTap({
   required String layout,
   required Offset normalized,
@@ -29,8 +31,9 @@ ChromeTapResult resolveReaderTap({
   required bool offStep,
   bool leftHand = false,
   bool compact = false,
+  bool mouse = false,
 }) {
-  if (chromeVisible) return ChromeTapResult.hideChrome;
+  if (chromeVisible && !mouse) return ChromeTapResult.hideChrome;
   if (scrollMode) return ChromeTapResult.toggleChrome;
 
   switch (actionAt(layout, normalized, leftHand: leftHand, compact: compact)) {
@@ -43,7 +46,7 @@ ChromeTapResult resolveReaderTap({
     case TapAction.forward:
       return ChromeTapResult.forward;
     case TapAction.menu:
-      return offStep ? ChromeTapResult.toggleChrome : ChromeTapResult.none;
+      return offStep || mouse ? ChromeTapResult.toggleChrome : ChromeTapResult.none;
   }
 }
 
