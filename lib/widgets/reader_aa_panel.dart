@@ -233,6 +233,17 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
             ],
           ),
           gap,
+          // Two pages side by side: the Mac only (its window is wide).
+          if (isMac && _s.readingMode == 'page') ...[
+            seg(
+              'PAGES',
+              const ['Single', 'Two Pages'],
+              const ['single', 'double'],
+              _s.pageLayout,
+              (v) => _s.copyWith(pageLayout: v),
+            ),
+            gap,
+          ],
           _MoreRow(open: _more, onTap: () => setState(() => _more = !_more)),
           if (_more) ...[
             ControlsGroup(settings: _s, onChanged: _update, accent: accent),

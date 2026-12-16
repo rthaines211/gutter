@@ -22,6 +22,8 @@ import '../services/review_prompt.dart';
 import '../services/api_client.dart';
 import '../widgets/page_reader.dart';
 import '../widgets/scroll_reader.dart';
+import '../widgets/spread_reader.dart';
+import '../services/spread_pairing.dart';
 import '../widgets/tap_zone_overlay.dart';
 import '../widgets/tap_zone_onboarding.dart';
 import '../widgets/one_hand_menu.dart';
@@ -157,6 +159,14 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   bool _onboardingChecked = false;
   late PageController _pageController;
   PagePrefetcher? _prefetcher;
+
+  /// Mac two-page layout: its own controller over spread units, alive only
+  /// while that layout shows; the units it pages through; decoded sizes for
+  /// pairing when the server has no manifest.
+  PageController? _spreadController;
+  List<List<int>> _units = const [];
+  final Map<int, Size> _spreadSizes = {};
+  bool _spreadJumping = false;
   late AnimationController _overlayAnim;
 
   final PanSequenceController _panController = PanSequenceController();
@@ -454,6 +464,22 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
           });
         }
       }
+      // Mac two-page layout has no zoom steps: turning zoom on goes to
+      // single pages; picking Two Pages turns zoom off.
+      if (isMac && b.pageLayout == 'double' && b.zoomMode != 'off') {
+        final toDouble = a != null && a.pageLayout != 'double';
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final now = ref.read(settingsProvider).value ?? b;
+          if (toDouble) {
+            ref.read(settingsProvider.notifier).save(now.copyWith(zoomMode: 'off'));
+          } else {
+            ref.read(settingsProvider.notifier).save(now.copyWith(pageLayout: 'single'));
+            _clipHint('Panels zoom uses single pages.');
+          }
+        });
+        return;
+      }
       final zoomChanged = (a?.zoomMode ?? 'off') != b.zoomMode; // dim is read at build; no re-step
       final lockChanged = (a?.zoomLock ?? false) != b.zoomLock && (b.zoomMode != 'off' || (a?.zoomMode ?? 'off') != 'off');
       if (zoomChanged || lockChanged) _refreshBubbleSteps();
@@ -515,6 +541,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     final currentPage = _lastReaderStateCapture?.currentPage ?? widget.initialPage;
     _sessionTracker.endSessionWithPage(currentPage);
     _pageController.dispose();
+    _spreadController?.dispose();
     _panController.dispose();
     for (final masks in _bubbleMasks.values) {
       for (final m in masks.values) {
@@ -1404,6 +1431,18 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   /// Returns false when there was no page to turn to.
   bool _turnPage(int delta, ReaderSettings settings) {
     _noteReaderActivity();
+    if (_spreadController case final spread? when spread.hasClients) {
+      final target = (spread.page?.round() ?? 0) + delta;
+      if (target < 0 || target >= _units.length) return false;
+      if (settings.pageAnimation == 'none') {
+        spread.jumpToPage(target);
+      } else {
+        spread.animateToPage(target,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOutCubic);
+      }
+      return true;
+    }
     final target = _turnTarget(delta);
     if (target == null) return false;
 
@@ -1494,7 +1533,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     // Set before jumpToPage, whose onPageChanged must not count as a turn.
     _jumpAt = target;
     _sessionTracker.jumped(from, target);
-    if (settings.readingMode != 'scroll') {
+    if (_spreadController case final spread? when spread.hasClients) {
+      _jumpSpread(unitOf(_units, target));
+    } else if (settings.readingMode != 'scroll') {
       _pageController.jumpToPage(target);
     }
     _prefetcher?.onPageJump(
@@ -1503,6 +1544,79 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       context: context,
     );
     return target;
+  }
+
+  /// Show spread unit [unit] without reporting a page: the caller already
+  /// knows the page (a jump, or units rebuilt around the current page).
+  void _jumpSpread(int unit) {
+    final spread = _spreadController;
+    if (spread == null || !spread.hasClients) return;
+    if ((spread.page?.round() ?? -1) == unit) return;
+    _spreadJumping = true;
+    spread.jumpToPage(unit);
+    _spreadJumping = false;
+  }
+
+  /// The Mac two-page layout. Units come from the manifest, else from the
+  /// sizes decoded so far (unknown = portrait), and are rebuilt as those
+  /// arrive, keeping the current page in view.
+  Widget _buildSpreadReader(ReaderState readerState, ReaderSettings settings,
+      int pageCount, ApiClient client) {
+    final manifest = ref.watch(pageManifestProvider(_comicId)).value;
+    final units = pairPages(manifest != null && manifest.length == pageCount
+        ? manifest
+        : [for (var i = 0; i < pageCount; i++) _spreadSizes[i]]);
+    // Before the first report the provider's page is still its starting 0.
+    final page = _initialPageApplied || _scrollReported
+        ? readerState.currentPage.clamp(0, pageCount - 1)
+        : widget.initialPage;
+    if (_spreadController == null) {
+      _units = units;
+      _spreadController = PageController(initialPage: unitOf(units, page));
+      _panController.reset();
+      if (!_initialPageApplied) {
+        _initialPageApplied = true;
+        if (page != readerState.currentPage) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              ref.read(readerProvider(_readerKey).notifier).goToPage(page);
+            }
+          });
+        }
+      }
+    } else if (units.join() != _units.join()) {
+      _units = units;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _jumpSpread(unitOf(units, page));
+      });
+    }
+    return SpreadReader(
+      controller: _spreadController!,
+      units: units,
+      pageUrlBuilder: (p) => client.pageUrl(_comicId, p),
+      localPagesPath: _localPagesPath,
+      rtl: settings.readingDirection == 'rtl',
+      background: _bgColor(settings.theme),
+      onImageLoaded: (p, w, h) {
+        CoverReveal.of(context)?.ready();
+        if (_spreadSizes.containsKey(p)) return;
+        _spreadSizes[p] = Size(w.toDouble(), h.toDouble());
+        // Only pairing from decoded sizes needs a rebuild.
+        if (manifest == null) setState(() {});
+      },
+      onPageChanged: (p) {
+        if (_spreadJumping) return;
+        _landAtEnd = false;
+        ref.read(readerProvider(_readerKey).notifier).goToPage(p);
+        _countTurn(p);
+        hideChrome();
+        _prefetcher?.onPageChanged(
+          currentPage: _units[unitOf(_units, p)].last,
+          rtl: settings.readingDirection == 'rtl',
+          context: context,
+        );
+      },
+    );
   }
 
   /// The chip: back to the origin, or forward again. Never a new origin.
@@ -2479,6 +2593,16 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       headersFor: (url) => imageHeadersFor(source, url),
     );
 
+    final spread = isMac &&
+        settings.readingMode == 'page' &&
+        settings.pageLayout == 'double' &&
+        settings.zoomMode == 'off';
+    if (!spread && _spreadController != null) {
+      final old = _spreadController!;
+      _spreadController = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
+
     final jumpChip = _buildJumpChip();
     final isTablet = LayoutBreakpoint.isTablet(context);
     final railOnLeft = ref.watch(railSideProvider) == RailSide.left;
@@ -2559,6 +2683,8 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
               },
             ),
           )
+        else if (spread)
+          _buildSpreadReader(readerState, settings, pageCount, client)
         else
           PageReader(
             key: _pageReaderKey,
@@ -2629,7 +2755,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         // Curl mode: a horizontal drag anywhere follows the finger (or moves
         // a guided-zoom step). Below the edge-exit strip, which wins; taps
         // and vertical swipes are not claimed.
-        if (settings.pageAnimation == 'curl' && settings.readingMode == 'page')
+        if (settings.pageAnimation == 'curl' && settings.readingMode == 'page' && !spread)
           Positioned.fill(
             child: LayoutBuilder(
               builder: (context, box) => ListenableBuilder(
