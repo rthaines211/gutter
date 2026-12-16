@@ -16,6 +16,15 @@ class FilmstripScrubber extends StatefulWidget {
   final int totalPages;
   final String Function(int page) pageUrlBuilder;
 
+  /// Thumbnail source; defaults to the page itself ([pageUrlBuilder]).
+  final String Function(int page)? thumbUrlBuilder;
+
+  /// Page 0 at the right: slider and strip run right to left.
+  final bool rtl;
+
+  /// Double layout: every page of the current unit shows as current.
+  final Set<int> highlightPages;
+
   /// A downloaded comic's pages dir: thumbnails come from disk (offline too).
   final String? localPagesPath;
   final ValueChanged<int> onPageSelected;
@@ -32,6 +41,9 @@ class FilmstripScrubber extends StatefulWidget {
     required this.currentPage,
     required this.totalPages,
     required this.pageUrlBuilder,
+    this.thumbUrlBuilder,
+    this.rtl = false,
+    this.highlightPages = const {},
     this.localPagesPath,
     required this.onPageSelected,
     this.bookmarkPages = const [],
@@ -69,6 +81,15 @@ class _FilmstripScrubberState extends State<FilmstripScrubber> {
 
   double get _maxValue => widget.totalPages > 1 ? (widget.totalPages - 1).toDouble() : 1;
   int get _activePage => _isDragging ? _dragValue.round() : widget.currentPage;
+
+  bool _isCurrent(int page) => _isDragging || widget.highlightPages.isEmpty
+      ? page == _activePage
+      : widget.highlightPages.contains(page);
+
+  String _thumbUrl(int page) =>
+      (widget.thumbUrlBuilder ?? widget.pageUrlBuilder)(page);
+
+  TextDirection get _dir => widget.rtl ? TextDirection.rtl : TextDirection.ltr;
 
   /// Horizontal inset of the bar; matches the top bar's (`_barInset` in
   /// reader_screen.dart).
@@ -134,7 +155,6 @@ class _FilmstripScrubberState extends State<FilmstripScrubber> {
   }
 
   Widget _buildThumbnailStrip() {
-    final active = _activePage;
     return SizedBox(
       height: 96,
       child: NotificationListener<ScrollNotification>(
@@ -149,9 +169,10 @@ class _FilmstripScrubberState extends State<FilmstripScrubber> {
         child: ListView.builder(
           controller: _strip,
           scrollDirection: Axis.horizontal,
+          reverse: widget.rtl,
           itemCount: widget.totalPages,
-          itemExtentBuilder: (i, _) => i == active ? _currentSlot : _slot,
-          itemBuilder: (context, page) => _buildThumb(page, page == active),
+          itemExtentBuilder: (i, _) => _isCurrent(i) ? _currentSlot : _slot,
+          itemBuilder: (context, page) => _buildThumb(page, _isCurrent(page)),
         ),
       ),
     );
@@ -181,8 +202,8 @@ class _FilmstripScrubberState extends State<FilmstripScrubber> {
               children: [
                 Positioned.fill(
                   child: _localThumb(context, page) ?? CachedNetworkImage(
-                    imageUrl: widget.pageUrlBuilder(page),
-                    httpHeaders: imageHeadersOf(context, widget.pageUrlBuilder(page)),
+                    imageUrl: _thumbUrl(page),
+                    httpHeaders: imageHeadersOf(context, _thumbUrl(page)),
                     fit: BoxFit.cover,
                     // Decode at thumb size: full pages would evict the
                     // reader's own pages from the image cache on a fling.
@@ -233,15 +254,19 @@ class _FilmstripScrubberState extends State<FilmstripScrubber> {
             ),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                return Stack(
+                // ponytail: Directionality mirrors the Slider's drag and the
+                // directional ticks together.
+                return Directionality(
+                  textDirection: _dir,
+                  child: Stack(
                   children: [
                     // Chapter ticks: thin full-height amber lines (matches
                     // the amber chapter-start stripe on the thumbnails),
                     // painted behind bookmark ticks so bookmarks stay
                     // prominent.
                     for (final page in widget.chapterPages)
-                      Positioned(
-                        left: bookmarkTickOffset(
+                      PositionedDirectional(
+                        start: bookmarkTickOffset(
                               page: page,
                               totalPages: widget.totalPages,
                               trackWidth: constraints.maxWidth,
@@ -255,8 +280,8 @@ class _FilmstripScrubberState extends State<FilmstripScrubber> {
                       ),
                     // Bookmark ticks, painted behind the thumb.
                     for (final page in widget.bookmarkPages)
-                      Positioned(
-                        left: bookmarkTickOffset(
+                      PositionedDirectional(
+                        start: bookmarkTickOffset(
                               page: page,
                               totalPages: widget.totalPages,
                               trackWidth: constraints.maxWidth,
@@ -300,6 +325,7 @@ class _FilmstripScrubberState extends State<FilmstripScrubber> {
                       },
                     ),
                   ],
+                  ),
                 );
               },
             ),

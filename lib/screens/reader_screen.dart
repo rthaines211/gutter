@@ -40,6 +40,7 @@ import '../widgets/volume_key_listener.dart';
 import '../config/app_theme.dart';
 import '../config/flavor.dart';
 import '../config/platform.dart';
+import '../config/source_urls.dart';
 import '../widgets/pro_sheet.dart';
 import '../widgets/ambient_progress_rail.dart';
 import '../widgets/floating_page_pill.dart';
@@ -3048,6 +3049,17 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
                     currentPage: readerState.currentPage,
                     totalPages: pageCount,
                     pageUrlBuilder: (p) => client.pageUrl(widget.comicId, p),
+                    // Mac only: server thumbnails, right-to-left, two-page highlight.
+                    thumbUrlBuilder: isMac
+                        ? (p) => ref
+                            .read(activeSourceProvider)
+                            .pageThumbnail(widget.comicId, p)
+                        : null,
+                    rtl: isMac && settings.readingDirection == 'rtl',
+                    highlightPages:
+                        isMac && _spreadController != null && _units.isNotEmpty
+                            ? _units[unitOf(_units, readerState.currentPage)].toSet()
+                            : const {},
                     localPagesPath: _localPagesPath,
                     bookmarkPages:
                         readerState.bookmarks.map((b) => b.pageNum).toList(),
