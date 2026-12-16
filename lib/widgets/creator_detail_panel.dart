@@ -53,7 +53,7 @@ Future<void> openCreator(
 }) async {
   // Creators is personal-only (ComicVine data, Gutter-server endpoints). One
   // guard for every credit link: search rows, series header, enrichment.
-  if (!ref.read(gutterFeaturesProvider)) return;
+  if (!ref.read(libraryFeaturesProvider)) return;
   if (id > 0) {
     await Navigator.push(
       context,

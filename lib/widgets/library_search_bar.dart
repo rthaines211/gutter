@@ -7,6 +7,7 @@ import '../config/scheme.dart';
 /// 38px height, surface1 background, r12.
 class LibrarySearchBar extends StatelessWidget {
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final ValueChanged<String> onChanged;
   final VoidCallback onFilterTap;
   final int activeFilterCount;
@@ -15,6 +16,7 @@ class LibrarySearchBar extends StatelessWidget {
   const LibrarySearchBar({
     super.key,
     required this.controller,
+    this.focusNode,
     required this.onChanged,
     required this.onFilterTap,
     this.activeFilterCount = 0,
@@ -41,6 +43,7 @@ class LibrarySearchBar extends StatelessWidget {
           Expanded(
             child: TextField(
               controller: controller,
+              focusNode: focusNode,
               style: TextStyle(color: context.scheme.tx, fontSize: 14),
               decoration: InputDecoration(
                 hintText: 'Search series, issue, writer\u2026',

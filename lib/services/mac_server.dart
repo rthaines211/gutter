@@ -7,7 +7,17 @@ import 'package:flutter/services.dart';
 class MacFolder {
   final String path;
   final bool online;
-  const MacFolder({required this.path, required this.online});
+  final bool writable;
+
+  /// Whether any comic file is in it at any depth; null while the Mac is
+  /// still checking (or the folder is offline).
+  final bool? hasComics;
+  const MacFolder({
+    required this.path,
+    required this.online,
+    this.writable = true,
+    this.hasComics,
+  });
 }
 
 /// The bundled server's state, as `ServerSupervisor.status()` reports it.
@@ -49,6 +59,8 @@ class MacServerStatus {
             MacFolder(
               path: (f as Map)['path'] as String,
               online: f['online'] as bool? ?? false,
+              writable: f['writable'] as bool? ?? true,
+              hasComics: f['hasComics'] as bool?,
             ),
         ],
         scanned: m['scanned'] as int? ?? 0,
@@ -102,4 +114,25 @@ class MacServer {
       _channel.invokeMethod('setPort', {'port': port});
   Future<void> setPassword(String password) =>
       _channel.invokeMethod('setPassword', {'password': password});
+
+  /// A PNG QR code of [text].
+  Future<Uint8List> qrCode(String text) async =>
+      (await _channel.invokeMethod<Uint8List>('qrCode', {'text': text}))!;
+
+  /// Selects [path] in Finder, or opens its folder when the file is gone.
+  Future<void> revealInFinder(String path) =>
+      _channel.invokeMethod('revealInFinder', {'path': path});
+
+  /// Saved in the keychain; empty deletes it. Restarts a running server.
+  Future<void> setComicVineKey(String key) =>
+      _channel.invokeMethod('setComicVineKey', {'key': key});
+  Future<bool> hasComicVineKey() async =>
+      await _channel.invokeMethod<bool>('hasComicVineKey') ?? false;
+
+  /// Closes the window; the server keeps running.
+  Future<void> closeWindow() => _channel.invokeMethod('closeWindow');
+
+  /// Opens an https URL in the browser (others are ignored).
+  Future<void> openUrl(String url) =>
+      _channel.invokeMethod('openUrl', {'url': url});
 }

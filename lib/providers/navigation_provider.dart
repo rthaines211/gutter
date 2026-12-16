@@ -25,9 +25,9 @@ const storeHiddenDestinations = {
 };
 
 /// Destinations hidden right now: the personal-only ones, in the store app or
-/// on a source that isn't a Gutter server ([gutterFeaturesProvider]).
+/// on a source that isn't a Gutter server ([libraryFeaturesProvider]).
 final hiddenDestinationsProvider = Provider<Set<NavDestination>>((ref) =>
-    ref.watch(gutterFeaturesProvider) ? const {} : storeHiddenDestinations);
+    ref.watch(libraryFeaturesProvider) ? const {} : storeHiddenDestinations);
 
 /// Destinations that need the server; hidden while offline.
 const onlineOnlyDestinations = {
