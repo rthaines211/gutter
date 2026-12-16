@@ -41,8 +41,10 @@ void main() {
   });
 
   test('menus have the expected titles', () {
+    isMac = true;
+    addTearDown(() => isMac = false);
     expect(macMenus(_actions()).map((m) => m.label),
-        ['SpinRack', 'File', 'Edit', 'View', 'Go', 'Window']);
+        ['LCS', 'File', 'Edit', 'View', 'Go', 'Window']);
   });
 
   test('settings is cmd-comma', () {

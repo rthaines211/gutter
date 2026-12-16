@@ -1,7 +1,8 @@
 # SpinRack
 
 A comic reader for iPad and iPhone for self-hosted comic libraries. Built with
-Flutter. An Android build is in preparation.
+Flutter. An Android build is in preparation. The same code builds the Mac app,
+LCS: Local Comic Server, which serves your comics and reads them on the Mac.
 
 [SpinRack on the App Store](https://apps.apple.com/app/id6831270255). SpinRack was
 called Gutter before version 1.0.9; the repository keeps the old name.
@@ -23,14 +24,15 @@ flutter pub get
 flutter run
 ```
 
-On a Mac, `make mac` builds `build/macos/Build/Products/Release/SpinRack.app`,
-which bundles and runs its own Gutter server. The build needs Go and a clone of
+On a Mac, `make mac` builds the Mac app, LCS: Local Comic Server, as
+`build/macos/Build/Products/Release/LCS.app`, which bundles and runs its own
+server. The build needs Go and a clone of
 [gutter-server](https://github.com/rthaines211/gutter-server) at
 `~/Projects/gutter-server` (or set `GUTTER_SERVER_DIR`); it builds that repo's
 last-fetched `origin/main` (or `GUTTER_SERVER_REF`) and never fetches, so run
 `git -C ~/Projects/gutter-server fetch` first for the latest. With Xcode 27, use
 `FLUTTER_XCODE_ARCHS=arm64 make mac` (see CLAUDE.md). Check the bundled server with
-`macos/scripts/check-helper.sh build/macos/Build/Products/Release/SpinRack.app`.
+`macos/scripts/check-helper.sh build/macos/Build/Products/Release/LCS.app`.
 
 Personal build settings (device IDs, a default server) can go in an untracked
 `Makefile.local`; see the top of `Makefile`.
