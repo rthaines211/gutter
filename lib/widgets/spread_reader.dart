@@ -22,7 +22,12 @@ class SpreadReader extends StatefulWidget {
     required this.onPageChanged,
     this.onImageLoaded,
     this.background = Colors.black,
+    this.endCardBuilder,
   });
+
+  /// When non-null, an end card follows the last unit; landing on it reports
+  /// the page count, as PageReader's end card does.
+  final WidgetBuilder? endCardBuilder;
 
   /// Indexes units, not pages.
   final PageController controller;
@@ -120,10 +125,14 @@ class _SpreadReaderState extends State<SpreadReader> {
       child: PageView.builder(
         controller: widget.controller,
         reverse: widget.rtl,
-        itemCount: units.length,
-        onPageChanged: (i) => widget
-            .onPageChanged(i == units.length - 1 ? units[i].last : units[i].first),
+        itemCount: units.length + (widget.endCardBuilder != null ? 1 : 0),
+        onPageChanged: (i) => widget.onPageChanged(i >= units.length
+            ? units.last.last + 1
+            : i == units.length - 1
+                ? units[i].last
+                : units[i].first),
         itemBuilder: (context, i) {
+          if (i >= units.length) return widget.endCardBuilder!(context);
           final unit = units[i];
           // Left to right on screen: in RTL the lower page goes on the right.
           final shown = widget.rtl ? unit.reversed.toList() : unit;

@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:comic_reader_app/models/series.dart';
 import 'package:comic_reader_app/providers/settings_provider.dart';
 import 'package:comic_reader_app/config/platform.dart';
 import 'package:comic_reader_app/screens/reader_screen.dart';
@@ -173,6 +174,33 @@ void main() {
     expect(c.read(settingsProvider).value!.pageLayout, 'single');
     expect(find.byType(SpreadReader), findsNothing);
     await disposeReader(tester);
+  });
+
+  testWidgets('series context: past the last unit is the end card, saved read',
+      (tester) async {
+    server.settings = {'page_fit': 'fitHeight'};
+    const issues = [
+      SeriesIssue(id: 'c1', name: 'Issue 1', coverUrl: '', status: 'reading'),
+      SeriesIssue(id: 'c2', name: 'Issue 2', coverUrl: '', status: 'unread'),
+    ];
+    final h = await pumpReader(tester,
+        server: server,
+        tempDir: env,
+        seriesIssues: issues,
+        currentIssueIndex: 0,
+        initialPage: 4,
+        extraPrefs: doublePref);
+    await settle(tester);
+    expect(pagesOnScreen(tester).keys.toSet(), {4, 5});
+    await forward(tester);
+    expect(find.byKey(const Key('endcard.next')), findsOneWidget);
+    expect(h.stateOf(tester).currentPage, 6);
+    await disposeReader(tester);
+    final put = server
+        .requestsWhere((r) => r.method == 'PUT' && r.path == '/reading/c1')
+        .last;
+    expect(put.jsonBody!['current_page'], 6,
+        reason: 'current_page == total_pages is what marks it read');
   });
 
   testWidgets('finishing reports the last page', (tester) async {

@@ -1433,7 +1433,10 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     _noteReaderActivity();
     if (_spreadController case final spread? when spread.hasClients) {
       final target = (spread.page?.round() ?? 0) + delta;
-      if (target < 0 || target >= _units.length) return false;
+      // One past the last unit is the end card, with series context.
+      final endCard =
+          ref.read(readerProvider(_readerKey)).value?.hasSeriesContext == true;
+      if (target < 0 || target > _units.length - (endCard ? 0 : 1)) return false;
       if (settings.pageAnimation == 'none') {
         spread.jumpToPage(target);
       } else {
@@ -1534,7 +1537,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     _jumpAt = target;
     _sessionTracker.jumped(from, target);
     if (_spreadController case final spread? when spread.hasClients) {
-      _jumpSpread(unitOf(_units, target));
+      _jumpSpread(_spreadIndex(_units, target));
     } else if (settings.readingMode != 'scroll') {
       _pageController.jumpToPage(target);
     }
@@ -1557,6 +1560,10 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     _spreadJumping = false;
   }
 
+  /// The spread view's index for [page]; past the last page is the end card.
+  int _spreadIndex(List<List<int>> units, int page) =>
+      page > units.last.last ? units.length : unitOf(units, page);
+
   /// The Mac two-page layout. Units come from the manifest, else from the
   /// sizes decoded so far (unknown = portrait), and are rebuilt as those
   /// arrive, keeping the current page in view.
@@ -1568,11 +1575,11 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         : [for (var i = 0; i < pageCount; i++) _spreadSizes[i]]);
     // Before the first report the provider's page is still its starting 0.
     final page = _initialPageApplied || _scrollReported
-        ? readerState.currentPage.clamp(0, pageCount - 1)
+        ? readerState.currentPage
         : widget.initialPage;
     if (_spreadController == null) {
       _units = units;
-      _spreadController = PageController(initialPage: unitOf(units, page));
+      _spreadController = PageController(initialPage: _spreadIndex(units, page));
       _panController.reset();
       if (!_initialPageApplied) {
         _initialPageApplied = true;
@@ -1587,10 +1594,11 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     } else if (units.join() != _units.join()) {
       _units = units;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _jumpSpread(unitOf(units, page));
+        if (mounted) _jumpSpread(_spreadIndex(units, page));
       });
     }
     return SpreadReader(
+      endCardBuilder: _buildEndCardBuilder(readerState),
       controller: _spreadController!,
       units: units,
       pageUrlBuilder: (p) => client.pageUrl(_comicId, p),
@@ -1610,6 +1618,11 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         ref.read(readerProvider(_readerKey).notifier).goToPage(p);
         _countTurn(p);
         hideChrome();
+        // The end card (series context): finished, as in single pages.
+        if (p == pageCount) {
+          _markCurrentCompletedAndFlushSession();
+          return;
+        }
         _prefetcher?.onPageChanged(
           currentPage: _units[unitOf(_units, p)].last,
           rtl: settings.readingDirection == 'rtl',
