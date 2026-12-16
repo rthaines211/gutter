@@ -239,6 +239,23 @@ void main() {
     await disposeReader(tester);
   });
 
+  testWidgets('zoom on from elsewhere: another edit keeps Two Pages',
+      (tester) async {
+    server.settings = {'page_fit': 'fitHeight', 'zoom_mode': 'panels'};
+    await pumpReader(tester,
+        server: server, tempDir: env, initialPage: 1, extraPrefs: doublePref);
+    await settle(tester);
+    final c = ProviderScope.containerOf(tester.element(find.byType(ReaderScreen)));
+    c.read(settingsProvider.notifier).save(
+        c.read(settingsProvider).value!.copyWith(pageFit: 'fitWidth'));
+    await tester.pump();
+    await tester.pump();
+    await settle(tester);
+    expect(find.text('Panels zoom uses single pages.'), findsNothing);
+    expect(c.read(settingsProvider).value!.pageLayout, 'double');
+    await disposeReader(tester);
+  });
+
   testWidgets('series context: past the last unit is the end card, saved read',
       (tester) async {
     server.settings = {'page_fit': 'fitHeight'};

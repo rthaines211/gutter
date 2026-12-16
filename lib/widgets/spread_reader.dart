@@ -56,7 +56,11 @@ class SpreadReader extends StatefulWidget {
 }
 
 class _SpreadReaderState extends State<SpreadReader> {
+  /// Size listeners still waiting for their first frame.
   final Map<int, (ImageStream, ImageStreamListener)> _listeners = {};
+
+  /// Pages whose size was asked for (once each).
+  final Set<int> _sized = {};
 
   /// Local page files by name ('001' → 001.jpg), listed once per directory.
   (String, Map<String, File>)? _localFiles;
@@ -95,22 +99,28 @@ class _SpreadReaderState extends State<SpreadReader> {
   Widget _page(int page, Alignment alignment) {
     final provider = _provider(page);
     if (provider == null) return _broken();
-    if (widget.onImageLoaded != null && !_listeners.containsKey(page)) {
+    if (widget.onImageLoaded != null && _sized.add(page)) {
       final stream = provider.resolve(ImageConfiguration.empty);
       late final ImageStreamListener listener;
-      listener = ImageStreamListener((info, _) {
-        // One size is enough; a held listener keeps the decoded page alive
-        // outside the image cache's limit. The key stays so it isn't re-added.
+      // One size is enough; a held listener keeps the decoded page alive
+      // outside the image cache's limit. Removed here, not in dispose: an
+      // evicted completer throws on a second removeListener.
+      void done() {
+        _listeners.remove(page);
         stream.removeListener(listener);
+      }
+      listener = ImageStreamListener((info, _) {
+        done();
         final w = info.image.width, h = info.image.height;
         info.dispose(); // the listener's own clone
         // Can arrive synchronously (cached) while building.
         SchedulerBinding.instance.addPostFrameCallback((_) {
           if (mounted) widget.onImageLoaded!(page, w, h);
         });
-      }, onError: (_, _) => stream.removeListener(listener));
-      stream.addListener(listener);
+      }, onError: (_, _) => done());
+      // Before addListener: a cached hit calls back inside it.
       _listeners[page] = (stream, listener);
+      stream.addListener(listener);
     }
     return Image(
       image: provider,

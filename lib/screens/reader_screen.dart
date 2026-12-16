@@ -517,10 +517,14 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         }
       }
       // Mac two-page layout has no zoom steps: turning zoom on goes to
-      // single pages; picking Two Pages turns zoom off. Not on open (a ==
-      // null): zoom turned on elsewhere just shows single pages here, the
-      // Two Pages pick is kept.
-      if (isMac && a != null && b.pageLayout == 'double' && b.zoomMode != 'off') {
+      // single pages; picking Two Pages turns zoom off. Only when one of the
+      // two just changed: on open or after another edit, zoom on just shows
+      // single pages here and the Two Pages pick is kept.
+      if (isMac &&
+          a != null &&
+          (a.pageLayout != b.pageLayout || a.zoomMode != b.zoomMode) &&
+          b.pageLayout == 'double' &&
+          b.zoomMode != 'off') {
         final toDouble = a.pageLayout != 'double';
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
@@ -3431,8 +3435,15 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     final s = _effective(ref.read(settingsProvider).value ?? const ReaderSettings());
     final next = layout == 'scroll'
         ? s.copyWith(readingMode: 'scroll')
-        : s.copyWith(readingMode: 'page', pageLayout: layout);
-    if (next.readingMode == s.readingMode && next.pageLayout == s.pageLayout) {
+        : s.copyWith(
+            readingMode: 'page',
+            pageLayout: layout,
+            // Two Pages has no zoom steps; zoom turned on elsewhere left
+            // the stored double showing single pages.
+            zoomMode: layout == 'double' ? 'off' : s.zoomMode);
+    if (next.readingMode == s.readingMode &&
+        next.pageLayout == s.pageLayout &&
+        next.zoomMode == s.zoomMode) {
       return;
     }
     _saveSettings(next, s);
