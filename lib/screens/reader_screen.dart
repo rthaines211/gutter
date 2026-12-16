@@ -40,6 +40,7 @@ import '../widgets/volume_key_listener.dart';
 import '../config/app_theme.dart';
 import '../config/flavor.dart';
 import '../config/platform.dart';
+import '../models/reading_progress.dart';
 import '../config/source_urls.dart';
 import '../widgets/pro_sheet.dart';
 import '../widgets/ambient_progress_rail.dart';
@@ -318,6 +319,36 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   /// (`MainFlutterWindow.swift`).
   static const _readerChannel = MethodChannel('app.spinrack/reader');
 
+  StreamSubscription<ReadingProgress?>? _progressWatch;
+  bool _progressSeeded = false;
+  int? _promptedPage;
+
+  /// Mac: the mirror's progress row changed. A page this reader didn't write
+  /// and that is 2+ pages from the one on screen is another device; offer to
+  /// follow it. The first emission is the starting row, not a change.
+  void _onProgressRow(ReadingProgress? row) {
+    if (!_progressSeeded) {
+      _progressSeeded = true;
+      return;
+    }
+    if (row == null || !mounted) return;
+    final p = row.currentPage;
+    final state = ref.read(readerProvider(_readerKey)).value;
+    final count = state?.info?.pageCount ?? 0;
+    final shown = state?.currentPage ?? 0;
+    final notifier = ref.read(readerProvider(_readerKey).notifier);
+    // ponytail: a finished issue elsewhere (p >= count) has nothing to jump to.
+    if (p >= count || p == notifier.lastWrittenPage || p == _promptedPage) return;
+    if ((p - shown).abs() < 2) return;
+    _promptedPage = p;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('Another device is on page ${p + 1}.'),
+        action: SnackBarAction(label: 'Jump', onPressed: () => _moveTo(p)),
+      ));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -338,7 +369,13 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       }).ignore();
     }
     _pageController = PageController(initialPage: widget.initialPage);
-    if (isMac) _readerChannel.setMethodCallHandler(_onReaderChannel);
+    if (isMac) {
+      _readerChannel.setMethodCallHandler(_onReaderChannel);
+      _progressWatch = ref
+          .read(mirrorDbProvider)
+          .watchComicProgress(_comicId)
+          .listen(_onProgressRow);
+    }
     _remoteCommands = ref.read(remoteCommandsProvider)();
     _overlayAnim = AnimationController(
       vsync: this,
@@ -538,6 +575,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
 
   @override
   void dispose() {
+    _progressWatch?.cancel();
     _idleTimer?.cancel();
     _jumpEditing.dispose();
     WidgetsBinding.instance.removeObserver(this);

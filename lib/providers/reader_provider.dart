@@ -125,6 +125,10 @@ class ReaderNotifier extends AsyncNotifier<ReaderState> {
   /// While set, progress saves write this page instead of the current one:
   /// an undoable jump isn't "where I'm reading" until the reader reads on.
   int? _heldPage;
+
+  /// The page this reader last wrote to the mirror, so the reader screen can
+  /// tell its own progress write from another device's.
+  int? lastWrittenPage;
   @visibleForTesting
   int? get heldPage => _heldPage;
 
@@ -408,6 +412,7 @@ class ReaderNotifier extends AsyncNotifier<ReaderState> {
       totalPages = pending.totalPages;
     }
     _pendingSave = null;
+    lastWrittenPage = currentPage;
     // Progress only — chapters are NOT carried here. They persist separately via
     // _persistChapters() so a routine progress save can never wipe the chapter
     // set (mirror omits the column, server omits the field). Local-first: the
@@ -457,6 +462,7 @@ class ReaderNotifier extends AsyncNotifier<ReaderState> {
     final currentPage = _progressPage(current);
     final totalPages = current.info!.pageCount;
     final chapters = current.chapters;
+    lastWrittenPage = currentPage;
     final chaptersJson = chapters.map((c) => c.toJson()).toList();
     await _mirrorDb.saveProgressLocal(
       comicId: comicId,
