@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: check-helper.sh <SpinRack.app>. Fails unless the bundled helper is
+# Usage: check-helper.sh <LCS.app>. Fails unless the bundled helper is
 # universal, validly signed and is the library-folders build (-bookmark flag).
 set -u
 H="${1:?usage: check-helper.sh <app>}/Contents/MacOS/gutter-server"

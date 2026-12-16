@@ -22,13 +22,17 @@ final class StatusMenu: NSObject {
         let urls = s["urls"] as? [String] ?? []
         let hasFolders = !(s["folders"] as? [Any] ?? []).isEmpty
 
-        item.button?.image = NSImage(
-            systemSymbolName: state == .stopped ? "books.vertical" : "books.vertical.fill",
-            accessibilityDescription: "SpinRack server")
+        // LCS's own mark (tools/make_lcs_icons.py), a template image so the
+        // menu bar tints it; dimmed while the server is stopped.
+        let image = NSImage(named: "MenuBarIcon")
+        image?.isTemplate = true
+        image?.accessibilityDescription = "LCS: Local Comic Server"
+        item.button?.image = image
+        item.button?.appearsDisabled = state == .stopped
 
         let menu = NSMenu()
         menu.autoenablesItems = false
-        menu.addItem(label("SpinRack server: \(state.rawValue.capitalized)"))
+        menu.addItem(label("LCS: \(state.rawValue.capitalized)"))
         if !detail.isEmpty { menu.addItem(label(detail)) }
         if state != .stopped, !urls.isEmpty {
             let copy = NSMenuItem(title: "Copy Server Address", action: nil, keyEquivalent: "")
@@ -50,11 +54,11 @@ final class StatusMenu: NSObject {
         }
         if state == .offline { menu.addItem(action("Retry", #selector(start))) }
         menu.addItem(.separator())
-        menu.addItem(action("Open SpinRack", #selector(open)))
+        menu.addItem(action("Open LCS", #selector(open)))
         menu.addItem(action("Add Folder…", #selector(addFolder)))
         menu.addItem(action("Show Logs", #selector(showLogs)))
         menu.addItem(.separator())
-        menu.addItem(action("Quit SpinRack", #selector(quit), key: "q"))
+        menu.addItem(action("Quit LCS", #selector(quit), key: "q"))
         item.menu = menu
     }
 

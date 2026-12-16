@@ -22,7 +22,7 @@ List<(IconData, String)> get _features => [
   // Android has no on-device panel model yet: panels need a Gutter server.
   (Icons.center_focus_strong_outlined, onDevicePanels
       ? 'Guided zoom: panels and spreads'
-      : 'Guided zoom: spreads, and panels on Gutter servers'),
+      : 'Guided zoom: spreads, and panels on LCS'),
   (Icons.menu_book_outlined, 'Page curl'),
   (Icons.dns_outlined, 'More than one server'),
   (Icons.insights_outlined, 'Reading stats'),

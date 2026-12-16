@@ -34,7 +34,7 @@ class ComicReaderApp extends ConsumerWidget {
     return MaterialApp(
       navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
-      title: appName,
+      title: isMac ? macAppFullName : appName,
       theme: AppTheme.themeData(scheme),
       navigatorObservers: [
         // The Navigator reports its initial route while it is first built

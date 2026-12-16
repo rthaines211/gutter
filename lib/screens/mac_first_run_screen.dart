@@ -110,9 +110,9 @@ class _FoldersStep extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const FirstRunHeading(
+        FirstRunHeading(
           'Choose your comics folders',
-          'Add each folder or network share that holds comics. SpinRack finds '
+          'Add each folder or network share that holds comics. $appName finds '
               'comics in folders at any depth.',
         ),
         OutlinedButton.icon(

@@ -297,7 +297,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           value: SourceType.opds, label: Text('OPDS')),
                       ButtonSegment(
                           value: SourceType.custom,
-                          label: Text('Gutter server')),
+                          label: Text('LCS')),
                     ],
                     selected: {_type},
                     showSelectedIcon: false,
@@ -342,7 +342,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         ],
                         if (!_komga && _authUrl != null) ...[
                           _field(_userCtrl, 'Username',
-                              hint: 'Any name works for Gutter Server'),
+                              hint: 'Any name works for LCS'),
                           _field(_passCtrl, 'Password', obscure: true),
                         ],
                         if (_komga && _useKey)

@@ -528,7 +528,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.ryanhaines.spinrack.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SpinRack.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SpinRack";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LCS.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LCS";
 			};
 			name = Debug;
 		};
@@ -543,7 +543,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.ryanhaines.spinrack.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SpinRack.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SpinRack";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LCS.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LCS";
 			};
 			name = Release;
 		};
@@ -558,7 +558,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.ryanhaines.spinrack.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SpinRack.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SpinRack";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LCS.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LCS";
 			};
 			name = Profile;
 		};
