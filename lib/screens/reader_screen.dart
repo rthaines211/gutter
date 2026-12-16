@@ -2188,12 +2188,12 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     if (isMac && sid != null && sid.isNotEmpty) {
       // Aa shows the effective settings; its direction is this series' only,
       // so the global value is saved as it was.
-      if (next.readingDirection != _dir(prev)) {
+      // One baseline for both hosts: the current global settings.
+      final global = ref.read(settingsProvider).value ?? prev;
+      if (next.readingDirection != _dir(global)) {
         ref.read(seriesDirectionProvider.notifier).set(sid, next.readingDirection);
       }
-      next = next.copyWith(
-          readingDirection:
-              (ref.read(settingsProvider).value ?? prev).readingDirection);
+      next = next.copyWith(readingDirection: global.readingDirection);
     }
     ref.read(settingsProvider.notifier).save(next);
     if (next.keepScreenOn != prev.keepScreenOn) {

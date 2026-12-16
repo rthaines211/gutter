@@ -6,7 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:comic_reader_app/config/platform.dart';
+import 'package:comic_reader_app/providers/series_direction_provider.dart';
 import 'package:comic_reader_app/providers/settings_provider.dart';
+import 'package:comic_reader_app/widgets/reader_aa_panel.dart';
 import 'package:comic_reader_app/screens/reader_screen.dart';
 import 'package:comic_reader_app/widgets/page_jump_pill.dart';
 import 'package:comic_reader_app/widgets/scroll_reader.dart';
@@ -202,6 +204,44 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(pageOnScreen(tester), 1);
     expect(h.stateOf(tester).currentPage, 1);
+    await disposeReader(tester);
+  });
+
+  testWidgets('Aa direction writes the series override, not the global',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 900);
+    server.settings = {'page_fit': 'fitHeight', 'reading_direction': 'ltr'};
+    final h = await pumpReader(tester,
+        server: server, tempDir: env, seriesId: 'S', initialPage: 2);
+    await settle(tester);
+    final c = h.containerOf(tester);
+
+    Future<void> pick(String label) async {
+      tester.state<ReaderScreenState>(find.byType(ReaderScreen)).showChrome();
+      await tester.pump(const Duration(milliseconds: 260));
+      await tester.pump(const Duration(milliseconds: 350));
+      if (find.byType(ReaderAaPanel).evaluate().isEmpty) {
+        await tester.tap(find.bySemanticsLabel('Reader settings'));
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      await tester.tap(find.descendant(
+          of: find.byType(ReaderAaPanel), matching: find.text(label)));
+      await settle(tester);
+    }
+
+    await pick('RTL');
+    expect(c.read(seriesDirectionProvider), {'S': 'rtl'});
+    expect(c.read(settingsProvider).value!.readingDirection, 'ltr');
+    // This series now reads right to left.
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(pageOnScreen(tester), 1);
+
+    // Another Aa setting leaves the override and the global value alone.
+    await pick('Two Pages');
+    expect(c.read(settingsProvider).value!.pageLayout, 'double');
+    expect(c.read(seriesDirectionProvider), {'S': 'rtl'});
+    expect(c.read(settingsProvider).value!.readingDirection, 'ltr');
     await disposeReader(tester);
   });
 
