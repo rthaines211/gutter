@@ -189,4 +189,33 @@ void main() {
     expect(pageOnScreen(tester), 0);
     await disposeReader(tester);
   });
+
+  testWidgets('rtl series opens right to left', (tester) async {
+    server.settings = {'page_fit': 'fitHeight', 'reading_direction': 'ltr'};
+    final h = await pumpReader(tester,
+        server: server,
+        tempDir: env,
+        seriesId: 'S',
+        initialPage: 2,
+        extraPrefs: {'reader_series_direction': '{"S":"rtl"}'});
+    await settle(tester);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(pageOnScreen(tester), 1);
+    expect(h.stateOf(tester).currentPage, 1);
+    await disposeReader(tester);
+  });
+
+  testWidgets('another series keeps the global direction', (tester) async {
+    server.settings = {'page_fit': 'fitHeight', 'reading_direction': 'ltr'};
+    await pumpReader(tester,
+        server: server,
+        tempDir: env,
+        seriesId: 'T',
+        initialPage: 2,
+        extraPrefs: {'reader_series_direction': '{"S":"rtl"}'});
+    await settle(tester);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(pageOnScreen(tester), 3);
+    await disposeReader(tester);
+  });
 }

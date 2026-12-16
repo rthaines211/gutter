@@ -199,6 +199,7 @@ Future<ReaderHarness> pumpReader(
   required Directory tempDir,
   String comicId = 'c1',
   String comicPath = '/library/c1.cbz',
+  String? seriesId,
   int initialPage = 0,
   List<SeriesIssue>? seriesIssues,
   int? currentIssueIndex,
@@ -229,6 +230,7 @@ Future<ReaderHarness> pumpReader(
   final reader = ReaderScreen(
     comicId: comicId,
     comicPath: comicPath,
+    seriesId: seriesId,
     initialPage: initialPage,
     seriesIssues: seriesIssues,
     currentIssueIndex: currentIssueIndex,

@@ -78,6 +78,7 @@ import '../services/chapter_merge.dart';
 import '../widgets/chapter_list_sheet.dart';
 import '../providers/scan_provider.dart';
 import '../providers/remote_provider.dart';
+import '../providers/series_direction_provider.dart';
 import '../services/remote_session.dart';
 import '../services/reader_intents.dart';
 import '../widgets/remote_control_listener.dart';
@@ -333,7 +334,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     // Komga ids carry no folder: ask the mirror.
     if (_seriesId == null) {
       ref.read(mirrorDbProvider).seriesIdForComic(_comicId).then((id) {
-        if (mounted) _seriesId ??= id;
+        if (mounted) setState(() => _seriesId ??= id);
       }).ignore();
     }
     _pageController = PageController(initialPage: widget.initialPage);
@@ -739,7 +740,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         );
 
   void _handleLeft(ReaderSettings settings) {
-    if (settings.readingDirection == 'rtl') {
+    if (_dir(settings) == 'rtl') {
       _handleVolumeUp();
     } else {
       _handleVolumeDown();
@@ -747,7 +748,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   }
 
   void _handleRight(ReaderSettings settings) {
-    if (settings.readingDirection == 'rtl') {
+    if (_dir(settings) == 'rtl') {
       _handleVolumeDown();
     } else {
       _handleVolumeUp();
@@ -921,7 +922,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
               inZoomTrial(ref.read(sharedPrefsProvider), _comicId)) &&
           isSpread(imageWidth, imageHeight),
       isPortrait: viewport.height > viewport.width,
-      isRtl: settings.readingDirection == 'rtl',
+      isRtl: _dir(settings) == 'rtl',
       // Original is a Mac fit; a synced 'original' reads as fit screen elsewhere.
       fitMode: settings.pageFit == 'original' && !isMac ? 'fitScreen' : settings.pageFit,
       imageSize: Size(imageWidth.toDouble(), imageHeight.toDouble()),
@@ -1643,7 +1644,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     }
     _prefetcher?.onPageJump(
       targetPage: target,
-      rtl: settings.readingDirection == 'rtl',
+      rtl: _dir(settings) == 'rtl',
       context: context,
     );
     return target;
@@ -1703,7 +1704,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       units: units,
       pageUrlBuilder: (p) => client.pageUrl(_comicId, p),
       localPagesPath: _localPagesPath,
-      rtl: settings.readingDirection == 'rtl',
+      rtl: _dir(settings) == 'rtl',
       background: _bgColor(settings.theme),
       onImageLoaded: (p, w, h) {
         CoverReveal.of(context)?.ready();
@@ -1725,7 +1726,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         }
         _prefetcher?.onPageChanged(
           currentPage: _units[unitOf(_units, p)].last,
-          rtl: settings.readingDirection == 'rtl',
+          rtl: _dir(settings) == 'rtl',
           context: context,
         );
       },
@@ -1848,7 +1849,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       _animateTo(_panController.currentTransform);
     } else if (result == PanResult.sequenceEnd) {
       final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
-      if (settings.readingDirection == 'rtl') {
+      if (_dir(settings) == 'rtl') {
         _turnPage(-1, settings);
       } else {
         _turnPage(1, settings);
@@ -2073,7 +2074,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       _animateTo(_panController.currentTransform);
     } else if (result == PanResult.sequenceStart) {
       final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
-      _turnPageBack(settings.readingDirection == 'rtl' ? 1 : -1, settings);
+      _turnPageBack(_dir(settings) == 'rtl' ? 1 : -1, settings);
     }
   }
 
@@ -2086,7 +2087,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     // The curl drag layer owns unzoomed drags; a pinched or zoom-locked page
     // pans, and its overscroll moves steps and turns pages as in other modes.
     if (settings.pageAnimation == 'curl' && !_userZoomed) return;
-    final isRtl = settings.readingDirection == 'rtl';
+    final isRtl = _dir(settings) == 'rtl';
 
     // Map physical edge to logical advance/retreat. RTL inverts.
     final shouldAdvance = isRtl
@@ -2127,7 +2128,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   ({int delta, bool advance, bool curl}) _planCurlDrag(double dy) {
     const ignore = (delta: 0, advance: false, curl: false);
     final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
-    final rtl = settings.readingDirection == 'rtl';
+    final rtl = _dir(settings) == 'rtl';
     // The page the finger pulls in, as the PageView has it (reversed in RTL),
     // so the curl grows with the finger (CurlGeometry).
     final delta = (_curlDragDx < 0) != rtl ? 1 : -1;
@@ -2162,7 +2163,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     final v = d.primaryVelocity ?? 0;
     final geo = CurlGeometry(
       size: size,
-      rtl: settings.readingDirection == 'rtl',
+      rtl: _dir(settings) == 'rtl',
       direction: plan.delta > 0 ? CurlDirection.forward : CurlDirection.back,
     );
     final complete = geo.shouldComplete(geo.progressForDrag(dx), v);
@@ -2176,7 +2177,24 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     }
   }
 
+  /// The reading direction in force: this series' own on the Mac, else the
+  /// global setting.
+  String _dir(ReaderSettings s) => effectiveReaderSettings(
+          s, _seriesId, ref.read(seriesDirectionProvider))
+      .readingDirection;
+
   void _saveSettings(ReaderSettings next, ReaderSettings prev) {
+    final sid = _seriesId;
+    if (isMac && sid != null && sid.isNotEmpty) {
+      // Aa shows the effective settings; its direction is this series' only,
+      // so the global value is saved as it was.
+      if (next.readingDirection != _dir(prev)) {
+        ref.read(seriesDirectionProvider.notifier).set(sid, next.readingDirection);
+      }
+      next = next.copyWith(
+          readingDirection:
+              (ref.read(settingsProvider).value ?? prev).readingDirection);
+    }
     ref.read(settingsProvider.notifier).save(next);
     if (next.keepScreenOn != prev.keepScreenOn) {
       _screenController.setKeepScreenOn(next.keepScreenOn);
@@ -2204,7 +2222,8 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
           top: false,
           child: ReaderAaPanel(
             comicId: _comicId,
-            settings: settings,
+            settings: effectiveReaderSettings(
+                settings, _seriesId, ref.read(seriesDirectionProvider)),
             onChanged: (next) {
               _saveSettings(next, prev);
               prev = next;
@@ -2525,6 +2544,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     final readerAsync = ref.watch(readerProvider(_readerKey));
     final settingsAsync = ref.watch(settingsProvider);
     final settings = settingsAsync.value ?? const ReaderSettings();
+    ref.watch(seriesDirectionProvider); // rebuild when a series direction changes
     final client = ref.watch(apiClientProvider);
 
     // Capture for dispose() — ref is invalid after unmount
@@ -2615,14 +2635,14 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   ) {
     _lastReaderStateCapture = readerState;
 
-    final isRtl = settings.readingDirection == 'rtl';
+    final isRtl = _dir(settings) == 'rtl';
 
     // Recalculate transforms when orientation, direction, mode, or fit changes
     final screenSize = MediaQuery.sizeOf(context);
     final isPortrait = screenSize.height > screenSize.width;
     final orientationChanged = _lastPortrait != null && _lastPortrait != isPortrait;
     final directionChanged = _lastReadingDirection != null &&
-        _lastReadingDirection != settings.readingDirection;
+        _lastReadingDirection != _dir(settings);
     final modeChanged = _lastReadingMode != null &&
         _lastReadingMode != settings.readingMode;
     final fitChanged = _lastPageFit != null &&
@@ -2654,7 +2674,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       }
     }
     _lastPortrait = isPortrait;
-    _lastReadingDirection = settings.readingDirection;
+    _lastReadingDirection = _dir(settings);
     _lastReadingMode = settings.readingMode;
     _lastPageFit = settings.pageFit;
 
@@ -3055,7 +3075,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
                             .read(activeSourceProvider)
                             .pageThumbnail(widget.comicId, p)
                         : null,
-                    rtl: isMac && settings.readingDirection == 'rtl',
+                    rtl: isMac && _dir(settings) == 'rtl',
                     highlightPages:
                         isMac && _spreadController != null && _units.isNotEmpty
                             ? _units[unitOf(_units, readerState.currentPage)].toSet()
@@ -3164,7 +3184,8 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
               child: LiquidGlass(
                 child: ReaderAaPanel(
                   comicId: _comicId,
-                  settings: settings,
+                  settings: effectiveReaderSettings(
+                      settings, _seriesId, ref.read(seriesDirectionProvider)),
                   onChanged: (next) => _saveSettings(next, settings),
                 ),
               ),
@@ -3312,7 +3333,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       _scrollReaderKey.currentState?.scrollByScreens(screens);
       return KeyEventResult.handled;
     }
-    final rtl = settings.readingDirection == 'rtl';
+    final rtl = _dir(settings) == 'rtl';
     final forward = switch (k) {
       LogicalKeyboardKey.space => !back,
       LogicalKeyboardKey.arrowRight => !rtl,
