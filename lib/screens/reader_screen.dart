@@ -517,9 +517,11 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         }
       }
       // Mac two-page layout has no zoom steps: turning zoom on goes to
-      // single pages; picking Two Pages turns zoom off.
-      if (isMac && b.pageLayout == 'double' && b.zoomMode != 'off') {
-        final toDouble = a != null && a.pageLayout != 'double';
+      // single pages; picking Two Pages turns zoom off. Not on open (a ==
+      // null): zoom turned on elsewhere just shows single pages here, the
+      // Two Pages pick is kept.
+      if (isMac && a != null && b.pageLayout == 'double' && b.zoomMode != 'off') {
+        final toDouble = a.pageLayout != 'double';
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           final now = ref.read(settingsProvider).value ?? b;

@@ -549,6 +549,8 @@ class MirrorDatabase extends _$MirrorDatabase {
   Stream<ReadingProgress?> watchComicProgress(String comicId) =>
       (select(progressRows)..where((t) => t.comicId.equals(comicId)))
           .watchSingleOrNull()
+          // Drift re-emits on any write to the table, other comics too.
+          .distinct((x, y) => x?.currentPage == y?.currentPage)
           .map((r) => r == null
               ? null
               : ReadingProgress(

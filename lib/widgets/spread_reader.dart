@@ -97,14 +97,18 @@ class _SpreadReaderState extends State<SpreadReader> {
     if (provider == null) return _broken();
     if (widget.onImageLoaded != null && !_listeners.containsKey(page)) {
       final stream = provider.resolve(ImageConfiguration.empty);
-      final listener = ImageStreamListener((info, _) {
+      late final ImageStreamListener listener;
+      listener = ImageStreamListener((info, _) {
+        // One size is enough; a held listener keeps the decoded page alive
+        // outside the image cache's limit. The key stays so it isn't re-added.
+        stream.removeListener(listener);
+        final w = info.image.width, h = info.image.height;
+        info.dispose(); // the listener's own clone
         // Can arrive synchronously (cached) while building.
         SchedulerBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            widget.onImageLoaded!(page, info.image.width, info.image.height);
-          }
+          if (mounted) widget.onImageLoaded!(page, w, h);
         });
-      });
+      }, onError: (_, _) => stream.removeListener(listener));
       stream.addListener(listener);
       _listeners[page] = (stream, listener);
     }

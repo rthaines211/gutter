@@ -94,6 +94,18 @@ void main() {
     await disposeReader(tester);
   });
 
+  testWidgets('another comic\'s write does not prompt', (tester) async {
+    final h = await open(tester);
+    // Far from the stored page, before the debounced save lands.
+    h.notifierOf(tester).goToPage(10);
+    await tester.pump();
+    await tester.runAsync(() => h.mirrorDb
+        .saveProgressLocal(comicId: 'other', currentPage: 1, totalPages: 9));
+    await settleImages(tester, rounds: 3);
+    expect(find.textContaining('Another device'), findsNothing);
+    await disposeReader(tester);
+  });
+
   testWidgets('small difference does not prompt', (tester) async {
     final h = await open(tester);
     await remote(tester, h, 4);

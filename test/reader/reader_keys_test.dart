@@ -211,6 +211,7 @@ void main() {
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1200, 900);
+    addTearDown(tester.view.reset);
     server.settings = {'page_fit': 'fitHeight', 'reading_direction': 'ltr'};
     final h = await pumpReader(tester,
         server: server, tempDir: env, seriesId: 'S', initialPage: 2);

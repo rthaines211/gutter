@@ -173,8 +173,9 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
             isMac
                 ? const ['fitHeight', 'fitWidth', 'original']
                 : const ['fitScreen', 'fitWidth', 'fitHeight'],
-            // The fit in force: the Mac reads fitScreen as Height.
-            isMac ? macFit(_s.pageFit) : _s.pageFit,
+            // The fit in force: the Mac reads fitScreen as Height; elsewhere
+            // a synced 'original' reads as Screen.
+            macFit(_s.pageFit),
             (v) => _s.copyWith(pageFit: v),
           ),
           gap,
