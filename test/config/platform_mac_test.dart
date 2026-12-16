@@ -14,6 +14,14 @@ void main() {
     isMac = false;
   });
 
+  test('mac has on device panels', () {
+    isMac = true;
+    expect(onDevicePanels, isTrue);
+    isAndroid = true;
+    expect(onDevicePanels, isFalse);
+    isAndroid = false;
+  });
+
   test('Mac build counts as Pro', () async {
     isStore = true;
     isMac = true;

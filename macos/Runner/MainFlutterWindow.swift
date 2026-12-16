@@ -3,6 +3,7 @@ import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
   private var serverChannel: ServerChannel?
+  private var panelBridge: PanelBridge?
 
   override func awakeFromNib() {
     // No Dart under XCTest: its keychain reads would prompt and hang the test host.
@@ -19,6 +20,8 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     serverChannel = ServerChannel(messenger: flutterViewController.engine.binaryMessenger, supervisor: .shared)
+    // Guided view: the iOS Core ML panel model, same `app.comic_reader/panels` channel.
+    panelBridge = PanelBridge(messenger: flutterViewController.engine.binaryMessenger)
 
     // Two-finger double tap: the reader toggles fit and 100% at that point.
     let readerChannel = FlutterMethodChannel(

@@ -1,5 +1,10 @@
 import CoreML
+// Also compiled into the macOS target (by reference from macos/Runner.xcodeproj).
+#if os(macOS)
+import FlutterMacOS
+#else
 import Flutter
+#endif
 import Foundation
 
 /// On-device panel detection for lib/services/panel_detector.dart: a 640x640
