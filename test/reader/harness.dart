@@ -199,6 +199,7 @@ Future<ReaderHarness> pumpReader(
   required Directory tempDir,
   String comicId = 'c1',
   String comicPath = '/library/c1.cbz',
+  String? seriesId,
   int initialPage = 0,
   List<SeriesIssue>? seriesIssues,
   int? currentIssueIndex,
@@ -209,6 +210,7 @@ Future<ReaderHarness> pumpReader(
   // Pass the previous session's database to test what survives a reopen.
   MirrorDatabase? mirrorDb,
   Map<String, Object> extraPrefs = const {},
+  bool overRoute = false,
 }) async {
   // The first-run tap-zone hint is covered by its own widget test; mark it
   // already-shown here so it never overlays the reader in these tests. The
@@ -225,6 +227,14 @@ Future<ReaderHarness> pumpReader(
   final queue =
       SyncQueue(queuePath: '${tempDir.path}/sync_queue_${_dbCounter++}.json');
 
+  final reader = ReaderScreen(
+    comicId: comicId,
+    comicPath: comicPath,
+    seriesId: seriesId,
+    initialPage: initialPage,
+    seriesIssues: seriesIssues,
+    currentIssueIndex: currentIssueIndex,
+  );
   await tester.pumpWidget(ProviderScope(
     overrides: [
       sharedPrefsProvider.overrideWithValue(prefs),
@@ -243,13 +253,14 @@ Future<ReaderHarness> pumpReader(
       ...extraOverrides,
     ],
     child: MaterialApp(
-      home: ReaderScreen(
-        comicId: comicId,
-        comicPath: comicPath,
-        initialPage: initialPage,
-        seriesIssues: seriesIssues,
-        currentIssueIndex: currentIssueIndex,
-      ),
+      // overRoute: the reader is pushed over a route ('below'), so closing
+      // it has somewhere to go.
+      home: overRoute ? null : reader,
+      routes: overRoute
+          ? {'/': (_) => const Text('below'), '/reader': (_) => reader}
+          : const {},
+      // '/reader' opens over '/'.
+      initialRoute: overRoute ? '/reader' : null,
     ),
   ));
 

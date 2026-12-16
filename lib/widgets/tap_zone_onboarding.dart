@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_theme.dart';
+import '../config/platform.dart';
 import '../config/scheme.dart';
 import '../services/tap_zone_layout.dart';
 import 'liquid_glass.dart';
@@ -163,7 +164,10 @@ class _TapZoneOnboardingState extends State<TapZoneOnboarding>
                       // thumb can reach.
                       widget.layout == 'thumb'
                           ? 'Hold the page for controls'
-                          : 'Swipe up for controls',
+                          // The Mac shows the chrome on pointer movement.
+                          : isMac
+                              ? 'Move the pointer for controls'
+                              : 'Swipe up for controls',
                       style: TextStyle(
                         color: context.scheme.tx,
                         fontSize: 14,
