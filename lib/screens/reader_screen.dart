@@ -308,6 +308,10 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   /// wakelock, brightness, image cache) alone while another reader is live.
   static int _liveReaders = 0;
 
+  /// The Mac's native side sends `smartZoom {x, y}` here
+  /// (`MainFlutterWindow.swift`).
+  static const _readerChannel = MethodChannel('app.spinrack/reader');
+
   @override
   void initState() {
     super.initState();
@@ -328,6 +332,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       }).ignore();
     }
     _pageController = PageController(initialPage: widget.initialPage);
+    if (isMac) _readerChannel.setMethodCallHandler(_onReaderChannel);
     _remoteCommands = ref.read(remoteCommandsProvider)();
     _overlayAnim = AnimationController(
       vsync: this,
@@ -559,6 +564,8 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     _overlayAnim.dispose();
     _prefetcher?.dispose();
     if (--_liveReaders == 0) {
+      // A successor reader set its own handler in initState; keep it.
+      if (isMac) _readerChannel.setMethodCallHandler(null);
       // Closing the reader (back to the library) turns the timer off.
       SleepTimer.instance.cancel();
       _screenController.dispose();
@@ -868,8 +875,49 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
           isSpread(imageWidth, imageHeight),
       isPortrait: viewport.height > viewport.width,
       isRtl: settings.readingDirection == 'rtl',
-      fitMode: settings.pageFit,
+      // Original is a Mac fit; a synced 'original' reads as fit screen elsewhere.
+      fitMode: settings.pageFit == 'original' && !isMac ? 'fitScreen' : settings.pageFit,
+      imageSize: Size(imageWidth.toDouble(), imageHeight.toDouble()),
+      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
     );
+  }
+
+  /// The Mac's two-finger double tap (smart magnify), at [viewPoint] in view
+  /// coordinates: from the page's fit step to 100% with that point held
+  /// still, from anywhere else back to the fit step. Single-page layout only;
+  /// double layout and scroll mode ignore it.
+  void handleSmartZoom(Offset viewPoint) {
+    final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
+    if (settings.readingMode != 'page' || _spreadController != null) return;
+    final page = ref.read(readerProvider(_readerKey)).value?.currentPage;
+    final dims = page == null ? null : _imageDimensions[page];
+    if (page == null || dims == null) return;
+    final viewport = MediaQuery.sizeOf(context);
+    final fit = _stepsFor(page, dims.$1, dims.$2, viewport, settings).first;
+    final m = _transformController.value;
+    final atFit = (m.entry(0, 0) - fit.entry(0, 0)).abs() < 0.01 * fit.entry(0, 0) &&
+        (m.getTranslation() - fit.getTranslation()).length < 4;
+    if (!atFit) {
+      _recalculateTransforms(page, dims.$1, dims.$2);
+      return;
+    }
+    final display = _displayRectFor(page, viewport)!;
+    _animateTo(zoomAroundPoint(
+      imagePoint: _transformController.toScene(viewPoint),
+      screenPoint: viewPoint,
+      targetScale: originalScale(Size(dims.$1.toDouble(), dims.$2.toDouble()),
+          MediaQuery.devicePixelRatioOf(context), display),
+      viewport: viewport,
+      displayRect: display,
+    ));
+  }
+
+  Future<Object?> _onReaderChannel(MethodCall call) async {
+    if (call.method == 'smartZoom' && mounted) {
+      final a = call.arguments as Map;
+      handleSmartZoom(Offset((a['x'] as num).toDouble(), (a['y'] as num).toDouble()));
+    }
+    return null;
   }
 
   /// The page has been pinched or dragged away from what the current step shows.

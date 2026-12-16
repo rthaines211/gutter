@@ -168,8 +168,12 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
           gap,
           seg(
             'FIT',
-            const ['Screen', 'Width', 'Height'],
-            const ['fitScreen', 'fitWidth', 'fitHeight'],
+            // ponytail: a Mac on the default fitScreen shows no segment selected
+            // until one is picked.
+            isMac ? const ['Height', 'Width', 'Original'] : const ['Screen', 'Width', 'Height'],
+            isMac
+                ? const ['fitHeight', 'fitWidth', 'original']
+                : const ['fitScreen', 'fitWidth', 'fitHeight'],
             _s.pageFit,
             (v) => _s.copyWith(pageFit: v),
           ),
