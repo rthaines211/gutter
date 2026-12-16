@@ -380,7 +380,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         style: TextStyle(color: context.scheme.t2)),
                   ],
                   // No server needed. iOS only in v1 (no Android picker).
-                  if (widget.onConnected == null && !isAndroid) ...[
+                  if (widget.onConnected == null && !isAndroid && !isMac) ...[
                     const SizedBox(height: 12),
                     const LocalImportButton(intoLocal: true),
                     const SizedBox(height: 8),

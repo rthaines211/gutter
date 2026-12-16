@@ -1,3 +1,4 @@
+import AudioToolbox
 import Flutter
 import UIKit
 import UniformTypeIdentifiers
@@ -100,6 +101,8 @@ private final class ComicPicker: NSObject, UIDocumentPickerDelegate {
     completionHandler()
   }
 
+  private var pageSoundId: SystemSoundID = 0
+
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     panelBridge = PanelBridge(messenger: engineBridge.applicationRegistrar.messenger())
@@ -130,6 +133,15 @@ private final class ComicPicker: NSObject, UIDocumentPickerDelegate {
         let home = URL(fileURLWithPath: NSHomeDirectory())
         let values = try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         result(values?.volumeAvailableCapacityForImportantUsage.map { Int($0) })
+        return
+      }
+      if call.method == "pageSound", let asset = call.arguments as? String {
+        if self.pageSoundId == 0,
+           let path = Bundle.main.path(forResource: FlutterDartProject.lookupKey(forAsset: asset), ofType: nil) {
+          AudioServicesCreateSystemSoundID(URL(fileURLWithPath: path) as CFURL, &self.pageSoundId)
+        }
+        if self.pageSoundId != 0 { AudioServicesPlaySystemSound(self.pageSoundId) }
+        result(nil)
         return
       }
       if call.method == "pickComics" {

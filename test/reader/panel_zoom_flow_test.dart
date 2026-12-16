@@ -106,6 +106,41 @@ void main() {
     await disposeReader(tester);
   });
 
+  testWidgets('curl from the last panel: no pop-out or dim over the curling sheet',
+      (tester) async {
+    server.settings = {
+      'zoom_mode': 'panels',
+      'panel_dim': true,
+      'page_fit': 'fitHeight',
+      'page_animation': 'curl',
+    };
+    server.bubbles['c1'] = {0: panelSidecar()};
+    final h = await pumpReader(tester, server: server, tempDir: env);
+    await settleImages(tester);
+    await waitForBubbles(tester);
+    for (var k = 1; k <= 3; k++) {
+      await tapRight(tester);
+      await settleImages(tester, rounds: 3);
+    }
+    expect(shown(tester), 3);
+    expect(dimHole(tester), isNotNull);
+
+    // The next tap curls the page away from the last panel step.
+    await tester.tapAt(const Offset(700, 300));
+    await tester.pump(const Duration(milliseconds: 260));
+    final curl = find.byKey(const Key('reader.curlOverlay'));
+    for (var i = 0; i < 10 && curl.evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(curl, findsOneWidget);
+    expect(shown(tester), isNull, reason: 'no pop-out over the curl');
+    expect(dimHole(tester), isNull, reason: 'no dim hole over the curl');
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 1);
+    await disposeReader(tester);
+  });
+
   testWidgets('a sidecar without panels keeps chunk pan: first tap turns the page', (tester) async {
     server.settings = {'zoom_mode': 'panels', 'page_fit': 'fitHeight'};
     server.bubbles['c1'] = {

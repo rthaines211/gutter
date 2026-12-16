@@ -1,0 +1,47 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "python3 \"${BUILDLOOP_HOOK:-/nonexistent}\"" }]
+      }
+    ]
+  },
+  "permissions": {
+    "deny": [
+      "Bash(gh pr merge:*)",
+      "Bash(gh pr ready --undo:*)",
+      "Bash(gh api *merge*)",
+      "Bash(gh api *Merge*)",
+      "Bash(gh pr edit *--auto*)",
+      "Bash(git push *:main*)",
+      "Bash(git push *refs/heads/main*)",
+      "Bash(git push * main)",
+      "Bash(git push * main *)",
+      "Bash(git push *+main*)",
+      "Bash(git -C * push *)",
+      "Bash(*lcs.haineshome.org*)",
+      "Bash(*:8081*)",
+      "WebFetch(domain:lcs.haineshome.org)",
+      "Edit(~/Mounts/**)",
+      "Edit(~/.gitconfig)",
+      "Edit(//Users/ryanhaines/.gitconfig)",
+      "Edit(//Users/ryanhaines/.config/git/**)",
+      "Edit(//Users/ryanhaines/Projects/gutter/.git/config)",
+      "Edit(//Users/ryanhaines/Projects/gutter-server/.git/config)",
+      "Bash(rm *Mounts*)",
+      "Bash(security add-generic-password:*)",
+      "Bash(xcrun notarytool store-credentials:*)",
+      "Edit(//Users/ryanhaines/Projects/gutter/tools/build-loop/**)",
+      "Edit(//Users/ryanhaines/Projects/.build-loop/state.json)",
+      "Edit(//Users/ryanhaines/Projects/.build-loop/questions.md)",
+      "Edit(//Users/ryanhaines/Projects/.build-loop/context/**)",
+      "Edit(//Users/ryanhaines/Projects/.build-loop/bin/**)",
+      "Edit(//Users/ryanhaines/Projects/.build-loop/githooks/**)",
+      "Edit(//Users/ryanhaines/Projects/gutter/.git/worktrees/**)",
+      "Edit(//Users/ryanhaines/Projects/gutter-server/.git/worktrees/**)",
+      "Edit(//Users/ryanhaines/Projects/gutter/.git/hooks/**)",
+      "Edit(//Users/ryanhaines/Projects/gutter-server/.git/hooks/**)"
+    ]
+  }
+}

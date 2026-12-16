@@ -46,6 +46,7 @@ class StatsHistoryNotifier extends Notifier<StatsHistoryState> {
               _byId(await ref.read(mirrorLibraryProvider.future)),
               page: page,
               limit: 20);
+      if (!ref.mounted) return;
       state = state.copyWith(
         sessions: [...state.sessions, ...result.sessions],
         total: result.total,
@@ -53,6 +54,7 @@ class StatsHistoryNotifier extends Notifier<StatsHistoryState> {
         loading: false,
       );
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(loading: false, error: e.toString());
     }
   }

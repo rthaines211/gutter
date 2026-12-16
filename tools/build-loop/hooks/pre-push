@@ -1,0 +1,11 @@
+#!/bin/sh
+# build-loop pre-push, set as core.hooksPath for loop worktrees only (worktree-scoped config).
+# Shell tricks can't get past this one: git itself runs it for every push from a loop worktree.
+# stdin: <local ref> <local sha> <remote ref> <remote sha>, one line per ref being pushed.
+while read -r lref lsha rref rsha; do
+  case "$rref" in
+    refs/heads/claude/*) ;;
+    *) echo "build-loop pre-push: refusing to push to $rref; only refs/heads/claude/* may be pushed" >&2; exit 1 ;;
+  esac
+done
+exit 0

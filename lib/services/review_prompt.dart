@@ -3,6 +3,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/flavor.dart';
+import '../config/platform.dart';
 
 /// Asks for an App Store rating after the reader has finished [threshold]
 /// issues, then at most once per app version, after [threshold] more.
@@ -37,6 +38,7 @@ class ReviewPrompt {
   static Future<bool> maybeAsk(
       {Future<void> Function()? request, String? version}) async {
     if (!isStore) return false; // the personal build isn't on the App Store
+    if (isMac) return false; // nor is the Mac app
     final p = await SharedPreferences.getInstance();
     final count = finishedCount(p);
     var askedVersion = p.getString(_askedVersionKey);

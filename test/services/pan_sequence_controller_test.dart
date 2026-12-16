@@ -124,4 +124,18 @@ void main() {
     c.reset();
     expect(n, 5);
   });
+
+  test('atFirstStep / atLastStep track the boundary steps', () {
+    final c = PanSequenceController();
+    expect(c.atFirstStep, isTrue, reason: 'no steps');
+    expect(c.atLastStep, isTrue, reason: 'no steps');
+    c.setTransforms([Matrix4.identity()]);
+    expect(c.atFirstStep && c.atLastStep, isTrue, reason: 'one step');
+    c.setTransforms([Matrix4.identity(), Matrix4.identity(), Matrix4.identity()]);
+    expect((c.atFirstStep, c.atLastStep), (true, false));
+    c.advance();
+    expect((c.atFirstStep, c.atLastStep), (false, false));
+    c.advance();
+    expect((c.atFirstStep, c.atLastStep), (false, true));
+  });
 }

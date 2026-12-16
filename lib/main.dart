@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'providers/pro_provider.dart';
+import 'providers/mac_server_provider.dart';
 import 'services/source_auth_client.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
@@ -9,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app.dart';
 import 'providers/app_breadcrumbs.dart';
@@ -58,10 +58,10 @@ void main() async {
   CachedNetworkImageProvider.defaultCacheManager = SourceImageCacheManager();
 
   await AppLogger.init(
-    logDirFactory: () async => getApplicationDocumentsDirectory(),
+    logDirFactory: () async => appDataDirectory(),
   );
 
-  final docsDir = await getApplicationDocumentsDirectory();
+  final docsDir = await appDataDirectory();
   final heartbeatFile = File('${docsDir.path}/heartbeat.json');
 
   await CrashDetector.runOnce(heartbeatFile: heartbeatFile);
@@ -81,6 +81,9 @@ void main() async {
   // Listen to StoreKit from launch: purchases approved while the app was
   // closed (Ask to Buy, a kill mid-purchase) arrive now, not at a paywall.
   container.read(proProvider);
+  // The app's own server (started by AppDelegate) becomes the default
+  // source once it's up, so a fresh Mac install skips onboarding.
+  if (isMac) container.read(macServerProvider);
 
   HeartbeatWriter(
     heartbeatFile: heartbeatFile,
@@ -113,7 +116,7 @@ void main() async {
   // After the first frame so a cold-start tap can push onto a live navigator.
   // Push is personal-only: the store app has no aps-environment entitlement.
   // APNs only: no Android push.
-  if (!isStore && !isAndroid) {
+  if (!isStore && !isAndroid && !isMac) {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     final push = PushService(
       channel: const MethodChannel('app.comic_reader/push'),

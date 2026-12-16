@@ -21,6 +21,7 @@ class ReaderSettings {
   final String pageFit;
   final bool volumeKeys;
   final String pageAnimation;
+  final bool pageSound;
   final bool zoomLock;
 
   const ReaderSettings({
@@ -37,6 +38,7 @@ class ReaderSettings {
     this.pageFit = 'fitScreen',
     this.volumeKeys = false,
     this.pageAnimation = 'slide',
+    this.pageSound = true,
     this.zoomLock = false,
   });
 
@@ -71,6 +73,7 @@ class ReaderSettings {
       // must be opt-in); personal keeps on for a server that never saved it.
       volumeKeys: json['volume_keys'] as bool? ?? !isStore,
       pageAnimation: json['page_animation'] as String? ?? 'slide',
+      pageSound: json['page_sound'] as bool? ?? true,
       zoomLock: json['zoom_lock'] as bool? ?? false,
     );
   }
@@ -92,6 +95,7 @@ class ReaderSettings {
       'page_fit': pageFit,
       'volume_keys': volumeKeys,
       'page_animation': pageAnimation,
+      'page_sound': pageSound,
       'zoom_lock': zoomLock,
     };
   }
@@ -110,6 +114,7 @@ class ReaderSettings {
     String? pageFit,
     bool? volumeKeys,
     String? pageAnimation,
+    bool? pageSound,
     bool? zoomLock,
   }) {
     return ReaderSettings(
@@ -126,6 +131,7 @@ class ReaderSettings {
       pageFit: pageFit ?? this.pageFit,
       volumeKeys: volumeKeys ?? this.volumeKeys,
       pageAnimation: pageAnimation ?? this.pageAnimation,
+      pageSound: pageSound ?? this.pageSound,
       zoomLock: zoomLock ?? this.zoomLock,
     );
   }
