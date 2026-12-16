@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Size;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/comic_info.dart';
@@ -495,3 +496,18 @@ final readerProvider = AsyncNotifierProvider.family
     currentIssueIndex: arg.currentIssueIndex,
   ),
 );
+
+/// Page sizes for a comic from the Gutter server's manifest; null on other
+/// sources (they answer unknown paths with HTML), the local source, or any
+/// error. Pairing treats null/unknown as portrait.
+final pageManifestProvider =
+    FutureProvider.family<List<Size?>?, String>((ref, comicId) async {
+  if (!ref.watch(isCustomSourceProvider) || ref.watch(isLocalSourceProvider)) {
+    return null;
+  }
+  try {
+    return await ref.watch(apiClientProvider).fetchPageManifest(comicId);
+  } catch (_) {
+    return null;
+  }
+});

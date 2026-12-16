@@ -25,6 +25,8 @@ class SettingsNotifier extends AsyncNotifier<ReaderSettings> {
   // it's about how this iPad or phone is held, and the Gutter server's
   // settings row has no column for it, so a fetch would drop it.
   static const _thumbHandKey = 'reader_thumb_hand';
+  // Single or double page layout (Mac): kept on the device like thumbHand.
+  static const _pageLayoutKey = 'reader_page_layout';
   // Page-curl sound: kept on the device for the same reason.
   static const _pageSoundKey = 'reader_page_sound';
 
@@ -34,6 +36,7 @@ class SettingsNotifier extends AsyncNotifier<ReaderSettings> {
     final prefs = await SharedPreferences.getInstance();
     s = s.copyWith(
       thumbHand: prefs.getString(_thumbHandKey) ?? s.thumbHand,
+      pageLayout: prefs.getString(_pageLayoutKey) ?? s.pageLayout,
       pageSound: prefs.getBool(_pageSoundKey) ?? s.pageSound,
     );
     if (!isStore) return s;
@@ -71,6 +74,7 @@ class SettingsNotifier extends AsyncNotifier<ReaderSettings> {
     await prefs.setString(_cacheKey, jsonEncode(settings.toJson()));
     if (isStore) await prefs.setBool(_volumeOptInKey, settings.volumeKeys);
     await prefs.setString(_thumbHandKey, settings.thumbHand);
+    await prefs.setString(_pageLayoutKey, settings.pageLayout);
     await prefs.setBool(_pageSoundKey, settings.pageSound);
     try {
       await _client.updateSettings(settings);

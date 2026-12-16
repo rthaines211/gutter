@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Size;
 import 'package:http/http.dart' as http;
 import '../models/comic_file.dart';
 import '../models/series.dart';
@@ -250,6 +251,20 @@ class ApiClient {
   Future<ComicInfo> getComicInfo(String comicId) async {
     final data = await _get('/comics/${Uri.encodeComponent(comicId)}/info');
     return ComicInfo.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// Page sizes in reading order from a Gutter server; a {0,0} entry
+  /// (unknown) is null.
+  Future<List<Size?>> fetchPageManifest(String comicId) async {
+    final data =
+        await _get('/comics/${Uri.encodeComponent(comicId)}/manifest');
+    return [
+      for (final p in (data as Map<String, dynamic>)['pages'] as List)
+        (p['width'] as num) > 0 && (p['height'] as num) > 0
+            ? Size((p['width'] as num).toDouble(),
+                (p['height'] as num).toDouble())
+            : null
+    ];
   }
 
   String pageUrl(String comicId, int pageNum) =>
