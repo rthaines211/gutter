@@ -46,10 +46,10 @@ class ScrollReader extends StatefulWidget {
   });
 
   @override
-  State<ScrollReader> createState() => _ScrollReaderState();
+  State<ScrollReader> createState() => ScrollReaderState();
 }
 
-class _ScrollReaderState extends State<ScrollReader> {
+class ScrollReaderState extends State<ScrollReader> {
   int _lastPrefetchedPage = -1;
   int _lastReportedPage = -1;
   ScrollController? _internalController;
@@ -123,6 +123,19 @@ class _ScrollReaderState extends State<ScrollReader> {
       if (y <= top && y + box.size.height > top) return e.key;
     }
     return null;
+  }
+
+  /// Scroll [screens] viewports (negative = up): the Mac's space and arrows.
+  void scrollByScreens(double screens) {
+    final c = _effectiveController;
+    if (!c.hasClients) return;
+    final pos = c.position;
+    c.animateTo(
+      (pos.pixels + pos.viewportDimension * screens)
+          .clamp(pos.minScrollExtent, pos.maxScrollExtent),
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
   }
 
   @override

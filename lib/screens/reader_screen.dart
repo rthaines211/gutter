@@ -78,6 +78,7 @@ import '../widgets/chapter_list_sheet.dart';
 import '../providers/scan_provider.dart';
 import '../providers/remote_provider.dart';
 import '../services/remote_session.dart';
+import '../services/reader_intents.dart';
 import '../widgets/remote_control_listener.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -147,6 +148,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   Color get accent => ref.watch(accentProvider).value ?? AppTheme.accent;
 
   bool _showToolbar = false;
+  // Mac: the page-jump field is open (⌘G opens it, Esc closes it).
+  final _jumpEditing = ValueNotifier(false);
+  final _scrollReaderKey = GlobalKey<ScrollReaderState>();
   // Rightward travel of a drag that began on the left-edge exit strip.
   double _edgeDrag = 0;
   // Curl mode's drag layer: what this drag does, set on its first move.
@@ -523,6 +527,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
 
   @override
   void dispose() {
+    _jumpEditing.dispose();
     WidgetsBinding.instance.removeObserver(this);
     SleepTimer.instance.detach(this);
     _bedtimeSnooze?.cancel();
@@ -2677,6 +2682,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
               return false;
             },
             child: ScrollReader(
+              key: _scrollReaderKey,
               pageCount: pageCount,
               pageUrlBuilder: (p) => client.pageUrl(_comicId, p),
               localPagesPath: _localPagesPath,
@@ -2958,6 +2964,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
                     onOpenGrid: _openPageGrid,
                     onPageSelected: _jumpToPage,
                     accent: accent,
+                    jumpEditing: isMac ? _jumpEditing : null,
                   ),
                 ],
               ),
@@ -3144,7 +3151,104 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     );
     ref.read(remoteSessionProvider).publishState(snapshot);
 
-    return wrapped;
+    return isMac ? _macKeys(wrapped) : wrapped;
+  }
+
+  /// Mac keyboard: arrows/space page, ⌘1–⌘3 layouts, ⌘G jump, Esc close.
+  /// The View menu sends the same intents; the keys are bound only here, so
+  /// Flutter handles them and the menu never sees them too. The scope keeps
+  /// focus in the reader when the jump field closes.
+  Widget _macKeys(Widget child) => Actions(
+        actions: {
+          ReaderLayoutIntent: CallbackAction<ReaderLayoutIntent>(
+              onInvoke: (i) => _setLayout(i.layout)),
+          GoToPageIntent:
+              CallbackAction<GoToPageIntent>(onInvoke: (_) => _openPageJump()),
+        },
+        child: Shortcuts(
+          shortcuts: {for (final r in readerMenuItems) r.key: r.intent},
+          child: FocusScope(autofocus: true, onKeyEvent: _onMacKey, child: child),
+        ),
+      );
+
+  KeyEventResult _onMacKey(FocusNode _, KeyEvent e) {
+    if (e is KeyUpEvent) return KeyEventResult.ignored;
+    final keys = HardwareKeyboard.instance;
+    if (keys.isMetaPressed || keys.isControlPressed || keys.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.escape) {
+      if (e is KeyDownEvent) _onEscape();
+      return KeyEventResult.handled;
+    }
+    // The jump field is typing: its keys are its own.
+    if (_jumpEditing.value) return KeyEventResult.ignored;
+    final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
+    final back = k == LogicalKeyboardKey.space && keys.isShiftPressed;
+    if (settings.readingMode == 'scroll') {
+      final screens = switch (k) {
+        LogicalKeyboardKey.space => back ? -0.9 : 0.9,
+        LogicalKeyboardKey.arrowDown || LogicalKeyboardKey.arrowRight => 0.9,
+        LogicalKeyboardKey.arrowUp || LogicalKeyboardKey.arrowLeft => -0.9,
+        _ => null,
+      };
+      if (screens == null) return KeyEventResult.ignored;
+      _scrollReaderKey.currentState?.scrollByScreens(screens);
+      return KeyEventResult.handled;
+    }
+    final rtl = settings.readingDirection == 'rtl';
+    final forward = switch (k) {
+      LogicalKeyboardKey.space => !back,
+      LogicalKeyboardKey.arrowRight => !rtl,
+      LogicalKeyboardKey.arrowLeft => rtl,
+      _ => null,
+    };
+    if (forward == null) return KeyEventResult.ignored;
+    _keyStep(forward, settings);
+    return KeyEventResult.handled;
+  }
+
+  /// One step in reading order, zoom steps first. Not _handleLeft/_Right:
+  /// their RTL turn is mirrored twice (a right tap goes to the next page in
+  /// RTL too, see page_curl_test), and → must go back in RTL.
+  void _keyStep(bool forward, ReaderSettings settings) {
+    final r = forward ? _panController.advance() : _panController.retreat();
+    if (r == PanResult.viewportChanged) {
+      _animateTo(_panController.currentTransform);
+    } else if (forward && r == PanResult.sequenceEnd) {
+      _turnPage(1, settings);
+    } else if (!forward && r == PanResult.sequenceStart) {
+      _turnPageBack(-1, settings);
+    }
+  }
+
+  void _onEscape() {
+    if (_jumpEditing.value) {
+      _jumpEditing.value = false;
+    } else if (_quickSettingsOpen) {
+      setState(() => _quickSettingsOpen = false);
+    } else {
+      _exitReader();
+    }
+  }
+
+  /// ⌘1–⌘3 / View menu: saved like the Aa layout controls.
+  void _setLayout(String layout) {
+    final s = ref.read(settingsProvider).value ?? const ReaderSettings();
+    final next = layout == 'scroll'
+        ? s.copyWith(readingMode: 'scroll')
+        : s.copyWith(readingMode: 'page', pageLayout: layout);
+    if (next.readingMode == s.readingMode && next.pageLayout == s.pageLayout) {
+      return;
+    }
+    _saveSettings(next, s);
+  }
+
+  /// Idempotent: a second ⌘G leaves the open field alone.
+  void _openPageJump() {
+    showChrome();
+    _jumpEditing.value = true;
   }
 }
 

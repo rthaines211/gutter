@@ -24,6 +24,9 @@ class FilmstripScrubber extends StatefulWidget {
   final Color accent;
   final VoidCallback? onOpenGrid;
 
+  /// Passed to the page-jump pill ([PageJumpPill.editing]).
+  final ValueNotifier<bool>? jumpEditing;
+
   const FilmstripScrubber({
     super.key,
     required this.currentPage,
@@ -35,6 +38,7 @@ class FilmstripScrubber extends StatefulWidget {
     this.chapterPages = const [],
     this.accent = AppTheme.accent,
     this.onOpenGrid,
+    this.jumpEditing,
   });
 
   @override
@@ -213,6 +217,7 @@ class _FilmstripScrubberState extends State<FilmstripScrubber> {
           totalPages: widget.totalPages,
           onJump: widget.onPageSelected,
           accent: widget.accent,
+          editing: widget.jumpEditing,
         ),
         const SizedBox(width: 10),
         Expanded(

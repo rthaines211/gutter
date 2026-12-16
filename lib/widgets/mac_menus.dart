@@ -7,6 +7,7 @@ import '../providers/library_provider.dart';
 import '../providers/mac_server_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../screens/settings_screen.dart';
+import '../services/reader_intents.dart';
 import 'desktop_sidebar.dart';
 
 /// What the Mac menus do; [macMenus] only lays them out.
@@ -106,6 +107,12 @@ List<PlatformMenuItem> macMenus(MacMenuActions a) {
         shortcut: const SingleActivator(LogicalKeyboardKey.keyS, meta: true, control: true),
         onSelected: a.toggleSidebar,
       ),
+      // Sent to whatever has focus: only the reader handles them.
+      PlatformMenuItemGroup(members: [
+        for (final r in readerMenuItems)
+          PlatformMenuItem(
+              label: r.label, shortcut: r.key, onSelectedIntent: r.intent),
+      ]),
       ...group(provided([PlatformProvidedMenuItemType.toggleFullScreen])),
     ]),
     PlatformMenu(label: 'Go', menus: [
