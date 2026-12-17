@@ -82,7 +82,7 @@ void main() {
       await t.tap(find.text('Connect a server'));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
-      await t.tap(find.text('Gutter server'));
+      await t.tap(find.text('LCS'));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
     });

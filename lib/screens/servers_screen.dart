@@ -76,7 +76,7 @@ class ServersScreen extends ConsumerWidget {
           ),
           // Free, and next to any servers. iOS only in v1. One step: pick
           // files, and they open in the Library.
-          if (!isAndroid)
+          if (!isAndroid && !isMac)
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: LocalImportButton(intoLocal: true),

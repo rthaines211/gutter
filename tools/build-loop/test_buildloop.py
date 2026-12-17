@@ -424,7 +424,7 @@ class LoopTests(LoopBase):
         self.assertEqual(self.state["done"], ["server-admin-api"])
         self.assertEqual(self.calls("run_step"), STEPS)
         self.assertEqual([a for a in self.calls("handoff")], [7])
-        self.assertIn("SpinRack v1 roadmap complete", self.calls("notify"))
+        self.assertIn("LCS for Mac v1 roadmap complete", self.calls("notify"))
         self.assertEqual(self.calls("remove_worktree"), ["server-admin-api"])
         self.assertEqual(self.ctxs[0]["branch"], "claude/server-admin-api")
         self.assertIsNone(self.state["entry"])

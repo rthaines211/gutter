@@ -1,0 +1,19 @@
+// Application-level settings for the Runner target.
+//
+// This may be replaced with something auto-generated from metadata (e.g., pubspec.yaml) in the
+// future. If not, the values below would default to using the project name when this becomes a
+// 'flutter create' template.
+
+// The application's name: LCS.app, "LCS" in the menu bar. The Mac app is
+// LCS: Local Comic Server; the iOS app is SpinRack (Ryan, Dec 16 2026).
+PRODUCT_NAME = LCS
+
+// The Swift module keeps its old name so `@testable import SpinRack` and
+// anything keyed on the module stay as they are.
+PRODUCT_MODULE_NAME = SpinRack
+
+// The application's bundle identifier
+PRODUCT_BUNDLE_IDENTIFIER = com.ryanhaines.spinrack
+
+// The copyright displayed in application information
+PRODUCT_COPYRIGHT = Copyright © 2026 com.ryanhaines. All rights reserved.

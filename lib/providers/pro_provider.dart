@@ -184,7 +184,8 @@ final proStoreProvider = Provider<ProStore>((ref) => InAppPurchaseProStore());
 class ProNotifier extends Notifier<bool> {
   @override
   bool build() {
-    if (!isStore) return true;
+    // The Mac app has no IAP: it is always Pro.
+    if (!isStore || isMac) return true;
     final store = ref.read(proStoreProvider);
     final sub = store.purchases.listen(_onPurchases);
     ref.onDispose(sub.cancel);

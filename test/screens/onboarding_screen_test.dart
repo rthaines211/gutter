@@ -64,7 +64,7 @@ Future<ProviderContainer> _pump(
     await t.pump();
   }
   if (gutter && !welcome && initial == null) {
-    await t.tap(find.text('Gutter server'));
+    await t.tap(find.text('LCS'));
     await t.pump();
   }
   return container;
@@ -342,7 +342,7 @@ void main() {
   testWidgets('username field explains any name works', (t) async {
     await _pump(t, (_, _) async => 401);
     await typeUrlAndConnect(t);
-    expect(find.text('Any name works for Gutter Server'), findsOneWidget);
+    expect(find.text('Any name works for LCS'), findsOneWidget);
   });
 
   group('OPDS', () {

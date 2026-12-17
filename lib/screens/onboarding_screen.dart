@@ -265,9 +265,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       );
 
   /// First launch with somewhere to put a comic (iOS: the local source).
-  /// Android has no Files picker in v1, so it opens on the form.
+  /// Android has no Files picker in v1 and the Mac app has its own server,
+  /// so both open on the form.
   bool get _welcome =>
-      widget.onConnected == null && !isAndroid && !_showForm;
+      widget.onConnected == null && !isAndroid && !isMac && !_showForm;
 
   @override
   Widget build(BuildContext context) {
@@ -290,7 +291,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (widget.onConnected == null && !isAndroid)
+                  if (widget.onConnected == null && !isAndroid && !isMac)
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton(
@@ -330,7 +331,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           value: SourceType.opds, label: Text('OPDS')),
                       ButtonSegment(
                           value: SourceType.custom,
-                          label: Text('Gutter server')),
+                          label: Text('LCS')),
                     ],
                     selected: {_type},
                     showSelectedIcon: false,
@@ -375,7 +376,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         ],
                         if (!_komga && _authUrl != null) ...[
                           _field(_userCtrl, 'Username',
-                              hint: 'Any name works for Gutter Server'),
+                              hint: 'Any name works for LCS'),
                           _field(_passCtrl, 'Password', obscure: true),
                         ],
                         if (_komga && _useKey)
@@ -469,7 +470,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     icon: Icons.dns_outlined,
                     accent: accent,
                     title: 'Connect a server',
-                    subtitle: 'Komga, Kavita, OPDS or Gutter Server',
+                    subtitle: 'Komga, Kavita, OPDS or LCS',
                     onTap: busy
                         ? null
                         : () => setState(() => _showForm = true),

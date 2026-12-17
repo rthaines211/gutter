@@ -1,5 +1,7 @@
 # Build loop roadmap
 
+Naming (Ryan, Dec 16 2026): the Mac app is **LCS: Local Comic Server** ("LCS" in menus and the menu bar); the iOS app is SpinRack. Mac work says LCS in every user-visible string, doc and PR title, and "SpinRack on your iPad" only where it means the iPad app. Bundle ids, IAP ids, keychain services, channels and data folders keep their old names.
+
 ## 1. server-admin-api
 repo: gutter-server
 requires: rthaines211/gutter-server#15, rthaines211/gutter-server#16
@@ -38,5 +40,5 @@ Developer ID signing, notarization, and Sparkle updates with a signed appcast bu
 
 ## 8. retire-macapp
 repo: gutter-server
-done when: `macapp/` is removed and the README and docs point to SpinRack in one merged PR
-Remove `macapp/` once SpinRack for Mac replaces it, with the README and docs pointing to SpinRack. Claude's call: retire it rather than keep a server-only app, because the spec has SpinRack's menu bar item and supervisor take over its whole job. Its own entry, so each entry stays one PR in one repo.
+done when: `macapp/` is removed and the README and docs point to the LCS Mac app (gutter's `macos/`) in one merged PR
+Remove `macapp/` once the LCS Mac app (gutter's `macos/`) replaces it, with the README and docs pointing to it. Claude's call: retire it rather than keep a server-only app, because the spec has the Mac app's menu bar item and supervisor take over its whole job. Its own entry, so each entry stays one PR in one repo.

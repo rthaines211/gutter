@@ -16,7 +16,7 @@ DART_DEFINES = --dart-define=FLAVOR=personal \
 	$(if $(PUSH_API_KEY),--dart-define=PUSH_API_KEY=$(PUSH_API_KEY)) \
 	$(if $(BACKEND_URL),--dart-define=DEFAULT_SERVER_URL=$(BACKEND_URL))
 
-.PHONY: ipad ipad-release ipad-debug iphone iphone-release iphone-debug store-ipad store-ipa clean devices backend-check backend-deploy unlock check
+.PHONY: ipad ipad-release ipad-debug iphone iphone-release iphone-debug store-ipad store-ipa mac mac-debug clean devices backend-check backend-deploy unlock check
 
 ## Install over the existing app instead of `flutter install`, which uninstalls
 ## first and wipes the app's data (server URL, mirror DB, downloads) every time.
@@ -125,6 +125,14 @@ store-ipad: check unlock
 store-ipa: check unlock
 	$(store_flavor)
 	flutter build ipa --release
+
+## The Mac app, LCS (build/macos/Build/Products/<config>/LCS.app). Signed
+## locally; nothing is installed.
+mac:
+	flutter build macos --release
+
+mac-debug:
+	flutter build macos --debug
 
 ## List connected devices
 devices:

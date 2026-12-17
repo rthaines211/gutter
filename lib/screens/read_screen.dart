@@ -18,6 +18,7 @@ import '../providers/read_tab_provider.dart';
 import '../providers/providers.dart';
 import '../providers/source_provider.dart';
 import '../providers/scan_status_provider.dart';
+import '../widgets/home_cards.dart';
 import '../widgets/just_added_card.dart';
 import '../widgets/resume_hero_card.dart';
 import '../widgets/resume_panel_card.dart';
@@ -68,6 +69,7 @@ class ReadScreen extends ConsumerWidget {
     bool tablet,
   ) {
     final comic = ComicTokens.watch(ref, context, AppTheme.accent);
+    final desktop = LayoutBreakpoint.isDesktop(context);
     final offline = !ref.watch(connectivityProvider);
     final scan = ref.watch(scanStatusProvider);
     final firstScan =
@@ -125,10 +127,11 @@ class ReadScreen extends ConsumerWidget {
                       const SizedBox(height: 2),
                       Row(
                         children: [
-                          Text('Read', style: AppTheme.displayTextStyle(comic)),
+                          Text(desktop ? 'Home' : 'Read',
+                              style: AppTheme.displayTextStyle(comic)),
                           // iPad: This week is a chip here, so the shelves
-                          // get the first screen.
-                          if (tablet && data.stats != null) ...[
+                          // get the first screen. The Mac has its WeekCard.
+                          if (tablet && !desktop && data.stats != null) ...[
                             const SizedBox(width: 12),
                             _WeekChip(
                                 pages: ThisWeekCard.pagesThisWeek(
@@ -213,6 +216,16 @@ class ReadScreen extends ConsumerWidget {
                   ));
                 },
               )).toList(),
+            ),
+
+          if (desktop)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 8, 20, 16),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [InboxCard(), WeekCard()],
+              ),
             ),
 
           // Empty state: during the server's first scan, its progress (the

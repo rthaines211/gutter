@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import '../config/platform.dart';
 import '../models/download_item.dart';
 import '../models/series.dart';
 import '../models/server_source.dart';
@@ -19,7 +19,7 @@ import 'cache_providers.dart';
 
 /// Provides the app documents directory path.
 final _docsDirProvider = FutureProvider<String>((ref) async {
-  final dir = await getApplicationDocumentsDirectory();
+  final dir = await appDataDirectory();
   return dir.path;
 });
 
@@ -66,6 +66,7 @@ final downloadManagerProvider = Provider<DownloadManager?>((ref) {
 /// Free space on the device in bytes, or null where it can't be read (tests,
 /// non-iOS).
 Future<int?> deviceFreeBytes() async {
+  if (isMac) return null; // the files channel is iOS only
   try {
     return await const MethodChannel('app.comic_reader/files')
         .invokeMethod<int>('freeSpace');
@@ -84,6 +85,7 @@ Future<int?> deviceFreeBytes() async {
 /// now backed up too.
 @visibleForTesting
 Future<void> applyBackupFlags(String docsDir, List<ServerSource> sources) async {
+  if (isMac) return; // iCloud backup flags are iOS only
   const channel = MethodChannel('app.comic_reader/files');
   final root = p.join(docsDir, 'downloads');
   try {
@@ -154,14 +156,14 @@ final downloadStateProvider = StreamProvider<DownloadManagerState>((ref) {
 
 /// Get the local pages directory path for a completely downloaded comic.
 Future<String?> downloadedPagesPath(String sourceId, String comicId) async {
-  final docsDir = await getApplicationDocumentsDirectory();
+  final docsDir = await appDataDirectory();
   final comicDir = p.join(docsDir.path, 'downloads', sourceId, comicId);
   return isDownloadComplete(comicDir) ? p.join(comicDir, 'pages') : null;
 }
 
 /// Get total storage used by downloads.
 Future<int> downloadedStorageBytes() async {
-  final docsDir = await getApplicationDocumentsDirectory();
+  final docsDir = await appDataDirectory();
   final downloadsDir = Directory(p.join(docsDir.path, 'downloads'));
   if (!downloadsDir.existsSync()) return 0;
 
@@ -215,7 +217,7 @@ class AutoCleanupNotifier extends Notifier<bool> {
 final downloadedLibraryProvider =
     FutureProvider.autoDispose<List<Series>>((ref) async {
   ref.watch(downloadStateProvider);
-  final docsDir = await getApplicationDocumentsDirectory();
+  final docsDir = await appDataDirectory();
   final downloadsDir = Directory(p.join(docsDir.path, 'downloads'));
   if (!downloadsDir.existsSync()) return [];
 
