@@ -86,8 +86,10 @@ double _targetScale(Rect containRect, Size viewportSize, String fitMode, bool is
   }
 }
 
-/// Portrait spread: full view → zoom left half → zoom right half.
-/// Zooms each half to fit entirely within viewport (no clipping).
+/// Portrait spread: full view → left half → middle → right half.
+/// Zooms each half to fit entirely within viewport (no clipping). The middle
+/// stop is centered on the fold, so it overlaps both pages and art that runs
+/// across the gutter is seen whole on the way from one half to the other.
 List<Matrix4> _spreadHalves(Rect containRect, Size viewportSize, bool isRtl) {
   final halfWidth = containRect.width / 2;
   final widthZoom = viewportSize.width / halfWidth;
@@ -101,19 +103,23 @@ List<Matrix4> _spreadHalves(Rect containRect, Size viewportSize, bool isRtl) {
 
   final leftTx = -containRect.left * zoom;
   final rightTx = -(containRect.left + halfWidth) * zoom;
+  // Fold (the spread's horizontal center) at the viewport's center.
+  final middleTx = viewportSize.width / 2 - containRect.center.dx * zoom;
 
   final leftTransform = _makeTransform(zoom, leftTx, ty);
+  final middleTransform = _makeTransform(zoom, middleTx, ty);
   final rightTransform = _makeTransform(zoom, rightTx, ty);
 
   if (isRtl) {
-    return [Matrix4.identity(), rightTransform, leftTransform];
+    return [Matrix4.identity(), rightTransform, middleTransform, leftTransform];
   }
-  return [Matrix4.identity(), leftTransform, rightTransform];
+  return [Matrix4.identity(), leftTransform, middleTransform, rightTransform];
 }
 
 /// Landscape spread grid: full view first, then cols×rows grid at half-width zoom.
-/// Matches LCS behavior — zoom so half the spread fills viewport width,
-/// then divide into viewport-sized cells in reading order.
+/// Zoom so half the spread fills viewport width, then step across in reading
+/// order. Columns are at most half a viewport apart, so a spread gets a left,
+/// a middle (centered on the fold, overlapping both pages) and a right stop.
 List<Matrix4> _spreadGrid(Rect containRect, Size viewportSize, bool isRtl) {
   final halfWidth = containRect.width / 2;
   final zoom = viewportSize.width / halfWidth;
@@ -126,7 +132,12 @@ List<Matrix4> _spreadGrid(Rect containRect, Size viewportSize, bool isRtl) {
   final totalScrollX = zoomedWidth - viewportSize.width;
   final totalScrollY = zoomedHeight - viewportSize.height;
 
-  final cols = totalScrollX <= 0 ? 1 : (totalScrollX / viewportSize.width).ceil() + 1;
+  // Half-viewport column steps: the usual spread (twice the viewport wide at
+  // this zoom) gets left, middle, right. The epsilon keeps float noise from
+  // adding a fourth column.
+  final cols = totalScrollX <= 0
+      ? 1
+      : (totalScrollX / (viewportSize.width / 2) - 1e-6).ceil() + 1;
   final rows = totalScrollY <= 0 ? 1 : (totalScrollY / viewportSize.height).ceil() + 1;
   final stepX = cols > 1 ? totalScrollX / (cols - 1) : 0.0;
   final stepY = rows > 1 ? totalScrollY / (rows - 1) : 0.0;
