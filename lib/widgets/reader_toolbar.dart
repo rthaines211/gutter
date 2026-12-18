@@ -92,7 +92,7 @@ class ReaderTopBar extends ConsumerWidget {
       subtitleLead?.trim() ?? '',
       formatMinutesLeft(pagesLeft), // empty at 0 pages
     ].where((p) => p.isNotEmpty);
-    return parts.join(' · ').toUpperCase();
+    return parts.join(' · ');
   }
 
   @override
@@ -132,7 +132,7 @@ class ReaderTopBar extends ConsumerWidget {
             style: context.monoCaption.copyWith(
               fontSize: 11,
               fontWeight: FontWeight.w500,
-              letterSpacing: 0.66,
+              letterSpacing: 0.2,
               color: scheme.t2,
             ),
             maxLines: 1,
@@ -189,7 +189,6 @@ class ReaderTopBar extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w600,
-                    letterSpacing: -0.34,
                     color: isSettingsOpen ? Scheme.onAccent(accent) : scheme.tx,
                   ),
                 ),

@@ -27,6 +27,10 @@ class SeriesGridTile extends ConsumerWidget {
   /// more shows an "N on iPad" badge. Null (online) changes nothing.
   final int? onDevice;
 
+  /// False hides the NEW badge, when most of the library is new
+  /// (see [Series.newBadgesUseful]).
+  final bool showNewBadge;
+
   const SeriesGridTile({
     super.key,
     required this.series,
@@ -37,6 +41,7 @@ class SeriesGridTile extends ConsumerWidget {
     this.accent = AppTheme.accent,
     this.localCoverPath,
     this.onDevice,
+    this.showNewBadge = true,
   });
 
   @override
@@ -106,8 +111,9 @@ class SeriesGridTile extends ConsumerWidget {
                 child: const Icon(Icons.check, size: 12, color: Colors.black),
               ),
             ),
-          // NEW badge: only for series that are both recently added AND unread.
-          if (series.isUnread && series.isRecentlyAdded && !series.isCompleted)
+          // NEW badge: only for series that are both recently added AND unread,
+          // and only while new series are the minority (showNewBadge).
+          if (showNewBadge && series.isNew)
             Positioned(
               top: 6,
               right: 6,
@@ -133,7 +139,7 @@ class SeriesGridTile extends ConsumerWidget {
                   '$onDevice on ${LayoutBreakpoint.deviceNoun}',
                   style: const TextStyle(
                       fontSize: 10,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: Colors.white),
                 ),
               ),

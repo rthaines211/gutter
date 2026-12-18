@@ -34,7 +34,7 @@ class CreatorSearchRows extends ConsumerWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-          child: Text('CREATORS', style: context.sectionHeader),
+          child: Text('Creators', style: context.sectionHeader),
         ),
         for (final c in matches) _CreatorRow(creator: c),
       ],
@@ -97,7 +97,7 @@ class _CreatorRow extends ConsumerWidget {
                   _initials(creator.name),
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: context.scheme.t2,
                   ),
                 ),

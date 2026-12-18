@@ -88,7 +88,7 @@ class FirstRunHeading extends StatelessWidget {
         children: [
           Text(title,
               style: TextStyle(
-                  fontSize: 24, fontWeight: FontWeight.w700, color: context.scheme.tx)),
+                  fontSize: 24, fontWeight: FontWeight.w600, color: context.scheme.tx)),
           const SizedBox(height: 8),
           Text(line, style: TextStyle(fontSize: 14, color: context.scheme.t2)),
           const SizedBox(height: 20),
@@ -191,7 +191,7 @@ class _FolderRow extends StatelessWidget {
                   child: Text(name,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w700, color: s.tx)),
+                          fontSize: 14, fontWeight: FontWeight.w600, color: s.tx)),
                 ),
                 if (!folder.writable) pill('read-only'),
                 if (status != null) pill(status),
@@ -297,6 +297,8 @@ class _ScanStepState extends ConsumerState<_ScanStep> {
               onTap: () {},
               density: 4,
               accent: widget.accent,
+              // Everything is new during the first scan.
+              showNewBadge: false,
             ),
           ),
         ),

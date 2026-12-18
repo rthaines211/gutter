@@ -57,9 +57,9 @@ void main() {
       ],
     ), width: 400);
     await _expandCreators(tester);
-    expect(find.text('WRITER'), findsOneWidget);
+    expect(find.text('Writer'), findsOneWidget);
     expect(find.text('Scott Snyder, James Tynion IV'), findsOneWidget);
-    expect(find.text('PENCILER'), findsOneWidget);
+    expect(find.text('Penciler'), findsOneWidget);
     expect(find.text('Greg Capullo'), findsOneWidget);
 
     final grid = tester.widget<GridView>(find.byType(GridView));

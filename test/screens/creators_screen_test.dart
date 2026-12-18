@@ -162,7 +162,7 @@ void main() {
       (t) async {
     await _pump(t, tablet);
 
-    expect(find.text("YOU'RE READING"), findsOneWidget);
+    expect(find.text("You're reading"), findsOneWidget);
     expect(find.text('Tom King'), findsOneWidget);
     expect(find.text('Next by them: Strange Adventures'), findsOneWidget);
     expect(find.text('Open Tom King'), findsOneWidget);
@@ -224,8 +224,8 @@ void main() {
   testWidgets('no reading history hides the spotlight', (t) async {
     await _pump(t, tablet, mirror: _noHistoryMirror());
 
-    expect(find.text("YOU'RE READING"), findsNothing);
-    expect(find.text('MOST READ'), findsNothing);
+    expect(find.text("You're reading"), findsNothing);
+    expect(find.text('Most read'), findsNothing);
     // Nobody excluded from the grid since there's no spotlight.
     expect(find.text('Tom King'), findsOneWidget);
   });
