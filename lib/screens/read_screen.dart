@@ -21,6 +21,7 @@ import '../providers/scan_status_provider.dart';
 import '../widgets/home_cards.dart';
 import '../widgets/just_added_card.dart';
 import '../widgets/resume_hero_card.dart';
+import '../widgets/resume_panel_card.dart';
 import '../widgets/scan_banner.dart';
 import '../widgets/shimmer_box.dart';
 import '../widgets/streak_chip.dart';
@@ -128,6 +129,14 @@ class ReadScreen extends ConsumerWidget {
                         children: [
                           Text(desktop ? 'Home' : 'Read',
                               style: AppTheme.displayTextStyle(comic)),
+                          // iPad: This week is a chip here, so the shelves
+                          // get the first screen. The Mac has its WeekCard.
+                          if (tablet && !desktop && data.stats != null) ...[
+                            const SizedBox(width: 12),
+                            _WeekChip(
+                                pages: ThisWeekCard.pagesThisWeek(
+                                    data.stats!.pagesPerDay)),
+                          ],
                           if (!empty) ...[
                             const SizedBox(width: 10),
                             const Flexible(child: SyncIndicator()),
@@ -152,16 +161,22 @@ class ReadScreen extends ConsumerWidget {
               child: SyncIndicator.strip(),
             ),
 
-          // Hero card
+          // Hero card: on iPad one row of panels, so three shelves fit on
+          // the first screen.
           if (data.heroProgress != null)
-            ResumeHeroCard(
-              progress: data.heroProgress!,
-              serverUrl: serverUrl,
-              onTap: () => _openReader(context, ref, data.heroProgress!),
-            ),
+            tablet
+                ? ResumePanelCard(
+                    progress: data.heroProgress!,
+                    onTap: () => _openReader(context, ref, data.heroProgress!),
+                  )
+                : ResumeHeroCard(
+                    progress: data.heroProgress!,
+                    serverUrl: serverUrl,
+                    onTap: () => _openReader(context, ref, data.heroProgress!),
+                  ),
 
-          // This week activity card
-          if (data.stats != null)
+          // This week activity card (a chip by the title on iPad)
+          if (data.stats != null && !tablet)
             ThisWeekCard(
               pagesPerDay: data.stats!.pagesPerDay,
               comic: comic,
@@ -298,14 +313,17 @@ class ReadScreen extends ConsumerWidget {
             ],
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 0, 16, 24),
-          child: ShimmerBox(height: 380, radius: AppTheme.r28),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          child: ShimmerBox(
+              height: tablet ? ResumePanelCard.height : 380,
+              radius: AppTheme.r28),
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 0, 16, 24),
-          child: ShimmerBox(height: 72, radius: AppTheme.r18),
-        ),
+        if (!tablet)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 24),
+            child: ShimmerBox(height: 72, radius: AppTheme.r18),
+          ),
         const Padding(
           padding: EdgeInsets.fromLTRB(20, 8, 20, 12),
           child: ShimmerBox(width: 80, height: 18),
@@ -445,6 +463,29 @@ class _ReadingOrderShelf extends ConsumerWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// iPad Read tab: "10 pages this week" beside the title, in place of the
+/// This week card.
+class _WeekChip extends StatelessWidget {
+  final int pages;
+  const _WeekChip({required this.pages});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: context.scheme.s1,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: context.scheme.borderFaint, width: 0.5),
+      ),
+      child: Text(
+        '$pages ${pages == 1 ? 'page' : 'pages'} this week',
+        style: context.monoCaption.copyWith(fontSize: 11),
+      ),
     );
   }
 }

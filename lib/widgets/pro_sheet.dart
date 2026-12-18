@@ -17,16 +17,25 @@ import 'guided_zoom_preview.dart';
 /// (Gutter servers aside); Android has none yet.
 bool get _showsZoom => onDevicePanels;
 
-List<(IconData, String)> get _features => [
-  (Icons.download_for_offline_outlined, 'Offline downloads'),
-  // Android has no on-device panel model yet: panels need a Gutter server.
-  (Icons.center_focus_strong_outlined, onDevicePanels
-      ? 'Guided zoom: panels and spreads'
-      : 'Guided zoom: spreads, and panels on LCS'),
-  (Icons.menu_book_outlined, 'Page curl'),
-  (Icons.dns_outlined, 'More than one server'),
-  (Icons.insights_outlined, 'Reading stats'),
-];
+/// What a free trial has used, read from this device's prefs: free
+/// downloads, guided-zoom issues and the page-curl issue.
+class ProTrialUse {
+  final int downloads;
+  final int zoomIssues;
+  final int curlIssues;
+  const ProTrialUse(
+      {required this.downloads, required this.zoomIssues, required this.curlIssues});
+
+  factory ProTrialUse.of(SharedPreferences prefs) => ProTrialUse(
+        downloads: freeDownloads - freeDownloadsLeft(prefs),
+        zoomIssues: zoomTrialComics(prefs).length.clamp(0, zoomTrialIssues),
+        curlIssues: (prefs.getStringList(curlTrialKey)?.length ?? 0)
+            .clamp(0, curlTrialIssues),
+      );
+}
+
+/// In Pro beside the trial meters.
+const _alsoInPro = ['Reading stats', 'More than one server'];
 
 /// True when Pro is unlocked; otherwise opens the paywall and returns false.
 bool requirePro(BuildContext context, WidgetRef ref, {required String reason}) {
@@ -36,7 +45,7 @@ bool requirePro(BuildContext context, WidgetRef ref, {required String reason}) {
 }
 
 const freeDownloadsUsed =
-    'Your $freeDownloads free downloads are used. Downloads are part of Pro.';
+    "You've used your $freeDownloads free downloads.";
 
 /// Downloads without Pro: [freeDownloads] are free, then the paywall. True
 /// when the download of [keys] (source id + comic id each) may go ahead.
@@ -149,6 +158,7 @@ class _ProSheetState extends ConsumerState<ProSheet> {
       if (pro && mounted) Navigator.of(context).pop();
     });
     final accent = ref.watch(accentProvider).value ?? AppTheme.accent;
+    final trial = ProTrialUse.of(ref.watch(sharedPrefsProvider));
     return SafeArea(
       // Scrolls when large Dynamic Type makes it taller than the screen.
       child: SingleChildScrollView(
@@ -162,21 +172,33 @@ class _ProSheetState extends ConsumerState<ProSheet> {
               const SizedBox(height: 6),
               Text(widget.reason!, style: TextStyle(color: context.scheme.t2)),
             ],
-            // Guided zoom is the feature people can't picture from its name.
-            if (_showsZoom) ...[
+            // Guided zoom is the feature people can't picture from its name;
+            // once they've tried it, the meters say enough.
+            if (_showsZoom && trial.zoomIssues == 0) ...[
               const SizedBox(height: 16),
               GuidedZoomPreview(accent: accent),
             ],
             const SizedBox(height: 16),
-            for (final (icon, label) in _features)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(icon, color: accent),
-                title: Text(label),
-              ),
-            const SizedBox(height: 8),
-            Text('One purchase, every future version. No subscription.',
-                style: TextStyle(color: context.scheme.t2)),
+            _TrialMeters(trial: trial, accent: accent),
+            const SizedBox(height: 14),
+            Text('Also in Pro', style: TextStyle(fontSize: 13, color: context.scheme.t2)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final label in _alsoInPro)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppTheme.pill),
+                      border: Border.all(color: context.scheme.t3),
+                    ),
+                    child: Text(label,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  ),
+              ],
+            ),
             const SizedBox(height: 16),
             FutureBuilder(
               future: _product,
@@ -198,12 +220,110 @@ class _ProSheetState extends ConsumerState<ProSheet> {
                 );
               },
             ),
-            TextButton(
-              onPressed: _restore,
-              child: const Text('Restore Purchases'),
+            const SizedBox(height: 8),
+            Text('One purchase, every future version. No subscription.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: context.scheme.t2)),
+            const SizedBox(height: 4),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              children: [
+                TextButton(
+                  onPressed: _restore,
+                  child: const Text('Restore Purchases'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text('Not now', style: TextStyle(color: context.scheme.t2)),
+                ),
+              ],
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// "YOUR FREE TRIAL": one meter per trial, a box per free use.
+class _TrialMeters extends StatelessWidget {
+  final ProTrialUse trial;
+  final Color accent;
+  const _TrialMeters({required this.trial, required this.accent});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: BoxDecoration(
+        color: context.scheme.s1,
+        borderRadius: BorderRadius.circular(AppTheme.r14),
+        border: Border.all(color: context.scheme.borderFaint),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('YOUR FREE TRIAL',
+              style: context.monoCaption.copyWith(fontSize: 11, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          _meter(context, 'Offline downloads', trial.downloads, freeDownloads,
+              '${trial.downloads} OF $freeDownloads USED'),
+          const SizedBox(height: 12),
+          _meter(context, 'Guided zoom', trial.zoomIssues, zoomTrialIssues,
+              trial.zoomIssues == 0
+                  ? 'NOT TRIED'
+                  : '${trial.zoomIssues} OF $zoomTrialIssues ISSUES'),
+          const SizedBox(height: 12),
+          _meter(context, 'Page curl', trial.curlIssues, curlTrialIssues,
+              trial.curlIssues == 0
+                  ? 'NOT TRIED'
+                  : '${trial.curlIssues} OF $curlTrialIssues '
+                      '${curlTrialIssues == 1 ? 'ISSUE' : 'ISSUES'}'),
+        ],
+      ),
+    );
+  }
+
+  Widget _meter(BuildContext context, String label, int used, int of, String count) {
+    return Semantics(
+      label: '$label: ${count.toLowerCase()}',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(label,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(width: 8),
+              Text(count,
+                  style: context.monoCaption.copyWith(
+                      fontSize: 12, fontWeight: FontWeight.w700, color: context.scheme.t2)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              for (var i = 0; i < of; i++) ...[
+                if (i > 0) const SizedBox(width: 4),
+                Expanded(
+                  child: Container(
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: i < used ? accent : null,
+                      borderRadius: BorderRadius.circular(2),
+                      border: Border.all(
+                          color: i < used ? accent : context.scheme.t3, width: 1.5),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
       ),
     );
   }

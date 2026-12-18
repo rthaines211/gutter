@@ -15,7 +15,12 @@ import 'reading_stamp.dart';
 class StatsDashboard extends ConsumerWidget {
   final StatsSummary summary;
   final Color accent;
-  const StatsDashboard({super.key, required this.summary, this.accent = AppTheme.accent});
+
+  /// Only the charts, from the activity heatmap down: the locked Stats
+  /// preview, which shows this month's totals itself.
+  final bool chartsOnly;
+  const StatsDashboard({super.key, required this.summary, this.accent = AppTheme.accent,
+      this.chartsOnly = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -25,6 +30,7 @@ class StatsDashboard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (!chartsOnly) ...[
           const SizedBox(height: 16),
           Center(
             child: ConstrainedBox(
@@ -40,7 +46,8 @@ class StatsDashboard extends ConsumerWidget {
           _buildSummaryCards(context),
           const SizedBox(height: 16),
           _buildHabitCards(context),
-          const SizedBox(height: 32),
+          ],
+          SizedBox(height: chartsOnly ? 8 : 32),
           Text('ACTIVITY (LAST YEAR)', style: context.sectionHeader),
           const SizedBox(height: 12),
           SingleChildScrollView(

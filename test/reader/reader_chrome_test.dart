@@ -327,6 +327,11 @@ void main() {
       expect(tester.widget<ReaderScreen>(find.byType(ReaderScreen)).comicId,
           target);
       await disposeReader(tester);
+      // The series page's issue covers are on screen from the start, so
+      // their downloads can finish during disposeReader; the image cache
+      // then sets its 3s write timer (and HTTP its 15s idle timer). Let them run.
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pump(const Duration(seconds: 20));
     });
   }
 

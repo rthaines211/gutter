@@ -30,6 +30,15 @@ const sampleComicAsset = 'assets/sample/pepper_carrot_001.cbz';
 const sampleComicCredit =
     'Pepper&Carrot by David Revoy, CC BY 4.0, www.peppercarrot.com';
 
+/// The sample's first page, shown on onboarding's free-comic card.
+const sampleComicCoverAsset = 'assets/sample/pepper_carrot_001_cover.jpg';
+
+/// The name the sample is imported under (series Pepper&Carrot, #1); the
+/// local ids come from it, so onboarding can open the reader on it.
+const sampleComicFileName = 'Pepper&Carrot 001';
+final sampleComicId = localId('c', sampleComicFileName);
+final sampleSeriesId = localId('s', 'Pepper&Carrot');
+
 /// One picked file: [problem] is null when it was imported.
 typedef ImportOutcome = ({String fileName, String? problem});
 
@@ -67,7 +76,8 @@ class LocalImportNotifier extends Notifier<({int done, int total})?> {
     if (state != null) return const [];
     final data = await rootBundle.load(sampleComicAsset);
     // The temp copy's name is what the import parses: Pepper&Carrot, #1.
-    final path = p.join(Directory.systemTemp.path, 'Pepper&Carrot 001.cbz');
+    final path =
+        p.join(Directory.systemTemp.path, '$sampleComicFileName.cbz');
     await File(path).writeAsBytes(data.buffer.asUint8List(), flush: true);
     return _import([path], true);
   }

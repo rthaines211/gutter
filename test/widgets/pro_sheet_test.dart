@@ -11,13 +11,14 @@ import 'package:comic_reader_app/widgets/pro_sheet.dart';
 
 import '../providers/pro_provider_test.dart' show FakeProStore, purchase;
 
-Future<FakeProStore> pumpHost(WidgetTester t, void Function(BuildContext, WidgetRef) onTap) async {
-  SharedPreferences.setMockInitialValues({});
-  final prefs = await SharedPreferences.getInstance();
+Future<FakeProStore> pumpHost(WidgetTester t, void Function(BuildContext, WidgetRef) onTap,
+    {Map<String, Object> prefs = const {}}) async {
+  SharedPreferences.setMockInitialValues(prefs);
+  final sp = await SharedPreferences.getInstance();
   final store = FakeProStore();
   await t.pumpWidget(ProviderScope(
     overrides: [
-      sharedPrefsProvider.overrideWithValue(prefs),
+      sharedPrefsProvider.overrideWithValue(sp),
       proStoreProvider.overrideWithValue(store),
     ],
     child: MaterialApp(
@@ -100,6 +101,29 @@ void main() {
     expect(find.byType(GuidedZoomPreview), findsOneWidget);
     await t.pump(const Duration(seconds: 2)); // steps to the next panel
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('the sheet shows what the free trial has used', (t) async {
+    isStore = true;
+    await pumpHost(t, (c, _) => showProSheet(c, reason: freeDownloadsUsed),
+        prefs: {
+          freeDownloadsKey: ['s/1', 's/2', 's/3'],
+          zoomTrialKey: ['c1', 'c2'],
+        });
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    expect(find.text('YOUR FREE TRIAL'), findsOneWidget);
+    expect(find.text('3 OF 3 USED'), findsOneWidget);
+    expect(find.text('2 OF 3 ISSUES'), findsOneWidget);
+    expect(find.text('NOT TRIED'), findsOneWidget); // page curl
+    expect(find.text('Reading stats'), findsOneWidget);
+    expect(find.text('More than one server'), findsOneWidget);
+    // Zoom tried: the meters say enough, no picture.
+    expect(find.byType(GuidedZoomPreview), findsNothing);
+    expect(find.textContaining(r'Unlock for $12.99'), findsOneWidget);
+    await t.tap(find.text('Not now'));
+    await t.pumpAndSettle();
+    expect(find.text('YOUR FREE TRIAL'), findsNothing);
   });
 
   group('free downloads', () {

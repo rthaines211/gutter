@@ -48,6 +48,11 @@ class ThisWeekCard extends StatelessWidget {
     return [...padding, ...last7];
   }
 
+  /// Pages read in the last 7 days: the card's figure, and the iPad Read
+  /// tab's "N pages this week" chip.
+  static int pagesThisWeek(List<DailyPages> pagesPerDay) =>
+      _lastSevenPadded(pagesPerDay).fold<int>(0, (sum, d) => sum + d.pages);
+
   static String _fmt(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
