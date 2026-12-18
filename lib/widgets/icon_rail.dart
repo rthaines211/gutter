@@ -137,7 +137,7 @@ class _RailTile extends StatelessWidget {
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 9.5,
+                  fontSize: 10,
                   fontWeight: active ? FontWeight.w600 : FontWeight.w500,
                   color: color,
                 ),

@@ -67,7 +67,7 @@ class _SectionHeader extends StatelessWidget {
               Text(
                 label,
                 style: AppTheme.displayTextStyle(comic, fontSize: 17)
-                    .copyWith(color: scheme.tx, letterSpacing: -0.2),
+                    .copyWith(color: scheme.tx),
               ),
               const SizedBox(width: 8),
               Text('$count', style: context.monoCaption),

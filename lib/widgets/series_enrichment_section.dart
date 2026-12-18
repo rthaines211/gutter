@@ -10,6 +10,10 @@ import '../models/creator.dart';
 import '../services/mirror/library_view.dart' show splitCreators;
 import 'creator_detail_panel.dart' show openCreator;
 
+/// A role as a label: "writer" reads "Writer".
+String _roleLabel(String role) =>
+    role.isEmpty ? role : role[0].toUpperCase() + role.substring(1).toLowerCase();
+
 /// One creator's role group: the role label plus every [Creator] credited
 /// under it (e.g. "writer" -> Scott Snyder, James Tynion IV).
 class _RoleGroup {
@@ -150,7 +154,7 @@ class _SeriesEnrichmentSectionState
                       ? TextOverflow.visible
                       : TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 14,
                     height: 1.5,
                     color: context.scheme.t2,
                   ),
@@ -161,7 +165,7 @@ class _SeriesEnrichmentSectionState
                   style: context.monoCaption.copyWith(
                     fontSize: 10,
                     color: widget.accent,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -207,7 +211,7 @@ class _SeriesEnrichmentSectionState
                 style: context.monoCaption.copyWith(
                   fontSize: 10,
                   color: widget.accent,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -239,8 +243,8 @@ class _SeriesEnrichmentSectionState
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           children: [
-            Text(lead.role.toUpperCase(),
-                style: context.monoCaption.copyWith(fontSize: 9.5)),
+            Text(_roleLabel(lead.role),
+                style: context.monoCaption.copyWith(fontSize: 11)),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -261,7 +265,7 @@ class _SeriesEnrichmentSectionState
                 style: context.monoCaption.copyWith(
                   fontSize: 10,
                   color: widget.accent,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
@@ -361,7 +365,7 @@ class _CreatorCardState extends ConsumerState<_CreatorCard> {
                 _initials(),
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: context.scheme.tx,
                 ),
               ),
@@ -378,7 +382,7 @@ class _CreatorCardState extends ConsumerState<_CreatorCard> {
                     recognizers: _recognizers),
               ),
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: context.scheme.tx,
               ),
@@ -391,8 +395,8 @@ class _CreatorCardState extends ConsumerState<_CreatorCard> {
           ),
           const SizedBox(height: 2),
           Text(
-            group.role.toUpperCase(),
-            style: context.monoCaption.copyWith(fontSize: 9.5),
+            _roleLabel(group.role),
+            style: context.monoCaption.copyWith(fontSize: 11),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

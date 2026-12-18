@@ -121,7 +121,7 @@ class _FacetPickerSheetState extends ConsumerState<FacetPickerSheet> {
                 children: [
                   _buildFacetSection(
                     context,
-                    label: 'PUBLISHER',
+                    label: 'Publisher',
                     facetKey: 'publisher',
                     currentValue: filter.publisher,
                     onSelect: (v) =>
@@ -129,7 +129,7 @@ class _FacetPickerSheetState extends ConsumerState<FacetPickerSheet> {
                   ),
                   _buildFacetSection(
                     context,
-                    label: 'WRITER',
+                    label: 'Writer',
                     facetKey: 'writer',
                     currentValue: filter.writer,
                     onSelect: (v) =>
@@ -137,7 +137,7 @@ class _FacetPickerSheetState extends ConsumerState<FacetPickerSheet> {
                   ),
                   _buildFacetSection(
                     context,
-                    label: 'PENCILLER',
+                    label: 'Penciller',
                     facetKey: 'penciller',
                     currentValue: filter.penciller,
                     onSelect: (v) =>
@@ -145,7 +145,7 @@ class _FacetPickerSheetState extends ConsumerState<FacetPickerSheet> {
                   ),
                   _buildFacetSection(
                     context,
-                    label: 'GENRE',
+                    label: 'Genre',
                     facetKey: 'genre',
                     currentValue: filter.genre,
                     onSelect: (v) =>
@@ -153,7 +153,7 @@ class _FacetPickerSheetState extends ConsumerState<FacetPickerSheet> {
                   ),
                   _buildFacetSection(
                     context,
-                    label: 'YEAR',
+                    label: 'Year',
                     facetKey: 'year',
                     currentValue: filter.yearMin?.toString(),
                     onSelect: (v) {

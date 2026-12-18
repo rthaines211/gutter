@@ -52,8 +52,8 @@ class ReadingStamp extends ConsumerWidget {
     final spine = scheme.dark ? const Color(0xFFF8F0DD) : scheme.tx;
 
     final footStyle = AppTheme.monoCaption.copyWith(
-      fontSize: 9.5,
-      fontWeight: FontWeight.w700,
+      fontSize: 10,
+      fontWeight: FontWeight.w600,
       color: scheme.t2,
       letterSpacing: 0.4,
     );

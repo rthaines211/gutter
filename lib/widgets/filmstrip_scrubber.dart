@@ -169,7 +169,6 @@ class _FilmstripScrubberState extends State<FilmstripScrubber> {
               color: isCurrent ? widget.accent : context.scheme.hairStrong,
               width: isCurrent ? 2 : 0.5,
             ),
-            boxShadow: isCurrent ? [BoxShadow(color: widget.accent.withValues(alpha: 0.3), blurRadius: 8)] : null,
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(3),

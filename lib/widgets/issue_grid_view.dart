@@ -79,7 +79,7 @@ class IssueGridTile extends ConsumerWidget {
                               issue.number ?? '?',
                               style: TextStyle(
                                 fontSize: 18,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: context.scheme.t3,
                                 fontFamily: '.SF Mono',
                                 fontFamilyFallback: const ['JetBrains Mono', 'monospace'],
@@ -105,7 +105,7 @@ class IssueGridTile extends ConsumerWidget {
                           // stays light in every theme.
                           style: const TextStyle(
                             fontSize: 9,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             fontFamily: '.SF Mono',
                             fontFamilyFallback: ['JetBrains Mono', 'monospace'],
                             letterSpacing: 0.3,
@@ -177,10 +177,7 @@ class IssueGridTile extends ConsumerWidget {
                           child: FractionallySizedBox(
                             widthFactor: progress,
                             child: Container(
-                              decoration: BoxDecoration(
-                                color: accent,
-                                boxShadow: [BoxShadow(color: accent.withValues(alpha: 0.6), blurRadius: 4)],
-                              ),
+                              color: accent,
                             ),
                           ),
                         ),
