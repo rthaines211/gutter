@@ -118,6 +118,13 @@ void main() {
     expect(writers.firstWhere((f) => f.value == 'Tom King').count, 1);
   });
 
+  test('computeFacets: On iPad status counts only on-device series', () {
+    final pubs = computeFacets(
+        all, 'publisher', const LibraryFilter(status: 'on_device'),
+        onDevice: {'c'});
+    expect(pubs.map((f) => '${f.value}:${f.count}'), ['Image:1']);
+  });
+
   test('computeFacets: count-desc ordering, tie broken by value asc', () {
     // Add a fixture with genre 'Action' so Action=3, Sci-Fi=2 — distinct counts.
     final withExtra = [
