@@ -156,7 +156,13 @@ class _FilmstripScrubberState extends State<FilmstripScrubber> {
   Widget _buildThumb(int page, bool isCurrent) {
     final isChapterStart = widget.chapterPages.contains(page);
     return Center(
-      child: GestureDetector(
+      child: Semantics(
+        button: true,
+        selected: isCurrent,
+        label: 'Page ${page + 1}',
+        excludeSemantics: true,
+        onTap: () => widget.onPageSelected(page),
+        child: GestureDetector(
         key: ValueKey('filmstrip.thumb.$page'),
         onTap: () => widget.onPageSelected(page),
         child: AnimatedContainer(
@@ -199,6 +205,7 @@ class _FilmstripScrubberState extends State<FilmstripScrubber> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -276,6 +283,9 @@ class _FilmstripScrubberState extends State<FilmstripScrubber> {
                       value: _isDragging ? _dragValue : displayValue,
                       min: 0,
                       max: _maxValue,
+                      // VoiceOver reads the page, not a percentage.
+                      semanticFormatterCallback: (v) =>
+                          'Page ${v.round() + 1} of ${widget.totalPages}',
                       onChangeStart: (value) {
                         setState(() { _isDragging = true; _dragValue = value; _lastHapticPage = value.round(); });
                       },

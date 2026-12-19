@@ -463,7 +463,6 @@ class PageReaderState extends State<PageReader>
       widget.onPageChanged(page);
       widget.prefetcher?.onPageChanged(
         currentPage: page,
-        rtl: widget.rtl,
         context: context,
       );
       if (mounted) {
@@ -638,7 +637,6 @@ class PageReaderState extends State<PageReader>
         if (hasEndCard && index == widget.pageCount) return;
         widget.prefetcher?.onPageChanged(
           currentPage: index,
-          rtl: widget.rtl,
           context: context,
         );
       },
@@ -669,7 +667,6 @@ class PageReaderState extends State<PageReader>
             widget.onPageChanged(target);
             widget.prefetcher?.onPageChanged(
               currentPage: target,
-              rtl: widget.rtl,
               context: context,
             );
           } else if (!goBack &&
@@ -684,7 +681,6 @@ class PageReaderState extends State<PageReader>
             if (widget.endCardBuilder == null || target != widget.pageCount) {
               widget.prefetcher?.onPageChanged(
                 currentPage: target,
-                rtl: widget.rtl,
                 context: context,
               );
             }

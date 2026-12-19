@@ -9,18 +9,19 @@ void main() {
         pageUrlBuilder: (p) => 'http://test.com/page/$p',
       );
 
-      final range = prefetcher.prefetchRange(currentPage: 5, rtl: false);
+      final range = prefetcher.prefetchRange(currentPage: 5);
       expect(range, [6, 7, 8, 9, 10]); // default prefetchCount = 5
     });
 
-    test('calculates backward prefetch range in RTL mode', () {
+    test('prefetches ahead in reading order (RTL too: only the view flips)',
+        () {
       final prefetcher = PagePrefetcher(
         totalPages: 20,
         pageUrlBuilder: (p) => 'http://test.com/page/$p',
       );
 
-      final range = prefetcher.prefetchRange(currentPage: 10, rtl: true);
-      expect(range, [9, 8, 7, 6, 5]); // prefetches lower pages
+      final range = prefetcher.prefetchRange(currentPage: 10);
+      expect(range, [11, 12, 13, 14, 15]);
     });
 
     test('clamps range to valid page bounds', () {
@@ -29,7 +30,7 @@ void main() {
         pageUrlBuilder: (p) => 'http://test.com/page/$p',
       );
 
-      final range = prefetcher.prefetchRange(currentPage: 3, rtl: false);
+      final range = prefetcher.prefetchRange(currentPage: 3);
       expect(range, [4]); // only 1 page left, not 3
     });
 
@@ -39,17 +40,7 @@ void main() {
         pageUrlBuilder: (p) => 'http://test.com/page/$p',
       );
 
-      final range = prefetcher.prefetchRange(currentPage: 4, rtl: false);
-      expect(range, isEmpty);
-    });
-
-    test('returns empty range on first page in RTL', () {
-      final prefetcher = PagePrefetcher(
-        totalPages: 5,
-        pageUrlBuilder: (p) => 'http://test.com/page/$p',
-      );
-
-      final range = prefetcher.prefetchRange(currentPage: 0, rtl: true);
+      final range = prefetcher.prefetchRange(currentPage: 4);
       expect(range, isEmpty);
     });
 
@@ -64,7 +55,7 @@ void main() {
       prefetcher.onPageChangedForTest();
       prefetcher.onPageChangedForTest();
 
-      final range = prefetcher.prefetchRange(currentPage: 5, rtl: false);
+      final range = prefetcher.prefetchRange(currentPage: 5);
       expect(range.length, 8);
     });
 
@@ -78,11 +69,11 @@ void main() {
       prefetcher.onPageChangedForTest();
       prefetcher.onPageChangedForTest();
 
-      expect(prefetcher.prefetchRange(currentPage: 5, rtl: false).length, 8);
+      expect(prefetcher.prefetchRange(currentPage: 5).length, 8);
 
       await Future.delayed(const Duration(seconds: 5));
 
-      expect(prefetcher.prefetchRange(currentPage: 5, rtl: false).length, 5);
+      expect(prefetcher.prefetchRange(currentPage: 5).length, 5);
 
       prefetcher.dispose();
     });
@@ -98,12 +89,12 @@ void main() {
       prefetcher.onPageChangedForTest();
       prefetcher.onPageChangedForTest();
       prefetcher.onPageChangedForTest();
-      expect(prefetcher.prefetchRange(currentPage: 5, rtl: false).length, 8);
+      expect(prefetcher.prefetchRange(currentPage: 5).length, 8);
 
       // onPageJump should reset — we can't call it without BuildContext,
       // but we can test onPageJumpForTest
       prefetcher.onPageJumpForTest();
-      expect(prefetcher.prefetchRange(currentPage: 5, rtl: false).length, 5);
+      expect(prefetcher.prefetchRange(currentPage: 5).length, 5);
     });
   });
 }
