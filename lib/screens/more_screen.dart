@@ -133,7 +133,8 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                   iconColor: accent,
                   label: 'Downloads',
                   sub: 'Offline reading',
-                  value: '$totalDownloads series',
+                  // One DownloadItem per comic, not per series.
+                  value: '$totalDownloads issue${totalDownloads == 1 ? '' : 's'}',
                   onTap: () => _push(context, const DownloadsScreen(), '/downloads'),
                 ),
                 _MoreRow(

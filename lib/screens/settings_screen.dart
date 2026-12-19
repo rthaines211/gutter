@@ -129,9 +129,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: ListView(
               padding: const EdgeInsets.only(bottom: 120),
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 4, 20, 20),
-                  child: Text('Settings', style: AppTheme.titleLarge),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                  child: Row(
+                    children: [
+                      // Pushed from More on phone; a rail tab on iPad has
+                      // nothing to go back to.
+                      if (Navigator.canPop(context))
+                        IconButton(
+                          tooltip: 'Back',
+                          onPressed: () => Navigator.pop(context),
+                          padding: EdgeInsets.zero,
+                          alignment: Alignment.centerLeft,
+                          constraints: const BoxConstraints(
+                              minWidth: 44, minHeight: 44),
+                          icon: Icon(Icons.arrow_back_ios_rounded,
+                              size: 20, color: context.scheme.t2),
+                        ),
+                      const Expanded(
+                        child: Text('Settings', style: AppTheme.titleLarge),
+                      ),
+                    ],
+                  ),
                 ),
 
                 // Appearance
@@ -561,7 +580,11 @@ class _AccentRow extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: AppTheme.accentPresets.entries.map((e) {
               final isActive = e.key == currentPreset;
-              return GestureDetector(
+              return Semantics(
+                button: true,
+                selected: isActive,
+                label: '${e.key.replaceAll('-', ' ')} accent',
+                child: GestureDetector(
                 onTap: () {
                   HapticFeedback.selectionClick();
                   onSelect(e.key);
@@ -576,6 +599,7 @@ class _AccentRow extends StatelessWidget {
                         ? [BoxShadow(color: e.value.withValues(alpha: 0.4), blurRadius: 6)]
                         : null,
                   ),
+                ),
                 ),
               );
             }).toList(),
