@@ -49,6 +49,7 @@ import '../widgets/bedtime_card.dart';
 import '../providers/cache_providers.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/download_provider.dart';
+import '../services/opds_client.dart' show isOpdsFileComic;
 import '../services/download_manager.dart';
 import '../providers/mirror_provider.dart';
 import '../providers/source_provider.dart';
@@ -145,6 +146,10 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   Color get accent => ref.watch(accentProvider).value ?? AppTheme.accent;
 
   bool _showToolbar = false;
+
+  /// A download-only comic's pages are looked for again once its file is
+  /// here (the first look, at open, finds nothing yet).
+  bool _relookedForPages = false;
   // Rightward travel of a drag that began on the left-edge exit strip.
   double _edgeDrag = 0;
   // Curl mode's drag layer: what this drag does, set on its first move.
@@ -510,6 +515,10 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
           currentPage: _lastReaderStateCapture?.currentPage ?? 0,
         )) {
       _downloadManagerCapture?.delete(_comicId, _sourceIdCapture);
+    }
+    // A copy got only to read this (a catalog that serves whole files).
+    if (isOpdsFileComic(_comicId)) {
+      _downloadManagerCapture?.discardTemporary(_comicId, _sourceIdCapture);
     }
 
     final currentPage = _lastReaderStateCapture?.currentPage ?? widget.initialPage;
@@ -2315,9 +2324,20 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     // not unmount the PageView, or the remount lands on the provider's page.
     if ((settingsAsync.isLoading && !settingsAsync.hasValue) ||
         (readerAsync.isLoading && !readerAsync.hasValue)) {
+      final fetching = isOpdsFileComic(_comicId) && _localPagesPath == null;
+      if (fetching) CoverReveal.of(context)?.ready();
       return Scaffold(
         backgroundColor: Colors.black,
-        body: const Center(child: CircularProgressIndicator()),
+        body: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const CircularProgressIndicator(),
+            if (fetching) ...[
+              const SizedBox(height: 16),
+              const Text('Downloading this comic…',
+                  style: TextStyle(color: Colors.white70, fontSize: 16)),
+            ],
+          ]),
+        ),
       );
     }
     // Scroll mode has no first-page signal; its own placeholders show.
@@ -2331,11 +2351,23 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       body: readerAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         // Store users get plain words; personal builds keep the raw error.
-        error: (e, _) => _deadEnd(context, isStore
+        error: (e, _) => _deadEnd(context, e is ReaderOpenException
+            ? e.message
+            : isStore
             ? 'Couldn\'t open this comic. Check your connection and try again.'
             : 'Couldn\'t open this comic.\n$e'),
         data: (readerState) {
           final pageCount = readerState.info?.pageCount ?? 0;
+          // Its file just landed: read the pages from it, never the network.
+          if (pageCount > 0 &&
+              _localPagesPath == null &&
+              isOpdsFileComic(_comicId)) {
+            if (!_relookedForPages) {
+              _relookedForPages = true;
+              _checkLocalDownload();
+            }
+            return const Center(child: CircularProgressIndicator());
+          }
           if (pageCount == 0) {
             return _deadEnd(
                 context,

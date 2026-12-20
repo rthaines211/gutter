@@ -7,7 +7,11 @@ import '../models/comic_info.dart';
 import '../models/bookmark.dart';
 import '../models/chapter.dart';
 import '../models/series.dart';
+import '../config/source_urls.dart';
+import '../models/server_source.dart';
 import '../services/download_manager.dart';
+import '../services/opds_client.dart' show isOpdsFileComic;
+import 'download_provider.dart' show downloadManagerProvider;
 import '../services/api_client.dart';
 import '../services/app_logger.dart';
 import 'providers.dart';
@@ -161,9 +165,38 @@ class ReaderNotifier extends AsyncNotifier<ReaderState> {
       }
     });
 
+    // A catalog that serves whole files, not pages (Calibre-Web,
+    // BookOrbit): get the file first, then read it from the device like a
+    // download. Free, unlike a download: it's the only way to read these,
+    // and the copy goes when the reader closes (DownloadManager).
+    final source = isOpdsFileComic(comicId) ? ref.read(activeSourceProvider) : null;
+    final fileComic = source?.type == SourceType.opds;
+    final manager = fileComic ? ref.read(downloadManagerProvider) : null;
+    if (source != null && manager != null && isOnline) {
+      try {
+        await manager.fetchToRead(
+          comicId: comicId,
+          sourceId: source.id,
+          seriesId: await _mirrorDb.seriesIdForComic(comicId) ?? '',
+          seriesName: '',
+          comicName: comicPath,
+          comicUrl: source.comicDownload(comicId),
+          headers: {'X-Device-ID': ref.read(serverConfigProvider).deviceId},
+        );
+      } catch (e) {
+        AppLogger.instance.reader(
+          level: LogLevel.warn,
+          message: 'comic file download failed',
+          context: {'comicId': comicId, 'error': e.toString()},
+        );
+        throw ReaderOpenException(
+            'Couldn\'t download this comic. ${e.toString().replaceFirst('Exception: ', '')}');
+      }
+    }
+
     ComicInfo? info;
     String? infoSource;
-    if (isOnline) {
+    if (isOnline && !fileComic) {
       try {
         info = await _client.getComicInfo(comicId)
             .timeout(const Duration(seconds: 5));
@@ -200,7 +233,9 @@ class ReaderNotifier extends AsyncNotifier<ReaderState> {
     }
 
     if (info == null) {
-      final docsDir = ref.read(docsDirProvider).value;
+      final docsDir = ref.read(docsDirProvider).value ??
+          // Its file just landed: worth waiting for the path.
+          (fileComic ? await ref.read(docsDirProvider.future) : null);
       final sourceId = ref.read(activeSourceProvider).id;
       if (docsDir != null) {
         final comicDir = '$docsDir/downloads/$sourceId/$comicId';
@@ -486,6 +521,14 @@ class ReaderNotifier extends AsyncNotifier<ReaderState> {
   Future<void> saveProgressNow() => _saveProgress();
 }
 
+/// Why a comic couldn't be opened, in words for the reader's dead end.
+class ReaderOpenException implements Exception {
+  final String message;
+  const ReaderOpenException(this.message);
+  @override
+  String toString() => message;
+}
+
 final readerProvider = AsyncNotifierProvider.family
     .autoDispose<ReaderNotifier, ReaderState, ReaderKey>(
   (arg) => ReaderNotifier(
@@ -494,4 +537,9 @@ final readerProvider = AsyncNotifierProvider.family
     seriesIssues: arg.seriesIssues,
     currentIssueIndex: arg.currentIssueIndex,
   ),
+  // A comic file that failed to download isn't fetched again and again:
+  // the reader says why at once.
+  retry: (count, error) => error is ReaderOpenException
+      ? null
+      : ProviderContainer.defaultRetry(count, error),
 );
