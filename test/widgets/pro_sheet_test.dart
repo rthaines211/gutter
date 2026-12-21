@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:comic_reader_app/config/flavor.dart';
+import 'package:comic_reader_app/config/platform.dart';
 import 'package:comic_reader_app/providers/pro_provider.dart';
 import 'package:comic_reader_app/providers/providers.dart';
+import 'package:comic_reader_app/services/pro_feedback.dart';
 import 'package:comic_reader_app/widgets/guided_zoom_preview.dart';
 import 'package:comic_reader_app/widgets/pro_sheet.dart';
 
@@ -100,6 +103,71 @@ void main() {
     expect(find.byType(GuidedZoomPreview), findsOneWidget);
     await t.pump(const Duration(seconds: 2)); // steps to the next panel
     expect(t.takeException(), isNull);
+  });
+
+  group('Pro feedback link', () {
+    const channel = MethodChannel('app.comic_reader/open_url');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const label = 'What would make Pro worth it?';
+    setUp(() => isStore = true);
+    tearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      isAndroid = false;
+    });
+
+    test('the mail link has the address and an encoded subject', () {
+      expect(proFeedbackMailto,
+          'mailto:ryan@getgutter.app?subject=What%20would%20make%20SpinRack%20Pro%20worth%20it%3F');
+    });
+
+    testWidgets('opens a mail to the support address', (t) async {
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (c) async {
+        calls.add(c);
+        return true;
+      });
+      await pumpHost(t, (c, _) => showProSheet(c));
+      await t.tap(find.text('go'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text(label));
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+      expect(calls.single.method, 'open');
+      expect(calls.single.arguments, proFeedbackMailto);
+      expect(find.textContaining('No mail app'), findsNothing);
+    });
+
+    testWidgets('with no mail app, says the address', (t) async {
+      messenger.setMockMethodCallHandler(channel, (c) async => false);
+      await pumpHost(t, (c, _) => showProSheet(c));
+      await t.tap(find.text('go'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text(label));
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+      expect(
+          find.text('No mail app is set up. You can write to ryan@getgutter.app.'),
+          findsOneWidget);
+    });
+
+    testWidgets('not shown once Pro is unlocked', (t) async {
+      isStore = false; // personal = always Pro
+      await pumpHost(t, (c, _) => showProSheet(c));
+      await t.tap(find.text('go'));
+      await t.pumpAndSettle();
+      expect(find.text('Unlocked'), findsOneWidget);
+      expect(find.text(label), findsNothing);
+    });
+
+    testWidgets('not shown on Android (no open_url channel)', (t) async {
+      isAndroid = true;
+      await pumpHost(t, (c, _) => showProSheet(c));
+      await t.tap(find.text('go'));
+      await t.pumpAndSettle();
+      expect(find.text('Restore Purchases'), findsOneWidget);
+      expect(find.text(label), findsNothing);
+    });
   });
 
   group('free downloads', () {

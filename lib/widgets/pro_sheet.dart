@@ -10,6 +10,7 @@ import '../config/scheme.dart';
 import '../providers/accent_provider.dart';
 import '../providers/pro_provider.dart';
 import '../providers/providers.dart';
+import '../services/pro_feedback.dart';
 import '../services/review_prompt.dart';
 import 'guided_zoom_preview.dart';
 
@@ -143,6 +144,12 @@ class _ProSheetState extends ConsumerState<ProSheet> {
     _say(messenger, 'No purchase to restore.');
   }
 
+  Future<void> _feedback() async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (await sendProFeedback()) return;
+    _say(messenger, 'No mail app is set up. You can write to $proFeedbackAddress.');
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(proProvider, (_, pro) {
@@ -202,6 +209,13 @@ class _ProSheetState extends ConsumerState<ProSheet> {
               onPressed: _restore,
               child: const Text('Restore Purchases'),
             ),
+            // Asked of people who haven't bought: the app has no analytics.
+            if (showsProFeedback && !ref.watch(proProvider))
+              TextButton(
+                onPressed: _feedback,
+                style: TextButton.styleFrom(foregroundColor: context.scheme.t2),
+                child: const Text('What would make Pro worth it?'),
+              ),
           ],
         ),
       ),
