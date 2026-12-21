@@ -33,6 +33,6 @@ Una sola compra cubre todas las versiones futuras. Nunca una suscripción.
 PRIVACIDAD
 SpinRack no recopila nada. Sin cuentas, analíticas, anuncios ni rastreo. Solo se comunica con los servidores que agregas.
 
-SpinRack no vende cómics. Aparte del ejemplo gratis, necesitas tus propios archivos CBZ, o tu propio servidor Komga, Kavita, OPDS o Gutter. El servidor Gutter es gratuito y de código abierto: github.com/rthaines211/gutter-server
+SpinRack no vende cómics. Aparte del ejemplo gratis, necesitas tus propios archivos CBZ, o tu propio servidor Komga, Kavita, OPDS o Gutter. El servidor Gutter es gratuito y de código abierto: github.com/rthaines211/local-comic-server
 
 SpinRack se llamaba Gutter antes de la versión 1.0.9.

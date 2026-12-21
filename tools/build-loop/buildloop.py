@@ -18,7 +18,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import SimpleNamespace
 
-REPOS = {"gutter": "rthaines211/gutter", "gutter-server": "rthaines211/gutter-server"}
+REPOS = {"gutter": "rthaines211/spinrack", "gutter-server": "rthaines211/local-comic-server"}
 REPO_PATHS = {name: Path.home() / "Projects" / name for name in REPOS}
 
 HERE = Path(__file__).parent
