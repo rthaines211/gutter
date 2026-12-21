@@ -205,7 +205,12 @@ class StatsDashboard extends ConsumerWidget {
         if (allZeroes)
           _buildEmptyPlaceholder(context, 'Start reading to see your daily pattern')
         else
-          SizedBox(
+          // fl_chart paints with no semantics; give VoiceOver a summary.
+          Semantics(
+            label: 'Reading by hour chart. Most pages read at '
+                '${data.reduce((a, b) => b.pages > a.pages ? b : a).hour}:00.',
+            excludeSemantics: true,
+            child: SizedBox(
             height: 160,
             child: BarChart(
               BarChartData(
@@ -286,7 +291,7 @@ class StatsDashboard extends ConsumerWidget {
                 }),
               ),
             ),
-          ),
+          )),
       ],
     );
   }
@@ -396,6 +401,13 @@ class StatsDashboard extends ConsumerWidget {
     );
   }
 
+  static String _pagesPerDayLabel(List<DailyPages> data) {
+    final total = data.fold(0, (n, d) => n + d.pages);
+    final best = data.reduce((a, b) => b.pages > a.pages ? b : a);
+    return 'Pages per day chart, last ${data.length} days: $total pages. '
+        'Best day ${best.date}, ${best.pages} pages.';
+  }
+
   Widget _buildPagesPerDayChart(BuildContext context) {
     final allData = summary.pagesPerDay;
     final data = allData.length > 30
@@ -412,7 +424,10 @@ class StatsDashboard extends ConsumerWidget {
         if (allZeroes)
           _buildEmptyPlaceholder(context, 'Start reading to see your chart')
         else
-          SizedBox(
+          Semantics(
+            label: _pagesPerDayLabel(data),
+            excludeSemantics: true,
+            child: SizedBox(
             height: 200,
             child: BarChart(
               BarChartData(
@@ -504,7 +519,7 @@ class StatsDashboard extends ConsumerWidget {
                 }),
               ),
             ),
-          ),
+          )),
       ],
     );
   }

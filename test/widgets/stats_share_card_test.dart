@@ -9,6 +9,8 @@ import 'package:comic_reader_app/models/stats_summary.dart';
 import 'package:comic_reader_app/providers/providers.dart';
 import 'package:comic_reader_app/providers/stats_provider.dart';
 import 'package:comic_reader_app/screens/stats_screen.dart';
+import 'package:comic_reader_app/services/local_session_store.dart';
+import 'package:comic_reader_app/services/local_stats.dart';
 import 'package:comic_reader_app/widgets/stats_share_card.dart';
 
 StatsSummary _summary({int allTimePages = 4321}) => StatsSummary(
@@ -89,5 +91,18 @@ void main() {
     await _pumpScreen(t, _summary(allTimePages: 0));
     expect(find.text('Stats'), findsOneWidget);
     expect(find.byTooltip('Share your stats'), findsNothing);
+  });
+
+  testWidgets('charts have VoiceOver summaries', (t) async {
+    final now = DateTime(2026, 11, 5, 21);
+    await _pumpScreen(t, computeLocalStats([
+      LocalSession(comicId: 'c', seriesId: 's', startedAt: DateTime(2026, 11, 4, 20),
+          pagesRead: 12, durationS: 600),
+    ], const {}, now));
+    expect(find.bySemanticsLabel('Reading by hour chart. Most pages read at 20:00.'),
+        findsOneWidget);
+    expect(find.bySemanticsLabel(
+        'Pages per day chart, last 30 days: 12 pages. Best day 2026-11-04, 12 pages.'),
+        findsOneWidget);
   });
 }
