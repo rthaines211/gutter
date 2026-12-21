@@ -246,4 +246,21 @@ void main() {
     expect(jsonDecode(requests.single.body), {'username': 'u', 'password': 'pw'});
     expect(await client({'POST /api/Account/login': 401}).login('u', 'x'), isNull);
   });
+
+  test('login is null, not a throw, when the server is unreachable or not '
+      'Kavita', () async {
+    KavitaClient answering(Future<http.Response> Function() answer) =>
+        KavitaClient(
+            baseUrl: 'http://k',
+            deviceId: 'd',
+            httpClient: MockClient((_) => answer()));
+    expect(
+        await answering(() async => throw http.ClientException('refused'))
+            .login('u', 'pw'),
+        isNull);
+    expect(
+        await answering(() async => http.Response('<html></html>', 200))
+            .login('u', 'pw'),
+        isNull);
+  });
 }

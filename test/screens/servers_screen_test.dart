@@ -18,6 +18,7 @@ import 'package:comic_reader_app/providers/pro_provider.dart';
 import 'package:comic_reader_app/providers/providers.dart';
 import 'package:comic_reader_app/providers/server_actions.dart';
 import 'package:comic_reader_app/providers/source_provider.dart';
+import 'package:comic_reader_app/screens/onboarding_screen.dart';
 import 'package:comic_reader_app/screens/servers_screen.dart';
 import 'package:comic_reader_app/widgets/pro_sheet.dart';
 
@@ -110,6 +111,17 @@ void main() {
     expect(find.byType(ProSheet), findsOneWidget);
   });
 
+  testWidgets('store build without Pro, only the local source: the first '
+      'server is free', (t) async {
+    isStore = true;
+    addTearDown(() => isStore = false);
+    await _pump(t, [ServerSource.local(id: 'loc')]);
+    await t.tap(find.text('Add server'));
+    await t.pumpAndSettle();
+    expect(find.byType(ProSheet), findsNothing);
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+  });
+
   testWidgets('sign out with pending changes shows the dialog; Cancel keeps '
       'the server', (t) async {
     _queueFile('one')
@@ -160,6 +172,14 @@ void main() {
     await t.tap(find.text('Komga'));
     await t.pump();
     expect(c.read(activeSourceIdProvider), 'two');
+    // VoiceOver hears which one is active, not just a check mark.
+    final activeIcon = find.byWidgetPredicate(
+        (w) => w is Icon && w.semanticLabel == 'Active');
+    expect(activeIcon, findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.widgetWithText(ListTile, 'Komga'), matching: activeIcon),
+        findsOneWidget);
   });
 
   group('local source', () {
