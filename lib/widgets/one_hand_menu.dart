@@ -250,7 +250,7 @@ class _OneHandMenuState extends State<OneHandMenu> {
               '${page + 1}',
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: current ? FontWeight.w700 : FontWeight.w500,
+                fontWeight: current ? FontWeight.w600 : FontWeight.w500,
                 color: current ? widget.accent : context.scheme.t2,
               ),
             ),

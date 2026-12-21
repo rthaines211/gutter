@@ -712,6 +712,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final offline = !ref.watch(connectivityProvider);
     final perSeries = ref.watch(onDeviceProvider).perSeries;
     int? onDevice(String id) => offline ? (perSeries[id] ?? 0) : null;
+    final showNewBadge = Series.newBadgesUseful(seriesList);
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
       sliver: SliverGrid(
@@ -725,6 +726,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 localCoverPath:
                     coversDir == null ? null : p.join(coversDir, '${series.id}.jpg'),
                 onDevice: onDevice(series.id),
+                showNewBadge: showNewBadge,
                 onTap: () {
                   if (tablet) {
                     _selectSeries(series.id);
@@ -771,6 +773,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final perSeries = ref.watch(onDeviceProvider).perSeries;
     int? onDevice(String id) => offline ? (perSeries[id] ?? 0) : null;
     final density = ref.watch(gridDensityProvider);
+    final showNewBadge = Series.newBadgesUseful(seriesList);
     final groups = sections ?? sectionize(seriesList);
     _lastSections = groups;
     _lastColumns = columns;
@@ -808,6 +811,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   localCoverPath:
                       coversDir == null ? null : p.join(coversDir, '${series.id}.jpg'),
                   onDevice: onDevice(series.id),
+                  showNewBadge: showNewBadge,
                   onTap: () {
                     if (tablet) {
                       _selectSeries(series.id);
@@ -840,6 +844,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   /// Series list sliver (phone only).
   Widget _buildSeriesList(List<Series> seriesList, String serverUrl) {
+    final showNewBadge = Series.newBadgesUseful(seriesList);
     return SliverPadding(
       padding: const EdgeInsets.only(bottom: 120),
       sliver: SliverList(
@@ -849,6 +854,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             return SeriesListTile(
               series: series,
               serverUrl: serverUrl,
+              showNewBadge: showNewBadge,
               onTap: () {
                 Navigator.push(
                   context,

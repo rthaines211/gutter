@@ -56,7 +56,7 @@ class StatsStrip extends StatelessWidget {
                       Text('$streak',
                           style: const TextStyle(
                             fontSize: 20,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             letterSpacing: -0.5,
                           )),
                       Text(streak == 1 ? ' day streak' : ' day streak',

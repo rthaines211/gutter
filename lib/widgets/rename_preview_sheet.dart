@@ -171,7 +171,7 @@ class _RenamePreviewSheetState extends ConsumerState<RenamePreviewSheet> {
                         child: Text(
                           'Apply $changedCount ${changedCount == 1 ? 'rename' : 'renames'}',
                           style: const TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 15),
+                              fontWeight: FontWeight.w600, fontSize: 15),
                         ),
                       ),
               ),
@@ -257,7 +257,7 @@ class _RenamePreviewSheetState extends ConsumerState<RenamePreviewSheet> {
                 style: TextStyle(
                     color: errorColor,
                     fontSize: 11,
-                    fontWeight: FontWeight.w700),
+                    fontWeight: FontWeight.w600),
               ),
             ),
           ],

@@ -406,7 +406,7 @@ class _Spotlight extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isReading ? "YOU'RE READING" : 'MOST READ',
+                  isReading ? "You're reading" : 'Most read',
                   style: context.sectionHeader,
                 ),
                 const SizedBox(height: 6),

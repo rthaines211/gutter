@@ -86,11 +86,11 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
             SliverToBoxAdapter(child: _header(context)),
             SliverToBoxAdapter(child: _autoDeleteRow(context)),
             if (state.queue.isNotEmpty) ...[
-              _label(context, 'DOWNLOADING · ${state.queue.length}'),
+              _label(context, 'Downloading · ${state.queue.length}'),
               SliverToBoxAdapter(child: _activeCard(context, state.queue)),
             ],
             if (failed.isNotEmpty) ...[
-              _label(context, 'FAILED', trailing: _textButton(
+              _label(context, 'Failed', trailing: _textButton(
                   'Clear', context.scheme.t3,
                   () => ref.read(downloadManagerProvider)?.clearFailed())),
               SliverList.list(
@@ -197,8 +197,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                   style: TextStyle(
                     color: context.scheme.t3,
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
+                    fontWeight: FontWeight.w600,
                   )),
             ),
             ?trailing,
@@ -400,15 +399,14 @@ class _SeriesSection extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${name.toUpperCase()} · ${items.length} '
-                  '${items.length == 1 ? 'ISSUE' : 'ISSUES'} · ${_formatBytes(size)}',
+                  '$name · ${items.length} '
+                  '${items.length == 1 ? 'issue' : 'issues'} · ${_formatBytes(size)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: context.scheme.t3,
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),

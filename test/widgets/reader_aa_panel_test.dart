@@ -8,7 +8,7 @@ import 'package:comic_reader_app/models/reader_settings.dart';
 import 'package:comic_reader_app/providers/pro_provider.dart';
 import 'package:comic_reader_app/providers/providers.dart' show isCustomSourceProvider, sharedPrefsProvider;
 import 'package:comic_reader_app/widgets/reader_aa_panel.dart';
-import 'package:comic_reader_app/widgets/reader_settings_form.dart' show SettingsToggleRow;
+import 'package:comic_reader_app/widgets/reader_settings_form.dart' show SettingsSegRow, SettingsToggleRow;
 
 import '../providers/pro_provider_test.dart' show FakeProStore;
 
@@ -252,7 +252,8 @@ void main() {
     await t.tap(find.text('More reader settings'));
     await t.pump();
     await t.scrollUntilVisible(find.text('Page turn'), 200);
-    expect(find.text('Tap zones'), findsOneWidget);
+    // The Tap zones row, not the "Tap zones" group header below it.
+    expect(find.widgetWithText(SettingsSegRow, 'Tap zones'), findsOneWidget);
     expect(find.text('Keep screen on'), findsOneWidget);
     expect(find.text('Starting time'), findsNothing);
     expect(find.text('Bedtime reminder'), findsNothing);

@@ -223,7 +223,7 @@ class _DesktopSeriesDetailState extends ConsumerState<DesktopSeriesDetail> {
                   children: [
                     Text(d.name,
                         style: TextStyle(
-                            fontSize: 26, fontWeight: FontWeight.w700, color: s.tx)),
+                            fontSize: 26, fontWeight: FontWeight.w600, color: s.tx)),
                     if (meta.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Text(meta, style: TextStyle(fontSize: 14, color: s.t2)),
@@ -297,7 +297,7 @@ class _DesktopSeriesDetailState extends ConsumerState<DesktopSeriesDetail> {
                 ),
                 child: Text(t == SeriesDetailTab.issues ? 'Issues' : 'Files',
                     style: TextStyle(
-                        fontWeight: _tab == t ? FontWeight.w700 : FontWeight.w500)),
+                        fontWeight: _tab == t ? FontWeight.w600 : FontWeight.w500)),
               ),
           ]),
         ),

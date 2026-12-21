@@ -24,15 +24,7 @@ class ProgressRing extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: ringColor.withValues(alpha: 0.25),
-            blurRadius: 8,
-          ),
-        ],
-      ),
+      decoration: const BoxDecoration(shape: BoxShape.circle),
       child: TweenAnimationBuilder<double>(
         tween: Tween(end: value.clamp(0.0, 1.0)),
         duration: const Duration(milliseconds: 600),

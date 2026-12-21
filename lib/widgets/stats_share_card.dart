@@ -44,7 +44,7 @@ class StatsShareCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('MY WEEK IN COMICS',
+                Text('My week in comics',
                     style: AppTheme.sectionHeader.copyWith(color: accent)),
                 const Spacer(),
                 FittedBox(
@@ -52,7 +52,7 @@ class StatsShareCard extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text('${summary.thisWeek.pagesRead}',
                       style: const TextStyle(
-                          fontSize: 104, fontWeight: FontWeight.w800, letterSpacing: -4, height: 1)),
+                          fontSize: 104, fontWeight: FontWeight.w600, letterSpacing: -4, height: 1)),
                 ),
                 Text('pages this week',
                     style: AppTheme.titleMedium.copyWith(color: s.t2)),
@@ -105,7 +105,7 @@ class StatsShareCard extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(value,
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, letterSpacing: -0.5)),
               ),
               const SizedBox(height: 2),
               FittedBox(

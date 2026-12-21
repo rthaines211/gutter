@@ -17,7 +17,7 @@ void main() {
   testWidgets('shows the day count and label', (t) async {
     await _pump(t, 6);
     expect(find.text('6'), findsOneWidget);
-    expect(find.textContaining('DAY STREAK'), findsOneWidget);
+    expect(find.textContaining('day streak'), findsOneWidget);
   });
 
   testWidgets('renders nothing at zero', (t) async {
@@ -27,7 +27,7 @@ void main() {
 
   testWidgets('singular label at one day', (t) async {
     await _pump(t, 1);
-    expect(find.textContaining('DAY STREAK'), findsOneWidget);
+    expect(find.textContaining('day streak'), findsOneWidget);
     expect(find.textContaining('DAYS'), findsNothing);
   });
 }

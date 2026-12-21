@@ -39,12 +39,6 @@ class ProgressBar extends StatelessWidget {
                   colors: [fillColor, fillColor.withValues(alpha: 0.73)],
                 ),
                 borderRadius: BorderRadius.circular(AppTheme.pill),
-                boxShadow: [
-                  BoxShadow(
-                    color: fillColor.withValues(alpha: 0.4),
-                    blurRadius: 8,
-                  ),
-                ],
               ),
             ),
           );

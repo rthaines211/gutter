@@ -373,7 +373,7 @@ class _Controls extends StatelessWidget {
             child: Text('+15 min',
                 style: TextStyle(
                     fontSize: 18,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: onAccent)),
           ),
         ),
@@ -460,7 +460,7 @@ class _SideButton extends StatelessWidget {
               Text(label,
                   style: TextStyle(
                       fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: scheme.tx)),
             ],
           ),

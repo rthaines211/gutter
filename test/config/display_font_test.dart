@@ -15,12 +15,12 @@ void main() {
     expect(s.fontWeight, FontWeight.w400);
   });
 
-  test('other styles keep the body face at weight 800', () {
+  test('other styles keep the body face at weight 600', () {
     for (final style in [ComicStyle.off, ComicStyle.inkHalftone]) {
       final t = ComicTokens.of(style, Scheme.sepiaPaper, _accent);
       final s = AppTheme.displayTextStyle(t);
       expect(s.fontFamily, isNot('Bangers'));
-      expect(s.fontWeight, FontWeight.w800);
+      expect(s.fontWeight, FontWeight.w600);
     }
   });
 
