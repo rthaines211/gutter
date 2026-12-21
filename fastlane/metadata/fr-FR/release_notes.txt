@@ -1,5 +1,13 @@
-Gutter devient SpinRack, avec une nouvelle icône. C'est la même app : votre bibliothèque, votre progression, vos téléchargements et Pro sont conservés.
+Nouveau : la page qui se courbe. La page se plie sous votre doigt quand vous la tournez, avec un son en option. Dans le lecteur, ouvrez Aa > More reader settings > Page turn et choisissez Curl. Cela fait partie de SpinRack Pro, et c'est gratuit dans votre premier comic où vous l'activez.
 
-Nouveau : la lecture à une main. Dans le lecteur, ouvrez Aa > More, réglez Tap zones sur Thumb et choisissez votre main. Un appui long sur la page affiche Back, Panels, Pages et Settings sous votre pouce.
+Le zoom guidé sur les doubles pages s'arrête aussi au milieu, pour voir le dessin qui passe par la pliure.
 
-L'écran de démarrage montre maintenant les couvertures de votre bibliothèque.
+Corrections et finitions :
+• Lecture de droite à gauche : les touches et les boutons de volume tournent dans le bon sens, et les pages suivantes se chargent à l'avance
+• Marquer une série entière comme lue ou non lue fonctionne hors ligne et avec tous les types de serveur
+• Supprimez une file de lecture en la faisant glisser vers la gauche
+• Les statistiques comptent les numéros terminés avec Komga, Kavita et OPDS, et les séries de jours survivent au changement d'heure
+• Ajouter votre premier serveur après un import de comics ne demande plus Pro
+• La connexion à Kavita ne reste plus bloquée
+• De meilleures étiquettes VoiceOver dans la bibliothèque, le lecteur et les statistiques
+• Des libellés et une typographie plus sobres partout
