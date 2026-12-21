@@ -10,7 +10,7 @@ LECTURE
 • Mode page ou défilement vertical
 • De gauche à droite, ou de droite à gauche pour les mangas
 • Ajustement à l'écran, à la largeur ou à la hauteur
-• Changement de page par glissement, en fondu ou instantané
+• Changement de page par glissement, page qui se courbe, en fondu ou instantané
 • Choix de la disposition des zones tactiles, du fond de page et de la luminosité
 • Changement de page avec les boutons de volume, en option
 • Minuteur de mise en veille pour lire au lit
@@ -27,6 +27,7 @@ SpinRack Pro
 Un seul achat couvre toutes les versions futures. Jamais d'abonnement.
 • Zoom guidé : parcourez une page case par case, ainsi que les doubles pages. Les cases sont détectées sur votre appareil, donc cela fonctionne aussi avec Komga et Kavita. Votre premier comic s'ouvre avec le zoom guidé activé. Il est gratuit dans vos 3 premiers comics, doubles pages comprises
 • Téléchargements hors ligne : emportez les numéros de votre serveur avec vous. Vos 3 premiers téléchargements sont gratuits
+• Page qui se courbe : la page se plie sous votre doigt quand vous la tournez, avec un son en option. Gratuit dans votre premier comic où vous l'activez
 • Plus d'un serveur
 • Statistiques de lecture : pages par jour, séries de jours consécutifs et plus encore, avec une carte à partager. La carte montre vos chiffres, jamais ce que vous lisez
 

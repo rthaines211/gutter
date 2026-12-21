@@ -435,7 +435,6 @@ class PageReaderState extends State<PageReader>
       if (widget.endCardBuilder == null || c.to != widget.pageCount) {
         widget.prefetcher?.onPageChanged(
           currentPage: c.to,
-          rtl: widget.rtl,
           context: context,
         );
       }

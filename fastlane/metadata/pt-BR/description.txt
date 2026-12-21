@@ -10,7 +10,7 @@ LEITURA
 • Modo página ou rolagem vertical
 • Da esquerda para a direita, ou da direita para a esquerda para mangá
 • Ajuste à tela, à largura ou à altura
-• Virada de página deslizante, com esmaecimento ou instantânea
+• Virada de página deslizante, com a página se curvando, com esmaecimento ou instantânea
 • Opções de layout das zonas de toque, fundo da página e brilho
 • Virada de página opcional com os botões de volume
 • Timer de sono para ler na cama
@@ -27,6 +27,7 @@ SpinRack Pro
 Uma compra cobre todas as versões futuras. Nunca uma assinatura.
 • Zoom guiado: percorra a página quadro a quadro, e também as páginas duplas. Os quadros são detectados no seu aparelho, então funciona também com Komga e Kavita. Seu primeiro quadrinho abre com o zoom guiado ativado. É grátis nos seus 3 primeiros quadrinhos, páginas duplas incluídas
 • Downloads offline: leve com você as edições do seu servidor. Seus 3 primeiros downloads são grátis
+• Página que se curva: a página se dobra sob o seu dedo quando você vira, com som opcional. Grátis no primeiro quadrinho em que você ativar
 • Mais de um servidor
 • Estatísticas de leitura: páginas por dia, sequências de dias e mais, com um cartão para compartilhar. O cartão mostra seus números, nunca o que você lê
 
