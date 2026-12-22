@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app.dart' show navigatorKey;
+import '../config/flavor.dart';
 import '../providers/library_provider.dart';
 import '../providers/mac_server_provider.dart';
 import '../providers/navigation_provider.dart';
@@ -38,7 +39,7 @@ const _goItems = [
   (dest: NavDestination.queues, label: 'Queues', key: LogicalKeyboardKey.digit6),
 ];
 
-/// The Mac menu bar: SpinRack, File, Edit, View, Go, Window.
+/// The Mac menu bar: LCS (the app menu), File, Edit, View, Go, Window.
 List<PlatformMenuItem> macMenus(MacMenuActions a) {
   List<PlatformMenuItem> provided(List<PlatformProvidedMenuItemType> types) => [
         for (final t in types)
@@ -48,7 +49,7 @@ List<PlatformMenuItem> macMenus(MacMenuActions a) {
       members.isEmpty ? const [] : [PlatformMenuItemGroup(members: members)];
 
   return [
-    PlatformMenu(label: 'SpinRack', menus: [
+    PlatformMenu(label: appName, menus: [
       ...group(provided([PlatformProvidedMenuItemType.about])),
       PlatformMenuItemGroup(members: [
         PlatformMenuItem(

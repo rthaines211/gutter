@@ -16,6 +16,7 @@ import 'screens/onboarding_screen.dart';
 import 'services/breadcrumb_route_observer.dart';
 import 'widgets/app_shell.dart';
 import 'widgets/connectivity_overlay.dart';
+import 'widgets/reduce_motion.dart';
 import 'widgets/spinrack_splash.dart';
 
 /// Lets code outside the widget tree (notification taps) push routes.
@@ -34,7 +35,7 @@ class ComicReaderApp extends ConsumerWidget {
     return MaterialApp(
       navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
-      title: appName,
+      title: isMac ? macAppFullName : appName,
       theme: AppTheme.themeData(scheme),
       navigatorObservers: [
         // The Navigator reports its initial route while it is first built
@@ -52,7 +53,7 @@ class ComicReaderApp extends ConsumerWidget {
         final splash = SpinRackSplash(child: child ?? const SizedBox.shrink());
         final app = needsServer ? splash : ConnectivityOverlay(child: splash);
         // Above the Navigator, so the menus and ⌘F work on every route.
-        return isMac ? MacMenus(child: app) : app;
+        return ReduceMotion(child: isMac ? MacMenus(child: app) : app);
       },
       // Saving a URL in onboarding rebuilds this into the shell.
       home: switch (isMac ? ref.watch(macFirstRunProvider) : false) {

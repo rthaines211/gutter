@@ -84,7 +84,7 @@ class LibraryIndexRail extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 9,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     fontFamily: '.SF Mono',
                     fontFamilyFallback: const ['JetBrains Mono', 'monospace'],
                     color: present ? accent : scheme.t4,

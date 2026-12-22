@@ -33,7 +33,16 @@ class QueueDetailScreen extends ConsumerWidget {
         title: Text(queue?.name ?? 'Queue'),
       ),
       body: queue == null
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(
+              // Loaded (or failed) with no such queue: it was deleted, here
+              // or on another device. Don't spin forever.
+              child: queuesAsync.isLoading
+                  ? const CircularProgressIndicator()
+                  : Text(
+                      'This queue was deleted',
+                      style: TextStyle(color: context.scheme.t2),
+                    ),
+            )
           : queue.seriesIds.isEmpty
           ? Center(
               child: Text(

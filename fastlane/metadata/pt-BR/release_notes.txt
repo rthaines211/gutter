@@ -1,5 +1,15 @@
-O Gutter agora se chama SpinRack e tem um ícone novo. É o mesmo app: sua biblioteca, seu progresso, seus downloads e o Pro continuam com você.
+Novo: página que se curva. A página se dobra sob o seu dedo quando você vira, com som opcional. No leitor, abra Aa > More reader settings > Page turn e escolha Curl. Faz parte do SpinRack Pro, e é grátis no primeiro quadrinho em que você ativar.
 
-Novo: leitura com uma mão. No leitor, abra Aa > More, ajuste Tap zones para Thumb e escolha sua mão. Toque e segure a página para ver Back, Panels, Pages e Settings sob o seu polegar.
+Novo: leia os quadrinhos CBZ da sua biblioteca BookOrbit ou Calibre-Web. Adicione-a como servidor OPDS só com o endereço. O SpinRack baixa cada quadrinho quando você o abre, de graça.
 
-A tela de abertura agora mostra capas da sua própria biblioteca.
+O zoom guiado em páginas duplas agora também para no meio, para você ver a arte que passa pela dobra.
+
+Correções e acabamento:
+• Leitura da direita para a esquerda: toques e botões de volume viram a página no sentido certo, e as próximas páginas carregam antes
+• Marcar uma série inteira como lida ou não lida funciona offline e com todos os tipos de servidor
+• Apague uma fila de leitura deslizando-a para a esquerda
+• As estatísticas contam as edições terminadas com Komga, Kavita e OPDS, e as sequências de dias resistem à mudança de horário
+• Adicionar o primeiro servidor depois de importar quadrinhos não pede mais o Pro
+• O login no Kavita não trava mais
+• Rótulos do VoiceOver melhores na biblioteca, no leitor e nas estatísticas
+• Rótulos e tipografia mais discretos em todo o app

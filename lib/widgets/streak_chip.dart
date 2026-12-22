@@ -39,10 +39,10 @@ class StreakChip extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             '$days',
-            style: AppTheme.monoLabel.copyWith(fontWeight: FontWeight.w700),
+            style: AppTheme.monoLabel.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(width: 4),
-          const Text('DAY STREAK', style: AppTheme.monoCaption),
+          const Text('day streak', style: AppTheme.monoCaption),
         ],
       ),
     );

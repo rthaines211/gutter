@@ -126,7 +126,7 @@ store-ipa: check unlock
 	$(store_flavor)
 	flutter build ipa --release
 
-## The Mac app (build/macos/Build/Products/<config>/SpinRack.app). Signed
+## The Mac app, LCS (build/macos/Build/Products/<config>/LCS.app). Signed
 ## locally; nothing is installed.
 mac:
 	flutter build macos --release

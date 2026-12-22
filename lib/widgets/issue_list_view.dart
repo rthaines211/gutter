@@ -165,7 +165,7 @@ class IssueListRow extends ConsumerWidget {
                             issue.number ?? '?',
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               color: context.scheme.t2,
                               fontFamily: '.SF Mono',
                               fontFamilyFallback: const ['JetBrains Mono', 'monospace'],
@@ -186,7 +186,7 @@ class IssueListRow extends ConsumerWidget {
                   Text(
                     issue.enrichedDisplayTitle ?? issue.name,
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: isCompleted ? context.scheme.t2 : context.scheme.tx,
                     ),

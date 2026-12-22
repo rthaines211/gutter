@@ -7,6 +7,7 @@ import '../config/scheme.dart';
 import '../models/download_item.dart';
 import '../providers/download_provider.dart';
 import '../services/download_manager.dart';
+import 'icon_swap.dart';
 
 class DownloadButton extends ConsumerWidget {
   final String comicId;
@@ -74,7 +75,14 @@ class DownloadButton extends ConsumerWidget {
       child: SizedBox(
         width: 44,
         height: 44,
-        child: Center(child: icon),
+        child: Center(
+          // A fresh swap once the state has loaded, so a list of downloaded
+          // issues doesn't animate on its first paint.
+          child: IconSwap(
+            key: ValueKey(stateAsync.hasValue),
+            child: KeyedSubtree(key: ValueKey(item?.status), child: icon),
+          ),
+        ),
       ),
     );
   }

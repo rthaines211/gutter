@@ -18,7 +18,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import SimpleNamespace
 
-REPOS = {"gutter": "rthaines211/gutter", "gutter-server": "rthaines211/gutter-server"}
+REPOS = {"gutter": "rthaines211/spinrack", "gutter-server": "rthaines211/local-comic-server"}
 REPO_PATHS = {name: Path.home() / "Projects" / name for name in REPOS}
 
 HERE = Path(__file__).parent
@@ -539,7 +539,7 @@ def _run(state, e, step, deps):
 def _start(state, entries, deps):
     left = [e for e in entries if e.id not in state["done"]]
     if not left:
-        deps.notify("SpinRack v1 roadmap complete")
+        deps.notify("LCS for Mac v1 roadmap complete")
         raise _Stop(0)
     e = left[0]
     if not deps.requires_met(e.requires):

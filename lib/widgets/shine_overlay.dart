@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 /// Place inside a Stack with the parent content. The parent must
 /// have `clipBehavior: Clip.hardEdge` or be wrapped in ClipRRect.
 ///
-/// Matches the v2 design `v2-shine` animation: 3s infinite sweep.
+/// Sweeps once when it appears, then stays still: a loop that never stops
+/// pulls the eye from the content.
 class ShineOverlay extends StatefulWidget {
   final Duration duration;
 
@@ -36,8 +37,8 @@ class _ShineOverlayState extends State<ShineOverlay>
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
       _controller.stop();
       _controller.value = 1; // sweep parked off-card
-    } else if (!_controller.isAnimating) {
-      _controller.repeat();
+    } else if (!_controller.isAnimating && _controller.value == 0) {
+      _controller.forward();
     }
   }
 

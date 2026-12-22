@@ -182,9 +182,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<void> _connect() async {
     // A login is never retried over plain http unless typed: a blocked 443
     // would otherwise send the password in the clear.
-    final candidates = _authUrl != null
+    var candidates = _authUrl != null
         ? [_authUrl!]
         : serverUrlCandidates(_urlCtrl.text).take(_komga ? 1 : 2).toList();
+    // Just a server address: look for its catalog where BookOrbit,
+    // Calibre-Web and Komga keep it.
+    if (_opds) candidates = [for (final c in candidates) ...opdsCatalogCandidates(c)];
     final withAuth = _authUrl != null;
     setState(() {
       _probing = true;
@@ -192,6 +195,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     });
     ServerSource? found;
     String? needsAuth;
+    // OPDS: a catalog that answered but refused the login.
+    String? loginRefused;
     for (final c in candidates) {
       final source = await _withKavitaKey(_candidate(c));
       if (source == null) continue;
@@ -204,6 +209,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         needsAuth = c;
         break;
       }
+      if (_opds && (status == 401 || status == 403)) loginRefused ??= c;
     }
     if (!mounted) return;
     if (found != null && widget.onConnected != null) {
@@ -226,7 +232,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     } else {
       setState(() {
         _probing = false;
-        _error = _opds
+        _error = _opds && loginRefused != null
+            ? 'The catalog at $loginRefused needs a username and password '
+                'it accepts. Check your login.'
+            : _opds
             ? "Couldn't open an OPDS catalog at ${candidates.first}. Enter "
                 "the OPDS catalog address from your server's settings, and "
                 'your login if it has one.'
@@ -297,7 +306,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           value: SourceType.opds, label: Text('OPDS')),
                       ButtonSegment(
                           value: SourceType.custom,
-                          label: Text('Gutter server')),
+                          label: Text('LCS')),
                     ],
                     selected: {_type},
                     showSelectedIcon: false,
@@ -318,8 +327,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             hint: switch (_type) {
                               SourceType.komga => 'komga.example.com:25600',
                               SourceType.kavita => 'kavita.example.com:5000',
-                              SourceType.opds =>
-                                'comics.example.com/opds/v1.2/catalog',
+                              SourceType.opds => 'comics.example.com/opds',
                               _ => 'comics.example.com',
                             },
                             keyboard: TextInputType.url,
@@ -342,11 +350,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         ],
                         if (!_komga && _authUrl != null) ...[
                           _field(_userCtrl, 'Username',
-                              hint: 'Any name works for Gutter Server'),
+                              hint: 'Any name works for LCS'),
                           _field(_passCtrl, 'Password', obscure: true),
                         ],
                         if (_komga && _useKey)
                           _field(_keyCtrl, 'API key', obscure: true),
+                        if (_opds)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                                'Works with BookOrbit, Calibre-Web and other '
+                                'OPDS catalogs. For BookOrbit, sign in with an '
+                                'OPDS user from its settings.',
+                                style: TextStyle(
+                                    color: context.scheme.t2, fontSize: 13)),
+                          ),
                         if (_komga && !_opds)
                           Align(
                             alignment: Alignment.centerLeft,

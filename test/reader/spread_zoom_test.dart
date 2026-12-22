@@ -28,33 +28,55 @@ void main() {
       .value
       .getMaxScaleOnAxis();
 
-  testWidgets('portrait viewport: spread steps full -> left -> right -> next',
+  double txOf(WidgetTester tester) => tester
+      .widget<InteractiveViewer>(find.byType(InteractiveViewer).first)
+      .transformationController!
+      .value
+      .getTranslation()
+      .x;
+
+  testWidgets(
+      'portrait viewport: spread steps full -> left -> middle -> right -> next',
       (tester) async {
-    await tester.binding.setSurfaceSize(const Size(600, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    // The reader sizes itself from the view, not the test surface, so set
+    // the view to really get a portrait viewport.
+    tester.view.physicalSize = const Size(600, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
 
     final h = await pumpReader(tester, server: server, tempDir: env);
     await settleImages(tester, rounds: 40);
     expect(h.stateOf(tester).currentPage, 0);
     expect(scaleOf(tester), moreOrLessEquals(1.0, epsilon: 0.05));
 
-    // Step 1: zoom left half. 600x800 viewport, 2400x1500 -> rect 600x375,
-    // half-width zoom = 600/300 = 2.0. Page must NOT advance.
-    await tester.tapAt(const Offset(500, 400));
-    await tester.pump(const Duration(milliseconds: 260));
-    await tester.pump(const Duration(milliseconds: 350));
+    Future<void> step() async {
+      await tester.tapAt(const Offset(500, 400));
+      await tester.pump(const Duration(milliseconds: 260));
+      await tester.pump(const Duration(milliseconds: 350));
+    }
+
+    // 600x800 viewport, 2400x1500 -> rect 600x375, half-width zoom
+    // = 600/300 = 2.0, so the zoomed spread is 1200 wide.
+    // Step 1: left half (tx 0). Page must NOT advance.
+    await step();
     expect(h.stateOf(tester).currentPage, 0);
     expect(scaleOf(tester), moreOrLessEquals(2.0, epsilon: 0.1));
+    expect(txOf(tester), moreOrLessEquals(0, epsilon: 2));
 
-    // Step 2: right half. Still page 0, still zoomed.
-    await tester.tapAt(const Offset(500, 400));
-    await tester.pump(const Duration(milliseconds: 260));
-    await tester.pump(const Duration(milliseconds: 350));
+    // Step 2: middle, the fold centered (tx -300), overlapping both pages.
+    await step();
     expect(h.stateOf(tester).currentPage, 0);
     expect(scaleOf(tester), moreOrLessEquals(2.0, epsilon: 0.1));
+    expect(txOf(tester), moreOrLessEquals(-300, epsilon: 2));
 
-    // Steps 3+: advance to next page. The _panController has 3 transforms
-    // [identity, left, right] so step 3 should be sequenceEnd → page turn.
+    // Step 3: right half (tx -600).
+    await step();
+    expect(h.stateOf(tester).currentPage, 0);
+    expect(scaleOf(tester), moreOrLessEquals(2.0, epsilon: 0.1));
+    expect(txOf(tester), moreOrLessEquals(-600, epsilon: 2));
+
+    // Steps 4+: advance to next page. The _panController has 4 transforms
+    // [identity, left, middle, right] so step 4 is sequenceEnd → page turn.
     // Extra taps guard against any re-sequencing from animation callbacks.
     // ponytail: loop covers FINDING that plain pump(500ms) doesn't always
     // drive onPageChanged in fake-async; settleImages rounds push it through.
@@ -93,6 +115,30 @@ void main() {
         reason: 'grid mode must zoom before advancing');
     expect(h.stateOf(tester).currentPage, 1);
     expect(taps, greaterThan(1));
+    await disposeReader(tester);
+  });
+
+  testWidgets('landscape viewport: each grid row stops left, middle, right',
+      (tester) async {
+    final h = await pumpReader(tester, server: server, tempDir: env);
+    await settleImages(tester);
+
+    // 800x600 viewport, 2400x1500 -> rect 800x500; 2x zoom = 1600 wide, so
+    // columns at tx 0 (left), -400 (fold centered), -800 (right).
+    final xs = <double>[];
+    for (var i = 0; i < 3; i++) {
+      await tester.tapAt(const Offset(700, 300));
+      await tester.pump(const Duration(milliseconds: 260));
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(h.stateOf(tester).currentPage, 0);
+      expect(scaleOf(tester), moreOrLessEquals(2.0, epsilon: 0.05));
+      xs.add(txOf(tester));
+    }
+    expect(xs, [
+      moreOrLessEquals(0, epsilon: 2),
+      moreOrLessEquals(-400, epsilon: 2),
+      moreOrLessEquals(-800, epsilon: 2),
+    ]);
     await disposeReader(tester);
   });
 

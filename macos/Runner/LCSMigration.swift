@@ -91,8 +91,8 @@ struct LCSMigration {
         let apps = NSRunningApplication.runningApplications(withBundleIdentifier: oldBundleID)
         guard !apps.isEmpty else { return true }
         let alert = NSAlert()
-        alert.messageText = "LCS is still running. Quit it so SpinRack can serve your comics?"
-        alert.addButton(withTitle: "Quit LCS")
+        alert.messageText = "The older LCS menu bar app is still running. Quit it so this LCS can serve your comics?"
+        alert.addButton(withTitle: "Quit the Older App")
         alert.addButton(withTitle: "Not Now")
         guard alert.runModal() == .alertFirstButtonReturn else { return false }
         apps.forEach { $0.terminate() }

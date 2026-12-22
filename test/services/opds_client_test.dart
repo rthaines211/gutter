@@ -210,11 +210,12 @@ void main() {
       expect(requests, hasLength(3));
     });
 
-    test('entries without page streaming are skipped', () async {
+    test('entries with neither page streaming nor a CBZ are skipped', () async {
       final sync = await feedClient({
         'https://comics.example.com/opds': '$_feedHead'
             '<entry><id>epub</id><title>No PSE</title>'
-            '<link rel="http://opds-spec.org/acquisition" href="/dl/1.cbz"/></entry>'
+            '<link rel="http://opds-spec.org/acquisition" href="/dl/1.epub" '
+            'type="application/epub+zip"/></entry>'
             '${_book('b1', '/opds/b1/{pageNumber}')}</feed>',
       }, []).fetchSync(since: 0);
       final issues = sync.series.single['issues'] as List;

@@ -53,6 +53,7 @@ import '../widgets/bedtime_card.dart';
 import '../providers/cache_providers.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/download_provider.dart';
+import '../services/opds_client.dart' show isOpdsFileComic;
 import '../services/download_manager.dart';
 import '../providers/mirror_provider.dart';
 import '../providers/source_provider.dart';
@@ -158,6 +159,10 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   Timer? _idleTimer;
   bool _overChrome = false;
   final _scrollReaderKey = GlobalKey<ScrollReaderState>();
+
+  /// A download-only comic's pages are looked for again once its file is
+  /// here (the first look, at open, finds nothing yet).
+  bool _relookedForPages = false;
   // Rightward travel of a drag that began on the left-edge exit strip.
   double _edgeDrag = 0;
   // Curl mode's drag layer: what this drag does, set on its first move.
@@ -597,6 +602,10 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
           currentPage: _lastReaderStateCapture?.currentPage ?? 0,
         )) {
       _downloadManagerCapture?.delete(_comicId, _sourceIdCapture);
+    }
+    // A copy got only to read this (a catalog that serves whole files).
+    if (isOpdsFileComic(_comicId)) {
+      _downloadManagerCapture?.discardTemporary(_comicId, _sourceIdCapture);
     }
 
     final currentPage = _lastReaderStateCapture?.currentPage ?? widget.initialPage;
@@ -1692,7 +1701,6 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     }
     _prefetcher?.onPageJump(
       targetPage: target,
-      rtl: _dir(settings) == 'rtl',
       context: context,
     );
     return target;
@@ -1777,7 +1785,6 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         }
         _prefetcher?.onPageChanged(
           currentPage: _units[unitOf(_units, p)].last,
-          rtl: _dir(settings) == 'rtl',
           context: context,
         );
       },
@@ -1899,12 +1906,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     if (result == PanResult.viewportChanged) {
       _animateTo(_panController.currentTransform);
     } else if (result == PanResult.sequenceEnd) {
+      // Reading order is +1 in RTL too; only the PageView is reversed.
       final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
-      if (_dir(settings) == 'rtl') {
-        _turnPage(-1, settings);
-      } else {
-        _turnPage(1, settings);
-      }
+      _turnPage(1, settings);
     }
   }
 
@@ -2125,7 +2129,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       _animateTo(_panController.currentTransform);
     } else if (result == PanResult.sequenceStart) {
       final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
-      _turnPageBack(_dir(settings) == 'rtl' ? 1 : -1, settings);
+      _turnPageBack(-1, settings);
     }
   }
 
@@ -2150,14 +2154,14 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       if (result == PanResult.viewportChanged) {
         _animateTo(_panController.currentTransform);
       } else if (result == PanResult.sequenceEnd) {
-        _turnPage(isRtl ? -1 : 1, settings);
+        _turnPage(1, settings);
       }
     } else {
       final result = _panController.retreat();
       if (result == PanResult.viewportChanged) {
         _animateTo(_panController.currentTransform);
       } else if (result == PanResult.sequenceStart) {
-        _turnPageBack(isRtl ? 1 : -1, settings);
+        _turnPageBack(-1, settings);
       }
     }
   }
@@ -2616,9 +2620,20 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     // not unmount the PageView, or the remount lands on the provider's page.
     if ((settingsAsync.isLoading && !settingsAsync.hasValue) ||
         (readerAsync.isLoading && !readerAsync.hasValue)) {
+      final fetching = isOpdsFileComic(_comicId) && _localPagesPath == null;
+      if (fetching) CoverReveal.of(context)?.ready();
       return Scaffold(
         backgroundColor: Colors.black,
-        body: const Center(child: CircularProgressIndicator()),
+        body: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const CircularProgressIndicator(),
+            if (fetching) ...[
+              const SizedBox(height: 16),
+              const Text('Downloading this comic…',
+                  style: TextStyle(color: Colors.white70, fontSize: 16)),
+            ],
+          ]),
+        ),
       );
     }
     // Scroll mode has no first-page signal; its own placeholders show.
@@ -2632,11 +2647,23 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       body: readerAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         // Store users get plain words; personal builds keep the raw error.
-        error: (e, _) => _deadEnd(context, isStore
+        error: (e, _) => _deadEnd(context, e is ReaderOpenException
+            ? e.message
+            : isStore
             ? 'Couldn\'t open this comic. Check your connection and try again.'
             : 'Couldn\'t open this comic.\n$e'),
         data: (readerState) {
           final pageCount = readerState.info?.pageCount ?? 0;
+          // Its file just landed: read the pages from it, never the network.
+          if (pageCount > 0 &&
+              _localPagesPath == null &&
+              isOpdsFileComic(_comicId)) {
+            if (!_relookedForPages) {
+              _relookedForPages = true;
+              _checkLocalDownload();
+            }
+            return const Center(child: CircularProgressIndicator());
+          }
           if (pageCount == 0) {
             return _deadEnd(
                 context,
@@ -2856,7 +2883,6 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
               pageUrlBuilder: (p) => client.pageUrl(_comicId, p),
               localPagesPath: _localPagesPath,
               prefetcher: _prefetcher,
-              rtl: isRtl,
               endCardBuilder: _buildEndCardBuilder(readerState),
               // The page being read: the provider holds it once either mode
               // has synced; before that (opened straight into scroll) it's

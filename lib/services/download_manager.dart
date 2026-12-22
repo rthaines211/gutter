@@ -1,11 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import '../models/download_item.dart';
+import 'local_import.dart'
+    show LocalImportError, LocalImportException, unpackCbzSync;
 import 'local_pages.dart';
 import 'page_fetcher.dart';
+
+/// Ends a download URL that is one whole CBZ to fetch and unpack (an OPDS
+/// catalog that serves files, not pages: Calibre-Web, BookOrbit).
+const wholeFileMarker = '#file';
 
 /// A download is complete iff its metadata.json exists. It's written last,
 /// atomically, after pages/ — so a kill or failure partway
@@ -13,12 +20,27 @@ import 'page_fetcher.dart';
 bool isDownloadComplete(String comicDir) =>
     File(p.join(comicDir, 'metadata.json')).existsSync();
 
+/// Top level, so the isolate's closure captures only the two paths.
+Future<void> _unpackInIsolate(String file, String pagesDir) =>
+    Isolate.run(() {
+      // A relaunch may have unpacked part of it already.
+      final dir = Directory(pagesDir);
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+      unpackCbzSync(file, pagesDir, fileName: wholeFileName);
+    });
+
 class DownloadManager {
   final PageFetcher _fetcher;
   final http.Client _httpClient;
   final String _baseDir;
   final List<DownloadItem> _queue = [];
   final List<DownloadItem> _completed = [];
+
+  /// Comics fetched only to be read now ([fetchToRead]): on disk while the
+  /// reader has them, never listed as downloads, deleted when it closes
+  /// ([discardTemporary]) or at the next launch.
+  final List<DownloadItem> _temporary = [];
+  final Map<String, Completer<void>> _waiters = {};
   bool _processing = false;
 
   final _stateController = StreamController<DownloadManagerState>.broadcast();
@@ -92,6 +114,11 @@ class DownloadManager {
             await comicDir.delete(recursive: true);
             continue;
           }
+          // A copy fetched only to read, left by a reader that never closed.
+          if (hasPages && !inQueue && _isTemporaryOnDisk(comicDir.path)) {
+            await comicDir.delete(recursive: true);
+            continue;
+          }
           if (hasPages && !_isKnown(comicId, sourceId)) {
             _completed.add(await _completedFromDisk(comicDir, comicId, sourceId));
           }
@@ -99,6 +126,17 @@ class DownloadManager {
           // Skip — a missed orphan is retried on the next launch.
         }
       }
+    }
+  }
+
+  bool _isTemporaryOnDisk(String comicDir) {
+    try {
+      final meta = jsonDecode(
+              File(p.join(comicDir, 'metadata.json')).readAsStringSync())
+          as Map<String, dynamic>;
+      return meta['temporary'] == true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -145,11 +183,14 @@ class DownloadManager {
         if (url.endsWith('/download')) url = url.substring(0, url.length - 9);
         if (_isDownloadedOnDisk(item.comicId, item.sourceId)) continue;
         if (_isKnown(item.comicId, item.sourceId)) continue;
+        // Fetched for a reader that is gone: not worth resuming.
+        if (map['temporary'] == true) continue;
         _downloadMeta[_metaKey(item.comicId, item.sourceId)] = _DownloadMeta(
           url: url,
           headers: Map<String, String>.from(map['headers'] as Map? ?? {}),
           taskId: map['task_id'] as String? ?? _newTaskId(item.comicId, item.sourceId),
           pageCount: map['page_count'] as int?,
+          temporary: map['temporary'] as bool? ?? false,
         );
         _queue.add(item.copyWith(
           status: DownloadStatus.queued,
@@ -176,6 +217,7 @@ class DownloadManager {
         'headers': meta?.headers,
         'task_id': meta?.taskId,
         'page_count': meta?.pageCount,
+        if (meta?.temporary ?? false) 'temporary': true,
       };
     }).toList();
     final tmp = File('$_journalPath.tmp');
@@ -207,6 +249,18 @@ class DownloadManager {
         i.comicId == comicId &&
         i.sourceId == sourceId &&
         i.status == DownloadStatus.failed);
+    final key = _metaKey(comicId, sourceId);
+    // Fetching to read: keep it once it lands.
+    final pending = _downloadMeta[key];
+    if (pending != null && pending.temporary) {
+      _downloadMeta[key] = pending.kept();
+      _persistJournal();
+      return;
+    }
+    if (_temporary.any((i) => i.comicId == comicId && i.sourceId == sourceId)) {
+      _keep(comicId, sourceId);
+      return;
+    }
     if (_isKnown(comicId, sourceId)) return;
     if (_isDownloadedOnDisk(comicId, sourceId)) return;
 
@@ -234,6 +288,96 @@ class DownloadManager {
     _processNext();
   }
 
+  /// Gets a comic onto the device so it can be read now, for catalogs that
+  /// only serve whole files. Done at once if it's already here; otherwise it
+  /// goes to the front of the queue and this resolves when it lands, or
+  /// throws if it fails or is cancelled. Unlike [enqueue] it is not a
+  /// download the person keeps: [discardTemporary] removes it when the
+  /// reader closes, unless they tap Download meanwhile.
+  Future<void> fetchToRead({
+    required String comicId,
+    required String sourceId,
+    required String seriesId,
+    required String seriesName,
+    required String comicName,
+    required String comicUrl,
+    required Map<String, String> headers,
+  }) {
+    if (_isDownloadedOnDisk(comicId, sourceId)) return Future.value();
+    final key = _metaKey(comicId, sourceId);
+    final waiter = _waiters.putIfAbsent(key, Completer<void>.new);
+    if (_queue.any((i) => i.comicId == comicId && i.sourceId == sourceId)) {
+      return waiter.future;
+    }
+    _completed.removeWhere((i) =>
+        i.comicId == comicId &&
+        i.sourceId == sourceId &&
+        i.status == DownloadStatus.failed);
+    _downloadMeta[key] = _DownloadMeta(
+      url: comicUrl,
+      headers: headers,
+      taskId: _newTaskId(comicId, sourceId),
+      temporary: true,
+    );
+    final item = DownloadItem(
+      comicId: comicId,
+      sourceId: sourceId,
+      seriesId: seriesId,
+      seriesName: seriesName,
+      comicName: comicName,
+      totalBytes: 0,
+      downloadedBytes: 0,
+      status: DownloadStatus.queued,
+      addedAt: DateTime.now(),
+    );
+    // Next, behind only the one already downloading.
+    _queue.insert(_processing && _queue.isNotEmpty ? 1 : 0, item);
+    _persistJournal();
+    _startFetch(item);
+    _emit();
+    _processNext();
+    return waiter.future;
+  }
+
+  /// Removes a copy that [fetchToRead] got (or is still getting). No-op for
+  /// a comic the person downloaded.
+  Future<void> discardTemporary(String comicId, String sourceId) async {
+    final key = _metaKey(comicId, sourceId);
+    if (_downloadMeta[key]?.temporary ?? false) {
+      cancel(comicId, sourceId);
+      return;
+    }
+    final i = _temporary
+        .indexWhere((i) => i.comicId == comicId && i.sourceId == sourceId);
+    if (i < 0) return;
+    _temporary.removeAt(i);
+    final dir = Directory(p.join(_downloadsRoot, sourceId, comicId));
+    try {
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } catch (_) {
+      // The launch sweep removes it.
+    }
+    forgetLocalPages(p.join(dir.path, 'pages'));
+  }
+
+  /// A copy got to read becomes a download: listed, and kept.
+  void _keep(String comicId, String sourceId) {
+    final i = _temporary
+        .indexWhere((i) => i.comicId == comicId && i.sourceId == sourceId);
+    if (i < 0) return;
+    final item = _temporary.removeAt(i);
+    final file = File(p.join(_downloadsRoot, sourceId, comicId, 'metadata.json'));
+    try {
+      final meta = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>
+        ..remove('temporary');
+      final tmp = File('${file.path}.tmp');
+      tmp.writeAsStringSync(jsonEncode(meta), flush: true);
+      tmp.renameSync(file.path);
+    } catch (_) {}
+    _completed.add(item);
+    _emit();
+  }
+
   String _comicDir(DownloadItem item) =>
       p.join(_downloadsRoot, item.sourceId, item.comicId);
 
@@ -255,6 +399,16 @@ class DownloadManager {
     var meta = _downloadMeta[key]!;
     final auth = authFor?.call(sourceId) ?? const <String, String>{};
     final headers = {...meta.headers, ...auth};
+    // One whole CBZ (`<file URL>#file`): fetched as is, unpacked when done.
+    if (meta.url.endsWith(wholeFileMarker)) {
+      await _fetcher.start(meta.taskId, [
+        (
+          url: meta.url.substring(0, meta.url.length - wholeFileMarker.length),
+          dest: p.join(comicDir, wholeFileName),
+        ),
+      ], headers);
+      return;
+    }
     // Komga (`<server>/api/v1/books/<id>`): the book itself has the page
     // count, and its pages are 1-based.
     final komga = meta.url.contains('/api/v1/books/');
@@ -352,6 +506,8 @@ class DownloadManager {
         '';
     _completed.removeWhere(
         (i) => i.comicId == comicId && i.sourceId == sourceId);
+    _temporary.removeWhere(
+        (i) => i.comicId == comicId && i.sourceId == sourceId);
     _emit();
     onDeleted?.call(sourceId, seriesId);
   }
@@ -376,6 +532,7 @@ class DownloadManager {
       if (item.sourceId == sourceId) cancel(item.comicId, sourceId);
     }
     _completed.removeWhere((i) => i.sourceId == sourceId);
+    _temporary.removeWhere((i) => i.sourceId == sourceId);
     // ponytail: an in-flight page may land after the dir delete; it stays
     // an orphan file (nothing sweeps it).
     try {
@@ -403,6 +560,7 @@ class DownloadManager {
     _queue.removeAt(i);
     _downloadMeta.remove(key);
     _starts.remove(key);
+    _waiters.remove(key)?.completeError(const DownloadCancelled());
     try {
       final dir = Directory(_comicDir(item));
       if (dir.existsSync()) dir.deleteSync(recursive: true);
@@ -448,6 +606,9 @@ class DownloadManager {
         _downloadMeta.remove(_metaKey(item.comicId, item.sourceId));
         _persistJournal();
         _emit();
+        _waiters
+            .remove(_metaKey(item.comicId, item.sourceId))
+            ?.completeError(const DownloadCancelled());
       } catch (e) {
         // Drop the partial files so a retry starts clean.
         try {
@@ -455,16 +616,29 @@ class DownloadManager {
               p.join(_downloadsRoot, item.sourceId, item.comicId));
           if (dir.existsSync()) await dir.delete(recursive: true);
         } catch (_) {}
-        _queue[0] = item.copyWith(
-          status: DownloadStatus.failed,
-          error: e is FileSystemException && e.osError?.errorCode == 28 // ENOSPC
-              ? 'Not enough storage on this device'
-              : e.toString(),
-        );
-        // Meta stays so retry() can re-queue it.
-        _completed.add(_queue.removeAt(0));
+        final error = e is FileSystemException && e.osError?.errorCode == 28 // ENOSPC
+            ? 'Not enough storage on this device'
+            : e is LocalImportException
+                ? switch (e.error) {
+                    LocalImportError.noImages => 'No pages in this file',
+                    LocalImportError.tooLarge => 'This file is too large',
+                    _ => 'This file isn\'t a CBZ comic',
+                  }
+                : e.toString();
+        final key = _metaKey(item.comicId, item.sourceId);
+        final temporary = _downloadMeta[key]?.temporary ?? false;
+        final failed = _queue.removeAt(0);
+        if (temporary) {
+          // Nothing to retry from Downloads: the reader says it failed.
+          _downloadMeta.remove(key);
+        } else {
+          // Meta stays so retry() can re-queue it.
+          _completed.add(
+              failed.copyWith(status: DownloadStatus.failed, error: error));
+        }
         _persistJournal();
         _emit();
+        _waiters.remove(key)?.completeError(Exception(error));
       }
     }
     } finally {
@@ -490,6 +664,13 @@ class DownloadManager {
       _emit();
     });
 
+    if (meta.url.endsWith(wholeFileMarker)) {
+      final file = p.join(downloadDir, wholeFileName);
+      final pagesDir = p.join(downloadDir, 'pages');
+      await _unpackInIsolate(file, pagesDir);
+      await File(file).delete();
+    }
+
     final pages = Directory(p.join(downloadDir, 'pages'))
         .listSync()
         .whereType<File>()
@@ -501,6 +682,8 @@ class DownloadManager {
     }
 
     // metadata.json marks the download complete, so it goes last, atomically.
+    // Current meta: a Download tap while it was fetched to read keeps it.
+    final temporary = _downloadMeta[key]?.temporary ?? meta.temporary;
     final metadataTmp = File(p.join(downloadDir, 'metadata.json.tmp'));
     await metadataTmp.writeAsString(jsonEncode({
       'comic_id': item.comicId,
@@ -511,18 +694,21 @@ class DownloadManager {
       'page_count': pages.length,
       'downloaded_at': DateTime.now().toIso8601String(),
       'size_bytes': size,
+      if (temporary) 'temporary': true,
     }), flush: true);
     await metadataTmp.rename(p.join(downloadDir, 'metadata.json'));
 
-    _completed.add(_queue[0].copyWith(
+    final done = _queue[0].copyWith(
       status: DownloadStatus.completed,
       totalBytes: size,
       downloadedBytes: size,
-    ));
+    );
+    (temporary ? _temporary : _completed).add(done);
     _queue.removeAt(0);
     _downloadMeta.remove(key);
     _persistJournal();
     _emit();
+    _waiters.remove(key)?.complete();
   }
 
   void _emit() {
@@ -536,18 +722,30 @@ class DownloadManager {
 }
 
 class _DownloadMeta {
-  final String url; // <server>/comics/<id>, Komga's <server>/api/v1/books/<id>, Kavita's <server>/api/Chapter?chapterId=<id>, or OPDS's <page template>#<count>
+  final String url; // <server>/comics/<id>, Komga's <server>/api/v1/books/<id>, Kavita's <server>/api/Chapter?chapterId=<id>, OPDS's <page template>#<count>, or a whole file's <URL>#file
   final Map<String, String> headers;
   final String taskId;
   final int? pageCount; // null until /info answers
+
+  /// Fetched only to read now ([DownloadManager.fetchToRead]).
+  final bool temporary;
   const _DownloadMeta(
       {required this.url,
       required this.headers,
       required this.taskId,
-      this.pageCount});
+      this.pageCount,
+      this.temporary = false});
 
   _DownloadMeta withPageCount(int count) => _DownloadMeta(
-      url: url, headers: headers, taskId: taskId, pageCount: count);
+      url: url,
+      headers: headers,
+      taskId: taskId,
+      pageCount: count,
+      temporary: temporary);
+
+  /// The person tapped Download: no longer just to read.
+  _DownloadMeta kept() => _DownloadMeta(
+      url: url, headers: headers, taskId: taskId, pageCount: pageCount);
 }
 
 class DownloadManagerState {
