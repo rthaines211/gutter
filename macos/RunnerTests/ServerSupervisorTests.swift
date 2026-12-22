@@ -213,6 +213,206 @@ final class ServerSupervisorTests: XCTestCase {
         XCTAssertNil(s.helperEnvironment()["GUTTER_COMICVINE_KEY"])
     }
 
+    // MARK: problem
+
+    private func problem(_ s: ServerSupervisor) -> String? { s.status()["problem"] as? String }
+
+    func testProblemOffline() throws {
+        let dir = try folder("share")
+        let s = make()
+        try s.addFolder(dir)
+        XCTAssertTrue(s.status()["problem"] is NSNull)
+        try FileManager.default.removeItem(at: dir)
+        s.boot()
+        XCTAssertEqual(problem(s), "offline")
+        s.stop()
+        XCTAssertNil(problem(s), "the user stopped it")
+    }
+
+    func testProblemPortClearsOnceStarted() throws {
+        let port = ServerSupervisor.nextFreePort(after: 18400)
+        listener = try listen(port)
+        let s = make()
+        try s.addFolder(try folder("comics"))
+        s.setPort(port)
+        s.boot()
+        XCTAssertEqual(problem(s), "port")
+        s.setPort(try XCTUnwrap(s.status()["suggestedPort"] as? Int))
+        XCTAssertNotNil(s.helperPID)
+        XCTAssertNil(problem(s))
+    }
+
+    func testProblemCrashSurvivesTheAutomaticRestart() async throws {
+        let s = make()
+        try s.addFolder(try folder("comics"))
+        s.boot()
+        let first = try XCTUnwrap(s.helperPID)
+        XCTAssertNil(problem(s))
+        let crashed = expectation(description: "crash reported")
+        let restarted = expectation(description: "restarted by itself")
+        crashed.assertForOverFulfill = false
+        restarted.assertForOverFulfill = false
+        s.observe { [weak s] in
+            guard let s else { return }
+            if s.helperPID == nil, s.status()["problem"] as? String == "crash" { crashed.fulfill() }
+            if let pid = s.helperPID, pid != first { restarted.fulfill() }
+        }
+        kill(first, SIGKILL)
+        await fulfillment(of: [crashed, restarted], timeout: 10, enforceOrder: true)
+        // Not healthy yet: a crash loop must not blink the warning on and off.
+        XCTAssertEqual(problem(s), "crash")
+        s.restart()
+        XCTAssertNil(problem(s), "a restart by the user starts clean")
+    }
+
+    func testProblemOtherForAnyOtherFailedStart() throws {
+        let s = ServerSupervisor(support: tmp.appendingPathComponent("support"), defaults: defaults,
+                                 helperURL: nil, keychainService: service)
+        sup = s
+        try s.addFolder(try folder("comics"))
+        s.boot()
+        XCTAssertEqual(problem(s), "other")
+    }
+
+    func testProblemNilWithoutFolders() {
+        let s = make()
+        s.boot()
+        XCTAssertNil(problem(s))
+    }
+
+    // MARK: matching data
+
+    private var config: URL { tmp.appendingPathComponent("support/config.yaml") }
+    private func matching(_ s: ServerSupervisor) -> String? { s.status()["matchingData"] as? String }
+
+    func testMatchingDataReadsAHandWrittenPath() throws {
+        let s = make()
+        XCTAssertTrue(s.status()["matchingData"] is NSNull)
+        for (line, want) in [
+            ("localcv_db_path: /data/localcv.db", "/data/localcv.db"),
+            ("localcv_db_path: /data/local cv.db  # mine", "/data/local cv.db"),
+            ("localcv_db_path: \"/data/a \\\"b\\\".db\" # mine", "/data/a \"b\".db"),
+            ("localcv_db_path: '/data/it''s.db'", "/data/it's.db"),
+            ("localcv_db_path: \"\"", nil),
+            ("localcv_db_path:", nil),
+            ("# localcv_db_path: /data/off.db", nil),
+        ] as [(String, String?)] {
+            try "port: 1\n\(line)\n".write(to: config, atomically: true, encoding: .utf8)
+            XCTAssertEqual(matching(s), want, line)
+        }
+    }
+
+    func testSetMatchingDataChangesOnlyItsLine() throws {
+        let s = make()
+        let before = "# my notes\ncache_max_items: 50\nmylar_url: http://x\n"
+        try before.write(to: config, atomically: true, encoding: .utf8)
+        for path in ["/data/local cv.db", "/data/a \"b\" \\ it's # é.db"] {
+            try s.setMatchingData(URL(fileURLWithPath: path))
+            XCTAssertEqual(matching(s), path)
+            XCTAssertTrue(try String(contentsOf: config, encoding: .utf8).hasPrefix(before))
+        }
+        try s.setMatchingData(nil)
+        XCTAssertNil(matching(s))
+        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), before)
+    }
+
+    func testMatchingDataSurvivesAStart() throws {
+        let s = make()
+        try s.setMatchingData(URL(fileURLWithPath: "/data/localcv.db"))
+        try s.addFolder(try folder("comics"))
+        s.boot()
+        XCTAssertNotNil(s.helperPID)
+        XCTAssertEqual(matching(s), "/data/localcv.db")
+    }
+
+    func testMatchingDataNeverOverwritesAnUnreadableConfig() throws {
+        let s = make()
+        let bytes = Data([0x61, 0x3A, 0x20, 0xFF, 0xFE, 0x0A]) // not UTF-8
+        try bytes.write(to: config)
+        XCTAssertThrowsError(try s.setMatchingData(URL(fileURLWithPath: "/data/localcv.db")))
+        XCTAssertEqual(try Data(contentsOf: config), bytes)
+    }
+
+    func testMatchingDataPanel() throws {
+        let s = make()
+        try s.addFolder(try folder("comics"))
+        s.boot()
+        let pid = try XCTUnwrap(s.helperPID)
+        try ServerChannel.useMatchingData(nil, supervisor: s) // cancelled
+        XCTAssertEqual(s.helperPID, pid, "cancel must not restart the server")
+        XCTAssertNil(matching(s))
+
+        let wrong = tmp.appendingPathComponent("notes.txt")
+        try "hello".write(to: wrong, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try ServerChannel.useMatchingData(wrong, supervisor: s))
+        XCTAssertEqual(s.helperPID, pid)
+        XCTAssertNil(matching(s))
+
+        let db = tmp.appendingPathComponent("localcv.db")
+        try Data("SQLite format 3\0rest".utf8).write(to: db)
+        try ServerChannel.useMatchingData(db, supervisor: s)
+        XCTAssertEqual(matching(s), db.path)
+        XCTAssertNotEqual(s.helperPID, pid, "the server reads the path at start")
+    }
+
+    // MARK: diagnostics
+
+    func testDiagnosticsHoldsNoSecrets() throws {
+        let account = Keychain.comicVineAccount
+        XCTAssertTrue(Keychain.setPassword("p&w secret", service: service))
+        XCTAssertTrue(Keychain.setPassword("cv-key-123", service: service, account: account))
+        defer { Keychain.setPassword(nil, service: service, account: account) }
+        let s = make()
+        try "metron_pass: metron-pw\napi_key: \"app-key\"\npush:\n  register_secret: nested-secret\n".write(to: config, atomically: true, encoding: .utf8)
+        var log = (1...300).map { "line \($0)." }
+        log += ["pw p&w secret", "GET /x?apiKey=p%26w%20secret", "url api_key=cv-key-123", "metron-pw app-key nested-secret",
+                "arcsync: http://ryan:myl@r-pw@nas:8090/api refused",
+                "GET /y?token=unknown-token&a=1"]
+        try log.joined(separator: "\n").write(to: s.logURL, atomically: true, encoding: .utf8)
+        try s.addFolder(try folder("comics"))
+
+        let d = s.diagnostics()
+        for secret in ["p&w secret", "p%26w%20secret", "cv-key-123", "metron-pw", "app-key", "unknown-token",
+                       "nested-secret", "ryan:", "r-pw"] {
+            XCTAssertFalse(d.contains(secret), secret)
+        }
+        XCTAssertTrue(d.contains("http://•••@nas:8090/api refused"))
+        XCTAssertTrue(d.contains("State: stopped"))
+        XCTAssertTrue(d.contains("Port: \(s.status()["port"] as? Int ?? 0)"))
+        XCTAssertTrue(d.contains("comics (online"))
+        XCTAssertTrue(d.contains("line 300."))
+        XCTAssertFalse(d.contains("line 100."), "only the last 200 lines")
+    }
+
+    // MARK: menu bar
+
+    func testMenuBarWarnsOnlyWhenComicsCantBeServed() {
+        for p in ["offline", "port", "crash", "other"] { XCTAssertTrue(StatusMenu.warns(p), p) }
+        XCTAssertFalse(StatusMenu.warns(nil))
+    }
+
+    func testMenuBarDimsOnlyWhenStoppedWithoutAProblem() {
+        XCTAssertTrue(StatusMenu.dims(.stopped, problem: nil))
+        XCTAssertFalse(StatusMenu.dims(.stopped, problem: "port"))
+        XCTAssertFalse(StatusMenu.dims(.running, problem: nil))
+    }
+
+    func testMenuBarLabelNamesTheProblem() {
+        XCTAssertEqual(StatusMenu.accessibilityLabel(nil), "LCS: Local Comic Server")
+        XCTAssertEqual(StatusMenu.accessibilityLabel("offline"), "LCS: a comics folder is offline")
+        XCTAssertEqual(StatusMenu.accessibilityLabel("port"), "LCS: the port is in use by another app")
+        XCTAssertEqual(StatusMenu.accessibilityLabel("crash"), "LCS: the server stopped unexpectedly")
+        XCTAssertEqual(StatusMenu.accessibilityLabel("other"), "LCS: the server can't start")
+    }
+
+    func testMenuBarWarningSitsBesideTheMark() throws {
+        let plain = try XCTUnwrap(StatusMenu.icon(warning: false))
+        let warning = try XCTUnwrap(StatusMenu.icon(warning: true))
+        XCTAssertTrue(plain.isTemplate && warning.isTemplate)
+        XCTAssertGreaterThan(warning.size.width, plain.size.width)
+        XCTAssertEqual(warning.size.height, plain.size.height)
+    }
+
     func testQRCodeIsPNG() throws {
         let png = try XCTUnwrap(ServerChannel.qrPNG("http://192.168.1.20:18081"))
         XCTAssertEqual(Array(png.prefix(4)), [0x89, 0x50, 0x4E, 0x47])

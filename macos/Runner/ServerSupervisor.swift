@@ -17,7 +17,14 @@ final class ServerSupervisor {
 
     enum State: String { case stopped, starting, running, scanning, offline }
 
+    /// Why comics can't be served.
+    enum Problem: String { case offline, port, crash, other }
+
     private(set) var state = State.stopped
+    /// nil when all is well, when the user stopped the server or has no folders yet.
+    /// A crash stays until the restarted helper answers, so a crash loop doesn't
+    /// switch the warning on and off.
+    private(set) var problem: Problem?
     private(set) var detail = ""
     let support: URL
     var logURL: URL { support.appendingPathComponent("helper.log") }
@@ -109,6 +116,8 @@ final class ServerSupervisor {
             "total": total,
             "launchAtLogin": SMAppService.mainApp.status == .enabled,
             "suggestedPort": suggestedPort.map { $0 as Any } ?? NSNull(),
+            "problem": problem.map { $0.rawValue as Any } ?? NSNull(),
+            "matchingData": matchingData.map { $0 as Any } ?? NSNull(),
         ]
     }
 
@@ -121,6 +130,7 @@ final class ServerSupervisor {
         killHelper()
         wantRunning = true
         failures = 0
+        problem = nil
         launch()
     }
 
@@ -129,6 +139,7 @@ final class ServerSupervisor {
         killHelper()
         state = .stopped
         detail = ""
+        problem = nil
         changed()
     }
 
@@ -194,6 +205,90 @@ final class ServerSupervisor {
         Keychain.password(service: keychainService, account: Keychain.comicVineAccount).flatMap { $0.isEmpty ? nil : $0 }
     }
 
+    // MARK: matching data
+
+    private var configURL: URL { support.appendingPathComponent("config.yaml") }
+    private static let matchingKey = "localcv_db_path"
+
+    /// The server's own setting in config.yaml, so a path added by hand counts too.
+    var matchingData: String? {
+        (try? String(contentsOf: configURL, encoding: .utf8)).flatMap { Self.configValue($0, key: Self.matchingKey) }
+    }
+
+    /// nil turns matching off. Throws, changing nothing, if config.yaml can't be read.
+    func setMatchingData(_ url: URL?) throws {
+        let existing = FileManager.default.fileExists(atPath: configURL.path)
+            ? try String(contentsOf: configURL, encoding: .utf8) : ""
+        let text: String
+        if let url {
+            text = Self.mergeConfig(existing, setting: [(Self.matchingKey, try Self.yamlQuoted(url.path))])
+        } else {
+            text = existing.components(separatedBy: "\n")
+                .filter { !$0.hasPrefix("\(Self.matchingKey):") }.joined(separator: "\n")
+        }
+        try text.write(to: configURL, atomically: true, encoding: .utf8)
+        note(url.map { "matching data: \($0.path)" } ?? "matching data removed")
+        settingChanged()
+    }
+
+    // MARK: diagnostics
+
+    /// A report to paste into a bug report. Secrets the app or config.yaml holds,
+    /// and anything that looks like one in a URL, are blanked out.
+    func diagnostics() -> String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info["CFBundleVersion"] as? String ?? "?"
+        let log = (try? Data(contentsOf: logURL)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        var lines = [
+            "LCS \(version) (\(build))",
+            "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)",
+            "State: \(state.rawValue)",
+            "Problem: \(problem?.rawValue ?? "none")",
+            "Detail: \(detail)",
+            "Port: \(activePort ?? port)",
+            "Comics folders:",
+        ]
+        for f in folders {
+            var flags = [f.online ? "online" : "offline"]
+            if let c = checks[f.path] {
+                flags.append(c.writable ? "writable" : "read-only")
+                flags.append(c.hasComics ? "has comics" : "no comics")
+            }
+            lines.append("  \(f.path) (\(flags.joined(separator: ", ")))")
+        }
+        lines.append("Log:")
+        lines += log.split(separator: "\n").suffix(200).map(String.init)
+        let config = (try? String(contentsOf: configURL, encoding: .utf8)) ?? ""
+        let secrets = [password, comicVineKey()].compactMap { $0 } + Self.configSecrets(config)
+        return Self.redact(lines.joined(separator: "\n"), secrets: secrets)
+    }
+
+    /// Values of every key that names a secret (metron_pass, push.register_secret, …), at any depth.
+    nonisolated static func configSecrets(_ yaml: String) -> [String] {
+        yaml.components(separatedBy: .newlines).compactMap { line in
+            let l = line.trimmingCharacters(in: CharacterSet(charactersIn: " \t-"))
+            guard let colon = l.firstIndex(of: ":") else { return nil }
+            let key = String(l[..<colon])
+            guard key.range(of: "(?i)(pass|password|secret|key|token)$", options: .regularExpression) != nil else { return nil }
+            return configValue(l, key: key)
+        }
+    }
+
+    nonisolated static func redact(_ text: String, secrets: [String]) -> String {
+        var out = text
+        let encoded = secrets.compactMap { $0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) }
+        // Longest first: one secret can contain another.
+        for s in (secrets + encoded).filter({ !$0.isEmpty }).sorted(by: { $0.count > $1.count }) {
+            out = out.replacingOccurrences(of: s, with: "•••")
+        }
+        // A login inside a URL: http://user:pass@host
+        out = out.replacingOccurrences(
+            of: #"([A-Za-z][A-Za-z0-9+.-]*://)[^/\s"]*@"#, with: "$1•••@", options: .regularExpression)
+        return out.replacingOccurrences(
+            of: #"(?i)((?:api_?key|token|password|secret)=)[^&\s"]+"#, with: "$1•••", options: .regularExpression)
+    }
+
     private func folderListChanged() {
         checks = [:]
         checking = []
@@ -245,14 +340,16 @@ final class ServerSupervisor {
         defer { changed() }
         guard proc == nil, wantRunning else { return }
         suggestedPort = nil
+        if problem != .crash { problem = nil }
         let resolved = resolveFolders()
         guard !resolved.isEmpty else {
-            state = .stopped; detail = "Add a comics folder to start the server."; return
+            state = .stopped; detail = "Add a comics folder to start the server."; problem = nil; return
         }
         // Offline folders hold the start, so the helper never prunes a share that isn't mounted.
         let offline = folders.filter { !$0.online }.map(\.path)
         guard offline.isEmpty else {
             state = .offline
+            problem = .offline
             detail = "Waiting for \(offline.joined(separator: ", ")). Connect it, then retry."
             note("not starting: offline \(offline.joined(separator: " "))")
             return
@@ -261,13 +358,14 @@ final class ServerSupervisor {
         let p = port
         if Self.portInUse(p) {
             state = .stopped
+            problem = .port
             suggestedPort = Self.nextFreePort(after: p)
             detail = "Port \(p) is in use by another app."
             note("not starting: port \(p) in use")
             return
         }
         guard let exe = helperURL else {
-            state = .stopped; detail = "Helper missing from the app bundle."; return
+            state = .stopped; detail = "Helper missing from the app bundle."; problem = .other; return
         }
         if password == nil {
             // Only a missing item gets a new password: replacing one we merely couldn't
@@ -279,6 +377,7 @@ final class ServerSupervisor {
                 password = p
             } else {
                 state = .stopped; detail = "Can't read the server password from the keychain."
+                problem = .other
                 note("not starting: keychain read failed (\(r.status))")
                 return
             }
@@ -294,7 +393,7 @@ final class ServerSupervisor {
                 files.append(f)
             }
             // Only the keys the app owns are set; anything the status page saved stays.
-            let cfg = support.appendingPathComponent("config.yaml")
+            let cfg = configURL
             let existing = try? String(contentsOf: cfg, encoding: .utf8)
             try Self.mergeConfig(existing, setting: [
                 ("port", "\(p)"),
@@ -326,6 +425,7 @@ final class ServerSupervisor {
             releaseScope()
             detail = "Could not start: \(error.localizedDescription)"
             state = .stopped
+            problem = .other
         }
     }
 
@@ -348,6 +448,7 @@ final class ServerSupervisor {
         guard wantRunning else { return }
         if Date().timeIntervalSince(startedAt) > 60 { failures = 0 }
         failures += 1
+        problem = .crash
         let delay = Self.backoff(failures: failures)
         detail = "Server exited (\(p.terminationStatus)); restarting in \(Int(delay))s. See logs."
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.launch() }
@@ -435,6 +536,29 @@ final class ServerSupervisor {
         return lines.joined(separator: "\n") + "\n"
     }
 
+    /// A top-level scalar from a flat YAML file: plain, 'single' or "double" quoted,
+    /// with or without a trailing comment. nil when missing or empty.
+    nonisolated static func configValue(_ yaml: String, key: String) -> String? {
+        guard let line = yaml.components(separatedBy: .newlines).first(where: { $0.hasPrefix("\(key):") }) else { return nil }
+        let raw = line.dropFirst(key.count + 1).trimmingCharacters(in: .whitespaces)
+        var value = raw
+        if let r = raw.range(of: #"^"(?:[^"\\]|\\.)*""#, options: .regularExpression) {
+            // A JSON string is also a YAML double-quoted one.
+            value = (try? JSONDecoder().decode(String.self, from: Data(raw[r].utf8))) ?? String(raw[r].dropFirst().dropLast())
+        } else if let r = raw.range(of: #"^'(?:[^']|'')*'"#, options: .regularExpression) {
+            value = raw[r].dropFirst().dropLast().replacingOccurrences(of: "''", with: "'")
+        } else if let r = raw.range(of: #"(^|\s)#.*$"#, options: .regularExpression) {
+            value = raw[..<r.lowerBound].trimmingCharacters(in: .whitespaces)
+        }
+        return value.isEmpty ? nil : value
+    }
+
+    nonisolated static func yamlQuoted(_ s: String) throws -> String {
+        let e = JSONEncoder()
+        e.outputFormatting = .withoutEscapingSlashes
+        return String(decoding: try e.encode(s), as: UTF8.self)
+    }
+
     /// True when `path` sits inside the bookmark's recorded mount point but that path is
     /// now on another volume: the share is gone and only its empty directory is left.
     /// No recorded volume, or the boot volume (it can't unmount), is never a leftover.
@@ -504,7 +628,9 @@ final class ServerSupervisor {
               (resp as? HTTPURLResponse)?.statusCode == 200,
               let s = try? JSONDecoder().decode(ScanStatus.self, from: data), proc != nil else { return }
         let next: State = s.is_scanning ? .scanning : .running
-        guard next != state || s.scanned != scanned || s.total != total else { return }
+        let recovered = problem != nil
+        problem = nil // it answers
+        guard recovered || next != state || s.scanned != scanned || s.total != total else { return }
         state = next
         scanned = s.scanned
         total = s.total

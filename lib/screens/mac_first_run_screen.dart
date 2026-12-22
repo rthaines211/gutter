@@ -411,6 +411,7 @@ class _MetadataStepState extends ConsumerState<_MetadataStep> {
   final _key = TextEditingController();
   bool _saving = false;
   bool _failed = false;
+  bool _launchAtLogin = true;
 
   @override
   void dispose() {
@@ -418,9 +419,21 @@ class _MetadataStepState extends ConsumerState<_MetadataStep> {
     super.dispose();
   }
 
+  /// Applies the login checkbox and ends first run. macOS can refuse the login
+  /// item; that mustn't keep anyone here, since Settings can turn it on later.
+  Future<void> _finish() async {
+    final firstRun = ref.read(macFirstRunProvider.notifier);
+    if (!_saving) setState(() => _saving = true);
+    try {
+      await ref.read(macServerClientProvider).setLaunchAtLogin(_launchAtLogin);
+    } catch (e) {
+      debugPrint('MacFirstRun: setting launch at login failed: $e');
+    }
+    firstRun.finish();
+  }
+
   Future<void> _save() async {
     setState(() => _saving = true);
-    final firstRun = ref.read(macFirstRunProvider.notifier);
     try {
       await ref.read(macServerClientProvider).setComicVineKey(_key.text.trim());
     } catch (e) {
@@ -434,7 +447,7 @@ class _MetadataStepState extends ConsumerState<_MetadataStep> {
       }
       return;
     }
-    firstRun.finish();
+    if (mounted) await _finish();
   }
 
   @override
@@ -470,11 +483,18 @@ class _MetadataStepState extends ConsumerState<_MetadataStep> {
                 style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         const Spacer(),
+        CheckboxListTile(
+          value: _launchAtLogin,
+          onChanged: _saving ? null : (v) => setState(() => _launchAtLogin = v!),
+          activeColor: widget.accent,
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Start LCS when I log in'),
+        ),
+        const SizedBox(height: 8),
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
           TextButton(
-            onPressed: _saving
-                ? null
-                : () => ref.read(macFirstRunProvider.notifier).finish(),
+            onPressed: _saving ? null : _finish,
             child: const Text('Skip'),
           ),
           const SizedBox(width: 8),

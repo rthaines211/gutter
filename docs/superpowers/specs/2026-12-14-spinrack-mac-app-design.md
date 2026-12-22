@@ -3,6 +3,8 @@
 Date: 2026-12-14. Status: draft for approval.
 
 > Naming, Dec 16 2026 (Ryan): the Mac app is **LCS: Local Comic Server**, not SpinRack; the iOS app stays SpinRack. Read "SpinRack for Mac" and "the Mac app, SpinRack" below as LCS. User-visible Mac text says LCS; ids keep their old names.
+> Layout replaced, Dec 22 2026 (Ryan): LCS is server-first. Window, sidebar, Server area, first-run ending and Settings now follow `2026-12-22-lcs-server-first-layout-design.md`, which lists what still stands here.
+
 Repos: `~/Projects/gutter` (SpinRack, Flutter) and `~/Projects/gutter-server` (LCS server, Go, plus today's `macapp/`).
 
 ## Intent

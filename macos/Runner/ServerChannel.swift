@@ -46,6 +46,13 @@ final class ServerChannel {
             } catch {
                 result(FlutterError(code: "setLaunchAtLogin", message: error.localizedDescription, details: nil))
             }
+        case "chooseMatchingData": pickMatchingData(result)
+        case "clearMatchingData":
+            do { try supervisor.setMatchingData(nil); result(nil) } catch { result(Self.matchingError(error)) }
+        case "copyDiagnostics":
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(supervisor.diagnostics(), forType: .string)
+            result(nil)
         case "showLogs": NSWorkspace.shared.open(supervisor.logURL); result(nil)
         case "qrCode":
             guard let png = Self.qrPNG(args["text"] as? String ?? "") else {
@@ -100,6 +107,41 @@ final class ServerChannel {
                 result(FlutterError(code: "addFolder", message: error.localizedDescription, details: nil))
             }
         }
+    }
+
+    private func pickMatchingData(_ result: @escaping FlutterResult) {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Choose"
+        panel.message = "Choose the matching data file (localcv.db)."
+        panel.begin { [supervisor] response in
+            MainActor.assumeIsolated {
+                do {
+                    try Self.useMatchingData(response == .OK ? panel.url : nil, supervisor: supervisor)
+                    result(nil)
+                } catch {
+                    result(Self.matchingError(error))
+                }
+            }
+        }
+    }
+
+    private static func matchingError(_ e: Error) -> FlutterError {
+        FlutterError(code: "matchingData", message: e.localizedDescription, details: nil)
+    }
+
+    struct NotADatabase: LocalizedError {
+        var errorDescription: String? { "That file isn't a matching data file." }
+    }
+
+    /// nil = cancelled: nothing changes. The server only logs a file it can't use and
+    /// leaves matching off, so anything that isn't a database is refused here.
+    static func useMatchingData(_ url: URL?, supervisor: ServerSupervisor) throws {
+        guard let url else { return }
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        guard try file.read(upToCount: 16) == Data("SQLite format 3\0".utf8) else { throw NotADatabase() }
+        try supervisor.setMatchingData(url)
     }
 
     /// The folder panel, shared with the menu bar item. `done` gets [] when cancelled.

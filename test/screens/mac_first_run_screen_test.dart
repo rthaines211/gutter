@@ -283,6 +283,40 @@ void main() {
       expect(c.read(macFirstRunProvider), isFalse);
     });
 
+    for (final button in ['Save', 'Skip']) {
+      for (final on in [true, false]) {
+        testWidgets('$button sets launch at login to $on', (t) async {
+          final c = await toMetadata(t);
+          c.listen(macFirstRunProvider, (_, _) {});
+          final fake = c.read(macServerClientProvider) as FakeMacServer;
+          final box = find.widgetWithText(CheckboxListTile, 'Start LCS when I log in');
+          expect(t.widget<CheckboxListTile>(box).value, isTrue);
+          if (!on) {
+            await t.tap(box);
+            await t.pump();
+          }
+          await t.enterText(find.byType(TextField), 'abc');
+          await t.pump();
+          await t.tap(find.text(button));
+          await t.pump();
+          expect(fake.launchAtLogin, [on]);
+          expect(c.read(macFirstRunProvider), isFalse);
+        });
+      }
+
+      testWidgets('$button finishes when the login item is refused', (t) async {
+        final c = await toMetadata(t);
+        c.listen(macFirstRunProvider, (_, _) {});
+        (c.read(macServerClientProvider) as FakeMacServer).refuseLogin = true;
+        await t.enterText(find.byType(TextField), 'abc');
+        await t.pump();
+        await t.tap(find.text(button));
+        await t.pump();
+        expect(c.read(macFirstRunProvider), isFalse);
+        expect(t.takeException(), isNull);
+      });
+    }
+
     testWidgets('remove calls the server', (t) async {
       final fake = await pump(t, [_empty]);
       await t.tap(find.byTooltip('Remove'));

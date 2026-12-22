@@ -35,6 +35,13 @@ class MacServerStatus {
   final bool launchAtLogin;
   final int? suggestedPort;
 
+  /// Why comics can't be served: 'offline', 'port', 'crash' or 'other'; null
+  /// when they can, or when the user stopped the server.
+  final String? problem;
+
+  /// The matching data file's path; null when matching is off.
+  final String? matchingData;
+
   const MacServerStatus({
     required this.state,
     required this.detail,
@@ -46,6 +53,8 @@ class MacServerStatus {
     required this.total,
     required this.launchAtLogin,
     required this.suggestedPort,
+    this.problem,
+    this.matchingData,
   });
 
   factory MacServerStatus.fromMap(Map<Object?, Object?> m) => MacServerStatus(
@@ -67,6 +76,8 @@ class MacServerStatus {
         total: m['total'] as int? ?? 0,
         launchAtLogin: m['launchAtLogin'] as bool? ?? false,
         suggestedPort: m['suggestedPort'] as int?,
+        problem: m['problem'] as String?,
+        matchingData: m['matchingData'] as String?,
       );
 
   String get localUrl => 'http://127.0.0.1:$port';
@@ -114,6 +125,19 @@ class MacServer {
       _channel.invokeMethod('setPort', {'port': port});
   Future<void> setPassword(String password) =>
       _channel.invokeMethod('setPassword', {'password': password});
+
+  Future<void> setLaunchAtLogin(bool on) =>
+      _channel.invokeMethod('setLaunchAtLogin', {'on': on});
+  Future<void> showLogs() => _channel.invokeMethod('showLogs');
+
+  /// Opens a file picker for the matching data; cancelling changes nothing.
+  Future<void> chooseMatchingData() =>
+      _channel.invokeMethod('chooseMatchingData');
+  Future<void> clearMatchingData() =>
+      _channel.invokeMethod('clearMatchingData');
+
+  /// Puts a report on the clipboard, without the password or ComicVine key.
+  Future<void> copyDiagnostics() => _channel.invokeMethod('copyDiagnostics');
 
   /// A PNG QR code of [text].
   Future<Uint8List> qrCode(String text) async =>
