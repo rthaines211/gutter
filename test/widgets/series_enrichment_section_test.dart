@@ -150,7 +150,7 @@ void main() {
     expect(find.byType(GridView), findsNothing);
     final summary = find.byKey(const ValueKey('creators-summary'));
     expect(summary, findsOneWidget);
-    expect(find.descendant(of: summary, matching: find.text('WRITER')),
+    expect(find.descendant(of: summary, matching: find.text('Writer')),
         findsOneWidget);
     expect(
         find.descendant(
@@ -172,7 +172,7 @@ void main() {
         creators: const [Creator(name: 'J.G. Jones', role: 'cover')],
         expand: false);
     final summary = find.byKey(const ValueKey('creators-summary'));
-    expect(find.descendant(of: summary, matching: find.text('COVER')),
+    expect(find.descendant(of: summary, matching: find.text('Cover')),
         findsOneWidget);
     expect(find.textContaining('more'), findsNothing);
   });

@@ -101,7 +101,7 @@ class _BedtimeCardState extends ConsumerState<BedtimeCard>
                 child: Text(label,
                     style: TextStyle(
                         fontSize: 17,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: primary ? Scheme.onAccent(widget.accent) : scheme.tx)),
               ),
             ),
@@ -133,7 +133,7 @@ class _BedtimeCardState extends ConsumerState<BedtimeCard>
                     Text("It's $time",
                         style: TextStyle(
                             fontSize: 26,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             color: scheme.tx)),
                     const SizedBox(height: 2),
                     Text('Set a sleep timer?',

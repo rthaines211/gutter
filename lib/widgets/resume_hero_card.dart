@@ -442,7 +442,7 @@ class ResumeHeroCard extends ConsumerWidget {
                                       text: name,
                                       style: const TextStyle(
                                         fontSize: 15,
-                                        fontWeight: FontWeight.w700,
+                                        fontWeight: FontWeight.w600,
                                         color: _captionInk,
                                       ),
                                     ),

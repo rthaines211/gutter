@@ -161,7 +161,7 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
             'Reading',
             style: TextStyle(
               fontSize: 17,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: context.scheme.tx,
             ),
           ),
@@ -238,7 +238,7 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
             ControlsGroup(settings: _s, onChanged: _update, accent: accent),
             if (_s.tapZoneLayout != 'disabled')
               SettingsGroup(
-                title: 'TAP ZONES',
+                title: 'Tap zones',
                 accent: accent,
                 children: [
                   SettingsToggleRow(
@@ -253,7 +253,7 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
             // iPad's grip, not the comic.
             if (LayoutBreakpoint.isTablet(context))
               SettingsGroup(
-                title: 'RAIL',
+                title: 'Rail',
                 accent: accent,
                 children: [
                   SettingsSegRow(
@@ -269,7 +269,7 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
                 ],
               ),
             SettingsGroup(
-              title: 'PAGES',
+              title: 'Pages',
               accent: accent,
               children: [
                 SettingsSegRow(

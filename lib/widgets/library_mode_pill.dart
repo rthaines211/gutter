@@ -47,7 +47,7 @@ class LibraryModePill extends ConsumerWidget {
             Text(
               _labels[mode]!,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: context.scheme.t2,
               ),

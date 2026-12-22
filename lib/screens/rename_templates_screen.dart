@@ -220,7 +220,7 @@ class _RenameTemplatesScreenState
             TextField(
               key: ValueKey('template_field_$key'),
               controller: ctrl,
-              style: TextStyle(fontSize: 14.5, color: context.scheme.tx),
+              style: TextStyle(fontSize: 15, color: context.scheme.tx),
               decoration: InputDecoration(
                 hintText: 'e.g. {series} #{number:03} ({year})',
                 hintStyle: TextStyle(
@@ -266,7 +266,7 @@ class _RenameTemplatesScreenState
               Text(
                 'Preview: ${renderTemplateExample(ctrl.text)}',
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   color: context.scheme.t3,
                   fontStyle: FontStyle.italic,
                 ),

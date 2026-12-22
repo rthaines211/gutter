@@ -68,8 +68,8 @@ class CornerBox extends ConsumerWidget {
     );
 
     final stackStyle = AppTheme.monoCaption.copyWith(
-      fontSize: 10.5,
-      fontWeight: FontWeight.w700,
+      fontSize: 11,
+      fontWeight: FontWeight.w600,
       color: scheme.tx,
       height: 1,
     );
@@ -105,7 +105,7 @@ class CornerBox extends ConsumerWidget {
                       bandTrailing!,
                       style: AppTheme.monoCaption.copyWith(
                         fontSize: 10,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: onBand.withValues(alpha: 0.85),
                       ),
                     ),
@@ -137,7 +137,7 @@ class CornerBox extends ConsumerWidget {
                               bigCaption!.toUpperCase(),
                               style: AppTheme.monoCaption.copyWith(
                                 fontSize: 9,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 letterSpacing: 1,
                                 color: scheme.t3,
                               ),

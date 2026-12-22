@@ -10,7 +10,7 @@ LESEN
 • Seitenmodus oder vertikaler Scrollmodus
 • Von links nach rechts oder von rechts nach links, für Manga
 • Anpassen an Bildschirm, Breite oder Höhe
-• Umblättern mit Schieben, Überblenden oder ohne Animation
+• Umblättern mit Schieben, Seitenbiegung, Überblenden oder ohne Animation
 • Auswahl an Tippzonen-Layouts, Seitenhintergrund und Helligkeit
 • Optional: Umblättern mit den Lautstärketasten
 • Sleep-Timer fürs Lesen im Bett
@@ -27,6 +27,7 @@ SpinRack Pro
 Ein Kauf deckt alle künftigen Versionen ab. Nie ein Abo.
 • Geführter Zoom: Gehe eine Seite Panel für Panel durch, ebenso Doppelseiten. Die Panels werden auf deinem Gerät erkannt, deshalb funktioniert es auch mit Komga und Kavita. Dein erster Comic öffnet sich mit eingeschaltetem geführten Zoom. In deinen ersten 3 Comics ist er kostenlos, Doppelseiten inklusive
 • Offline-Downloads: Nimm Ausgaben von deinem Server mit. Deine ersten 3 Downloads sind kostenlos
+• Seitenbiegung: Die Seite biegt sich beim Umblättern unter deinem Finger, auf Wunsch mit Blättergeräusch. Kostenlos im ersten Comic, in dem du sie einschaltest
 • Mehr als ein Server
 • Lesestatistiken: Seiten pro Tag, Streaks und mehr, mit einer Karte zum Teilen. Die Karte zeigt deine Zahlen, nie, was du liest
 

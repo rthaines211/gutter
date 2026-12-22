@@ -395,7 +395,7 @@ class ControlsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SettingsGroup(
-      title: 'CONTROLS',
+      title: 'Controls',
       accent: accent,
       children: [
         SettingsSegRow(

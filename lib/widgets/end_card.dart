@@ -108,7 +108,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
       widget.totalCount > 0 ? (widget.readCount / widget.totalCount).clamp(0.0, 1.0) : 0.0;
 
   // ── Type helpers ──────────────────────────────────────────────────────────
-  TextStyle _mono({double size = 11, Color? color, double spacing = 1.2, FontWeight weight = FontWeight.w600}) {
+  TextStyle _mono({double size = 11, Color? color, double spacing = 0.2, FontWeight weight = FontWeight.w600}) {
     return TextStyle(
       fontFamily: '.SF Mono',
       fontFamilyFallback: const ['JetBrains Mono', 'monospace'],
@@ -339,7 +339,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
                       widget.currentIssueTitle,
                       style: TextStyle(
                         fontSize: 28,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         letterSpacing: -0.6,
                         height: 1.07,
                         color: _onScrim,
@@ -372,7 +372,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('UP NEXT', style: _mono(size: 12, color: _accent, spacing: 2, weight: FontWeight.w700)),
+        Text('Up next', style: _mono(size: 12, color: _accent, spacing: 0.2, weight: FontWeight.w600)),
         if (widget.offlineNote != null) ...[
           const SizedBox(height: 8),
           Text('${widget.offlineNote} · next on this ${LayoutBreakpoint.deviceNoun}:',
@@ -392,7 +392,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
                     next.name,
                     style: TextStyle(
                       fontSize: 24,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       letterSpacing: -0.5,
                       height: 1.1,
                       color: _onScrim,
@@ -426,9 +426,6 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
             shape: BoxShape.circle,
             color: _accent.withValues(alpha: 0.12),
             border: Border.all(color: _accent.withValues(alpha: 0.4)),
-            boxShadow: [
-              BoxShadow(color: _accent.withValues(alpha: 0.25), blurRadius: 40),
-            ],
           ),
           child: Icon(
               widget.offlineNote != null
@@ -443,7 +440,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 26,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
             letterSpacing: -0.5,
             color: _onScrim,
           ),
@@ -451,10 +448,10 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
         const SizedBox(height: 8),
         Text(
           widget.offlineNote != null
-              ? 'DOWNLOAD IT WHEN YOU\'RE BACK ONLINE'
-              : 'ALL ${widget.totalCount} ISSUES READ · ${widget.currentSeriesName.toUpperCase()}',
+              ? 'Download it when you\'re back online'
+              : 'All ${widget.totalCount} issues read · ${widget.currentSeriesName}',
           textAlign: TextAlign.center,
-          style: _mono(size: 11, color: _onScrimSecondary, spacing: 1.2),
+          style: _mono(size: 11, color: _onScrimSecondary, spacing: 0.2),
         ),
         const SizedBox(height: 22),
         ConstrainedBox(
@@ -481,7 +478,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
           child: const Icon(Icons.check_rounded, size: 13, color: AppTheme.green),
         ),
         const SizedBox(width: 10),
-        Text('ISSUE COMPLETE', style: _mono(size: 12, color: _onScrimSecondary, spacing: 1.6)),
+        Text('Issue complete', style: _mono(size: 12, color: _onScrimSecondary, spacing: 0.2)),
       ],
     );
   }
@@ -493,13 +490,13 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('SERIES PROGRESS', style: _mono(size: 11)),
+            Text('Series progress', style: _mono(size: 11)),
             Text.rich(
               TextSpan(
                 children: [
                   TextSpan(
                     text: '${widget.readCount}',
-                    style: _mono(size: 12, color: _onScrim, spacing: 0.4, weight: FontWeight.w700),
+                    style: _mono(size: 12, color: _onScrim, spacing: 0.4, weight: FontWeight.w600),
                   ),
                   TextSpan(
                     text: ' / ${widget.totalCount}',
@@ -521,7 +518,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
           ),
         ),
         const SizedBox(height: 9),
-        Text('${(_progress * 100).round()}% OF SERIES READ', style: _mono(size: 10.5)),
+        Text('${(_progress * 100).round()}% of series read', style: _mono(size: 11)),
       ],
     );
   }
@@ -567,9 +564,8 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
             decoration: BoxDecoration(
               color: _accent,
               borderRadius: BorderRadius.circular(AppTheme.pill),
-              boxShadow: [BoxShadow(color: _accent.withValues(alpha: 0.5), blurRadius: 10)],
             ),
-            child: Text('NEW', style: _mono(size: 9, color: Scheme.onAccent(_accent), spacing: 0.6, weight: FontWeight.w700)),
+            child: Text('New', style: _mono(size: 10, color: Scheme.onAccent(_accent), weight: FontWeight.w600)),
           ),
         ),
       ],
@@ -591,7 +587,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
           minimumSize: const Size(0, 54),
           padding: const EdgeInsets.symmetric(horizontal: 26),
           shape: const StadiumBorder(),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
     );
@@ -614,7 +610,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
             minimumSize: const Size(0, 54),
             padding: const EdgeInsets.symmetric(horizontal: 26),
             shape: const StadiumBorder(),
-            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2),
+            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
         ),
       );
@@ -631,7 +627,7 @@ class _EndCardState extends State<EndCard> with SingleTickerProviderStateMixin {
         minimumSize: const Size(0, 46),
         padding: const EdgeInsets.symmetric(horizontal: 20),
         shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.2),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
     );
   }

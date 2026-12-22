@@ -131,7 +131,7 @@ class DesktopSidebar extends ConsumerWidget {
                 ],
                 if (smartFilters.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  const _GroupHeader('Smart Lists'),
+                  const _GroupHeader('Smart lists'),
                   for (final f in smartFilters)
                     _FilterRow(
                       label: f.name,
@@ -263,8 +263,8 @@ class _GroupHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
-        child: Text(label.toUpperCase(),
-            style: context.sectionHeader.copyWith(fontSize: 10)),
+        child: Text(label,
+            style: context.sectionHeader.copyWith(fontSize: 12)),
       );
 }
 

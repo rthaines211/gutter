@@ -209,7 +209,7 @@ class _SmartFilterEditorState extends ConsumerState<SmartFilterEditor> {
               const SizedBox(height: 20),
               // Conditions header
               Text(
-                'CONDITIONS',
+                'Conditions',
                 style: context.sectionHeader,
               ),
               const SizedBox(height: 12),

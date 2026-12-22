@@ -114,9 +114,9 @@ void main() {
 
   testWidgets('RTL tap curls the other way', (tester) async {
     final h = await open(tester, extra: {'reading_direction': 'rtl'});
-    // The right zone turns to index 1 in RTL in every mode today (left
-    // zone → _handleVolumeUp → _turnPage(-1)); the curl just mirrors.
-    await tapAt(tester, 700);
+    // In RTL the left zone reads on (#93, rtl_turn_test); the curl just
+    // mirrors.
+    await tapAt(tester, 40);
     await settleImages(tester);
     expect(h.stateOf(tester).currentPage, 1);
     expect(pageOnScreen(tester), 1);

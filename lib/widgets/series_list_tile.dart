@@ -13,6 +13,9 @@ class SeriesListTile extends StatelessWidget {
 
   final Color accent;
 
+  /// False hides the NEW badge (see [Series.newBadgesUseful]).
+  final bool showNewBadge;
+
   const SeriesListTile({
     super.key,
     required this.series,
@@ -20,6 +23,7 @@ class SeriesListTile extends StatelessWidget {
     required this.onTap,
     this.onLongPress,
     this.accent = AppTheme.accent,
+    this.showNewBadge = true,
   });
 
   @override
@@ -77,7 +81,7 @@ class SeriesListTile extends StatelessWidget {
                         ),
                       ),
                       // Same rule as the grid tile's NEW badge.
-                      if (series.isUnread && series.isRecentlyAdded && !series.isCompleted) ...[
+                      if (showNewBadge && series.isNew) ...[
                         const SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
@@ -89,7 +93,7 @@ class SeriesListTile extends StatelessWidget {
                             'NEW',
                             style: TextStyle(
                               fontSize: 8,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               fontFamily: '.SF Mono',
                               fontFamilyFallback: ['JetBrains Mono', 'monospace'],
                               letterSpacing: 0.3,

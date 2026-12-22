@@ -133,7 +133,8 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                   iconColor: accent,
                   label: 'Downloads',
                   sub: 'Offline reading',
-                  value: '$totalDownloads series',
+                  // One DownloadItem per comic, not per series.
+                  value: '$totalDownloads issue${totalDownloads == 1 ? '' : 's'}',
                   onTap: () => _push(context, const DownloadsScreen(), '/downloads'),
                 ),
                 _MoreRow(
@@ -296,7 +297,6 @@ class _StatusTile extends StatelessWidget {
                   width: 6, height: 6,
                   decoration: BoxDecoration(
                     color: color, shape: BoxShape.circle,
-                    boxShadow: [BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 6)],
                   ),
                 ),
               ],
@@ -304,7 +304,7 @@ class _StatusTile extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(value, style: const TextStyle(
-            fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.5, height: 1)),
+            fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: -0.5, height: 1)),
           if (sub != null) ...[
             const SizedBox(height: 2),
             Text(sub!, style: context.monoCaption),
@@ -330,7 +330,7 @@ class _MoreGroup extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(32, 0, 32, 6),
-            child: Text(header.toUpperCase(), style: context.sectionHeader),
+            child: Text(header, style: context.sectionHeader),
           ),
           Container(
             margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -401,7 +401,7 @@ class _MoreRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(label, style: const TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w500, letterSpacing: -0.15)),
+                    fontSize: 15, fontWeight: FontWeight.w500)),
                   if (sub != null)
                     Text(sub!, style: TextStyle(
                       fontSize: 11, color: context.scheme.t3, height: 1.4)),
