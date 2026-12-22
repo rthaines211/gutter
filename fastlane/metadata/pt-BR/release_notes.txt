@@ -1,5 +1,7 @@
 Novo: página que se curva. A página se dobra sob o seu dedo quando você vira, com som opcional. No leitor, abra Aa > More reader settings > Page turn e escolha Curl. Faz parte do SpinRack Pro, e é grátis no primeiro quadrinho em que você ativar.
 
+Novo: BookOrbit e Calibre-Web. Escolha OPDS como tipo de servidor, digite o endereço do seu servidor e o seu login, e seus quadrinhos CBZ aparecem agrupados por série. Ao abrir um quadrinho, ele é baixado primeiro, e essa cópia some quando você o fecha. Toque em Download para mantê-la; seus 3 primeiros downloads são grátis. No BookOrbit, entre com um usuário OPDS das configurações dele.
+
 O zoom guiado em páginas duplas agora também para no meio, para você ver a arte que passa pela dobra.
 
 Correções e acabamento:

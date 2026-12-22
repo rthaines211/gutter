@@ -4,7 +4,7 @@ EXPERIMENTE EM SEGUNDOS
 Ainda não tem quadrinhos? Toque em “Try a sample comic” na primeira tela e comece a ler. Tem arquivos CBZ? Toque em “Import comics from Files” e escolha-os. Sem conta e sem nada para configurar.
 
 TRAGA SEU SERVIDOR
-Conecte-se ao Komga ou ao Kavita com seu nome de usuário e senha ou com uma chave de API, a qualquer catálogo OPDS com streaming de páginas (OPDS-PSE), ou a um servidor Gutter auto-hospedado. Suas séries, capas e o ponto em que você parou em cada edição aparecem. Com Komga, Kavita ou um servidor Gutter, o progresso é sincronizado nos dois sentidos.
+Conecte-se ao Komga ou ao Kavita com seu nome de usuário e senha ou com uma chave de API, ao BookOrbit, ao Calibre-Web ou a qualquer catálogo OPDS com streaming de páginas (OPDS-PSE) ou download de arquivos CBZ, ou a um servidor Gutter auto-hospedado. Suas séries, capas e o ponto em que você parou em cada edição aparecem. Com Komga, Kavita ou um servidor Gutter, o progresso é sincronizado nos dois sentidos.
 
 LEITURA
 • Modo página ou rolagem vertical
