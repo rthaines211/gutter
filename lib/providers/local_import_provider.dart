@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import '../config/platform.dart';
 import '../models/free_shelf.dart';
 import '../services/local_import.dart';
 import 'cache_providers.dart';
@@ -20,8 +21,9 @@ import 'source_provider.dart';
 /// app's temp directory, empty when they cancel; the import deletes each
 /// copy when it is done with it.
 final comicFilePickerProvider = Provider<Future<List<String>> Function()>(
-    (ref) => () async =>
-        await const MethodChannel('app.comic_reader/files')
+    (ref) => () async => isMac
+        ? const <String>[]
+        : await const MethodChannel('app.comic_reader/files')
             .invokeListMethod<String>('pickComics') ??
         const []);
 

@@ -11,6 +11,11 @@ class DownloadCancelled implements Exception {
 
 typedef PageFile = ({String url, String dest});
 
+/// The file name of a whole comic file (a CBZ from a catalog that serves
+/// files, not pages), fetched into the comic's directory and unpacked into
+/// pages/ by DownloadManager.
+const wholeFileName = 'book.cbz';
+
 /// Gets a comic's page files to disk. [start] hands them off (they may keep
 /// downloading while the app is suspended); [wait] resolves once every file
 /// is at its dest. A file at its dest is complete — both fetchers write it
@@ -60,7 +65,9 @@ class HttpFetcher implements PageFetcher {
     if (job == null) throw const DownloadCancelled();
     try {
       for (final (i, f) in job.files.indexed) {
-        if (!File(f.dest).existsSync()) {
+        if (!File(f.dest).existsSync() && p.basename(f.dest) == wholeFileName) {
+          await _streamToFile(f, job.headers, cancelled);
+        } else if (!File(f.dest).existsSync()) {
           final res = await Future.any([
             _client
                 .get(Uri.parse(f.url), headers: job.headers)
@@ -80,6 +87,36 @@ class HttpFetcher implements PageFetcher {
     } finally {
       _cancels.remove(taskId);
     }
+  }
+
+  /// A whole comic file can be hundreds of MB: streamed to disk, with a
+  /// timeout on silence (60 s between chunks) rather than on the total.
+  Future<void> _streamToFile(
+      PageFile f, Map<String, String> headers, Future<void> cancelled) async {
+    var stop = false;
+    cancelled.then((_) => stop = true).ignore();
+    final req = http.Request('GET', Uri.parse(f.url))..headers.addAll(headers);
+    final res = await Future.any([
+      _client.send(req).timeout(const Duration(seconds: 60)),
+      cancelled.then<http.StreamedResponse>((_) => throw const DownloadCancelled()),
+    ]);
+    if (res.statusCode != 200) {
+      res.stream.listen(null).cancel().ignore();
+      throw Exception('Download failed: ${res.statusCode}');
+    }
+    final part = File('${f.dest}.part');
+    final sink = part.openWrite();
+    try {
+      await for (final chunk
+          in res.stream.timeout(const Duration(seconds: 60))) {
+        if (stop) throw const DownloadCancelled();
+        sink.add(chunk);
+      }
+    } finally {
+      await sink.close();
+    }
+    if (stop) throw const DownloadCancelled();
+    await part.rename(f.dest);
   }
 }
 

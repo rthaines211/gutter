@@ -42,8 +42,8 @@ class _ScanBannerState extends ConsumerState<ScanBanner> {
     }
     if (!mounted) return;
     var n = 0;
-    // Only a Gutter server has a match Review queue.
-    if (ref.read(gutterFeaturesProvider)) {
+    // Only a Gutter server (or an LCS source on the Mac) has a Review queue.
+    if (ref.read(libraryFeaturesProvider)) {
       try {
         ref.invalidate(reviewQueueProvider);
         n = (await ref.read(reviewQueueProvider.future)).items.length;

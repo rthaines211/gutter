@@ -165,7 +165,7 @@ class IssueListRow extends ConsumerWidget {
                             issue.number ?? '?',
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               color: context.scheme.t2,
                               fontFamily: '.SF Mono',
                               fontFamilyFallback: const ['JetBrains Mono', 'monospace'],
@@ -186,7 +186,7 @@ class IssueListRow extends ConsumerWidget {
                   Text(
                     issue.enrichedDisplayTitle ?? issue.name,
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: isCompleted ? context.scheme.t2 : context.scheme.tx,
                     ),
@@ -232,11 +232,11 @@ class IssueListRow extends ConsumerWidget {
               comicId: issue.id,
               sourceId: ref.read(activeSourceProvider).id,
               onTap: () {
-                if (!requirePro(context, ref,
-                    reason: 'Downloads are part of Pro.')) {
+                final source = ref.read(activeSourceProvider);
+                if (!requireProDownloads(
+                    context, ref, ['${source.id}/${issue.id}'])) {
                   return;
                 }
-                final source = ref.read(activeSourceProvider);
                 ref.read(downloadManagerProvider)?.enqueue(
                   comicId: issue.id,
                   sourceId: source.id,

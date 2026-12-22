@@ -138,11 +138,13 @@ List<Series> applyLibraryFilter(List<MirrorSeries> all, LibraryFilter f,
 }
 
 /// Filter-aware facet counts. Status + metadata filters apply; the text query
-/// does not (the app never passed `q` to /facets either).
+/// does not (the app never passed `q` to /facets either). [onDevice] as in
+/// [applyLibraryFilter].
 List<FacetValue> computeFacets(
-    List<MirrorSeries> all, String facet, LibraryFilter f) {
-  final base = all.where(
-      (m) => _matchesStatus(m.series, f.status, null) && _matchesMeta(m.series, f));
+    List<MirrorSeries> all, String facet, LibraryFilter f,
+    {Set<String>? onDevice}) {
+  final base = all.where((m) =>
+      _matchesStatus(m.series, f.status, onDevice) && _matchesMeta(m.series, f));
   final counts = <String, int>{};
   for (final m in base) {
     final s = m.series;

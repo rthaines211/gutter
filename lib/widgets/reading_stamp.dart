@@ -7,11 +7,11 @@ import '../config/comic_style.dart';
 import '../config/scheme.dart';
 import '../models/stats_summary.dart';
 import 'corner_box.dart';
-import 'longbox_mark.dart';
+import 'spinrack_mark.dart';
 
 /// This month's reading as a collectible stamp: a perforated card in the
 /// corner-box trade dress. Pages read take the big slot; month, year and
-/// issues finished take the stack; the Longbox mark sits on an accent dot.
+/// issues finished take the stack; the SpinRack mark sits on an accent dot.
 ///
 /// Uses only figures the stats summary scopes to the month (pages, issues,
 /// time read) plus the current streak, so nothing all-time is passed off as
@@ -52,8 +52,8 @@ class ReadingStamp extends ConsumerWidget {
     final spine = scheme.dark ? const Color(0xFFF8F0DD) : scheme.tx;
 
     final footStyle = AppTheme.monoCaption.copyWith(
-      fontSize: 9.5,
-      fontWeight: FontWeight.w700,
+      fontSize: 10,
+      fontWeight: FontWeight.w600,
       color: scheme.t2,
       letterSpacing: 0.4,
     );
@@ -97,7 +97,7 @@ class ReadingStamp extends ConsumerWidget {
                     height: 118,
                     decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
                   ),
-                  LongboxMark(size: 104, accent: accent, spineColor: spine),
+                  SpinRackMark(size: 104, accent: accent, rackColor: spine),
                 ],
               ),
             ),

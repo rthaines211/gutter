@@ -60,6 +60,17 @@ void main() {
       expect(find.text('Offline · nothing downloaded'), findsOneWidget);
     });
 
+    testWidgets('strip is a button to VoiceOver', (tester) async {
+      final handle = tester.ensureSemantics();
+      final fake = FakeConnectivity(true);
+      await _pumpOverlay(tester, fake);
+      fake.emit(false);
+      await tester.pump();
+      expect(tester.getSemantics(find.text('Offline · nothing downloaded')),
+          isSemantics(isButton: true));
+      handle.dispose();
+    });
+
     testWidgets('strip steps aside over a pushed page (the reader)', (tester) async {
       atRootRoute.value = true;
       final fake = FakeConnectivity(true);

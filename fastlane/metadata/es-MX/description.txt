@@ -1,16 +1,16 @@
-Gutter es un lector para los cómics que ya tienes: archivos CBZ en tu iPhone o iPad, o la biblioteca de tu propio servidor Komga, Kavita, OPDS o Gutter. Leer, importar archivos y sincronizar tu progreso es gratis. Pro es una sola compra, nunca una suscripción.
+SpinRack es un lector para los cómics que ya tienes: archivos CBZ en tu iPhone o iPad, o la biblioteca de tu propio servidor Komga, Kavita, OPDS o Gutter. Leer, importar archivos y sincronizar tu progreso es gratis. Pro es una sola compra, nunca una suscripción.
 
 PRUÉBALO EN SEGUNDOS
 ¿Todavía no tienes cómics? Toca «Try a sample comic» en la primera pantalla y empieza a leer. ¿Tienes archivos CBZ? Toca «Import comics from Files» y elígelos. Sin cuenta y sin nada que configurar.
 
 TRAE TU SERVIDOR
-Conéctate a Komga o Kavita con tu usuario y contraseña o con una clave de API, a cualquier catálogo OPDS con transmisión de páginas (OPDS-PSE), o a un servidor Gutter autoalojado. Aparecen tus series, tus portadas y el punto donde te quedaste en cada número. Con Komga, Kavita o un servidor Gutter, el progreso se sincroniza en ambos sentidos.
+Conéctate a Komga o Kavita con tu usuario y contraseña o con una clave de API, a BookOrbit, a Calibre-Web o a cualquier catálogo OPDS con transmisión de páginas (OPDS-PSE) o descarga de archivos CBZ, o a un servidor Gutter autoalojado. Aparecen tus series, tus portadas y el punto donde te quedaste en cada número. Con Komga, Kavita o un servidor Gutter, el progreso se sincroniza en ambos sentidos.
 
 LECTURA
 • Modo página o desplazamiento vertical
 • De izquierda a derecha, o de derecha a izquierda para manga
 • Ajuste a la pantalla, al ancho o al alto
-• Cambio de página deslizante, con fundido o instantáneo
+• Cambio de página deslizante, con curvatura de página, con fundido o instantáneo
 • Varias disposiciones de zonas táctiles, fondo de página y brillo a elegir
 • Cambio de página opcional con los botones de volumen
 • Temporizador de sueño para leer en la cama
@@ -23,14 +23,17 @@ TU BIBLIOTECA
 • Colas de lectura para planear qué leer después
 • Puedes seguir explorando tu biblioteca cuando el servidor está fuera de alcance
 
-GUTTER PRO
+SpinRack Pro
 Una sola compra cubre todas las versiones futuras. Nunca una suscripción.
-• Zoom guiado: recorre la página viñeta por viñeta, y también las páginas dobles. Las viñetas se detectan en tu dispositivo, así que también funciona con Komga y Kavita. Tu primer cómic se abre con el zoom guiado activado, gratis en ese número
-• Descargas sin conexión: lleva contigo los números de tu servidor
+• Zoom guiado: recorre la página viñeta por viñeta, y también las páginas dobles. Las viñetas se detectan en tu dispositivo, así que también funciona con Komga y Kavita. Tu primer cómic se abre con el zoom guiado activado. Es gratis en tus primeros 3 cómics, páginas dobles incluidas
+• Descargas sin conexión: lleva contigo los números de tu servidor. Tus primeras 3 descargas son gratis
+• Página que se curva: la página se dobla bajo tu dedo al pasarla, con un sonido opcional. Gratis en tu primer cómic con la opción activada
 • Más de un servidor
 • Estadísticas de lectura: páginas por día, rachas y más, con una tarjeta para compartir. La tarjeta muestra tus números, nunca lo que lees
 
 PRIVACIDAD
-Gutter no recopila nada. Sin cuentas, analíticas, anuncios ni rastreo. Solo se comunica con los servidores que agregas.
+SpinRack no recopila nada. Sin cuentas, analíticas, anuncios ni rastreo. Solo se comunica con los servidores que agregas.
 
-Gutter no vende cómics. Aparte del ejemplo gratis, necesitas tus propios archivos CBZ, o tu propio servidor Komga, Kavita, OPDS o Gutter. El servidor Gutter es gratuito y de código abierto: github.com/rthaines211/gutter-server
+SpinRack no vende cómics. Aparte del ejemplo gratis, necesitas tus propios archivos CBZ, o tu propio servidor Komga, Kavita, OPDS o Gutter. El servidor Gutter es gratuito y de código abierto: github.com/rthaines211/local-comic-server
+
+SpinRack se llamaba Gutter antes de la versión 1.0.9.

@@ -1,5 +1,5 @@
 name: comic_reader_app
-description: "Gutter: a comic reader for iPad and iPhone that connects to self-hosted Komga servers."
+description: "SpinRack: a comic reader for iPad and iPhone that connects to self-hosted Komga servers."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.6+11
+version: 1.1.0+15
 
 environment:
   sdk: ^3.11.0
@@ -57,6 +57,7 @@ dependencies:
   background_downloader: ^9.5.9
   in_app_purchase: ^3.3.1
   in_app_review: ^2.0.12
+  package_info_plus: ^9.0.1
   archive: ^4.0.9
 
 dev_dependencies:
@@ -90,6 +91,10 @@ flutter:
     - assets/publishers/
     - assets/sample/
     - assets/free_shelf/
+    - assets/sounds/
+    - assets/fonts/Sora-OFL.txt
+  shaders:
+    - shaders/page_curl.frag
 
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -126,3 +131,7 @@ flutter:
     - family: Bangers
       fonts:
         - asset: assets/fonts/Bangers-Regular.ttf
+    - family: Sora
+      fonts:
+        - asset: assets/fonts/Sora-SemiBold.ttf
+          weight: 600

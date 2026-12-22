@@ -21,12 +21,22 @@ class SettingsNotifier extends AsyncNotifier<ReaderSettings> {
   // default sends volume_keys: true for every new device, and App Review
   // 2.5.9 wants hardware-button hijacking off until the user turns it on.
   static const _volumeOptInKey = 'volume_keys_opt_in';
+  // The hand holding this device (one-handed layout). Kept on the device:
+  // it's about how this iPad or phone is held, and the Gutter server's
+  // settings row has no column for it, so a fetch would drop it.
+  static const _thumbHandKey = 'reader_thumb_hand';
+  // Page-curl sound: kept on the device for the same reason.
+  static const _pageSoundKey = 'reader_page_sound';
 
   @override
   Future<ReaderSettings> build() async {
-    final s = await _load();
-    if (!isStore) return s;
+    var s = await _load();
     final prefs = await SharedPreferences.getInstance();
+    s = s.copyWith(
+      thumbHand: prefs.getString(_thumbHandKey) ?? s.thumbHand,
+      pageSound: prefs.getBool(_pageSoundKey) ?? s.pageSound,
+    );
+    if (!isStore) return s;
     return s.copyWith(volumeKeys: prefs.getBool(_volumeOptInKey) ?? false);
   }
 
@@ -60,6 +70,8 @@ class SettingsNotifier extends AsyncNotifier<ReaderSettings> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_cacheKey, jsonEncode(settings.toJson()));
     if (isStore) await prefs.setBool(_volumeOptInKey, settings.volumeKeys);
+    await prefs.setString(_thumbHandKey, settings.thumbHand);
+    await prefs.setBool(_pageSoundKey, settings.pageSound);
     try {
       await _client.updateSettings(settings);
       await prefs.setBool(_dirtyKey, false);

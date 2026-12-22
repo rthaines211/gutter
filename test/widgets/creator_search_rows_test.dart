@@ -64,7 +64,7 @@ void main() {
   testWidgets('empty query shows nothing', (t) async {
     await _pump(t, query: '', createCreators: (ref) => _kingCreators);
 
-    expect(find.text('CREATORS'), findsNothing);
+    expect(find.text('Creators'), findsNothing);
     expect(find.text('Tom King'), findsNothing);
   });
 
@@ -75,7 +75,7 @@ void main() {
       createCreators: (ref) => throw Exception('offline'),
     );
 
-    expect(find.text('CREATORS'), findsNothing);
+    expect(find.text('Creators'), findsNothing);
     expect(find.text('Tom King'), findsNothing);
     expect(find.textContaining('offline'), findsNothing);
     expect(find.textContaining('Error'), findsNothing);

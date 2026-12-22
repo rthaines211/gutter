@@ -1,1 +1,1 @@
-cbz,cbr,manga,webtoon,book,graphic,novel,library,panel,guided,offline,superhero,self,hosted,server
+cbz,cbr,manga,webtoon,gutter,graphic,novel,library,panel,guided,offline,superhero,self,hosted,server

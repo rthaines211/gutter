@@ -102,7 +102,7 @@ void main() {
       expect(
         resolveReaderTap(
           layout: 'thumb',
-          normalized: const Offset(0.8, 0.2),
+          normalized: const Offset(0.9, 0.1),
           chromeVisible: false,
           scrollMode: false,
           offStep: false,
@@ -146,6 +146,31 @@ void main() {
           offStep: true,
         ),
         ChromeTapResult.toggleChrome,
+      );
+    });
+
+    test('thumb passes the hand and size through', () {
+      expect(
+        resolveReaderTap(
+          layout: 'thumb',
+          normalized: const Offset(0.1, 0.8),
+          chromeVisible: false,
+          scrollMode: false,
+          offStep: false,
+          leftHand: true,
+        ),
+        ChromeTapResult.forward,
+      );
+      expect(
+        resolveReaderTap(
+          layout: 'thumb',
+          normalized: const Offset(0.8, 0.4),
+          chromeVisible: false,
+          scrollMode: false,
+          offStep: false,
+          compact: true,
+        ),
+        ChromeTapResult.back,
       );
     });
 

@@ -36,7 +36,11 @@ class StatsHistoryNotifier extends Notifier<StatsHistoryState> {
     return const StatsHistoryState();
   }
 
+  /// Bumped by [refresh]; a load started before it drops its result.
+  int _generation = 0;
+
   Future<void> _loadPage(int page) async {
+    final gen = _generation;
     state = state.copyWith(loading: true);
     try {
       final result = ref.read(isCustomSourceProvider)
@@ -46,6 +50,8 @@ class StatsHistoryNotifier extends Notifier<StatsHistoryState> {
               _byId(await ref.read(mirrorLibraryProvider.future)),
               page: page,
               limit: 20);
+      if (!ref.mounted) return;
+      if (gen != _generation) return;
       state = state.copyWith(
         sessions: [...state.sessions, ...result.sessions],
         total: result.total,
@@ -53,6 +59,8 @@ class StatsHistoryNotifier extends Notifier<StatsHistoryState> {
         loading: false,
       );
     } catch (e) {
+      if (!ref.mounted) return;
+      if (gen != _generation) return;
       state = state.copyWith(loading: false, error: e.toString());
     }
   }
@@ -63,6 +71,7 @@ class StatsHistoryNotifier extends Notifier<StatsHistoryState> {
   }
 
   Future<void> refresh() async {
+    _generation++;
     state = const StatsHistoryState();
     await _loadPage(1);
   }

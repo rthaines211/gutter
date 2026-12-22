@@ -34,11 +34,41 @@ void main() {
     expect(actionAt('edge', const Offset(0.55, 0.5)), TapAction.right);
   });
 
-  test('thumb: right strip top back, bottom forward, rest menu', () {
-    expect(actionAt('thumb', const Offset(0.9, 0.2)), TapAction.back);
-    expect(actionAt('thumb', const Offset(0.9, 0.8)), TapAction.forward);
-    expect(actionAt('thumb', const Offset(0.6, 0.5)), TapAction.forward); // boundary
-    expect(actionAt('thumb', const Offset(0.3, 0.2)), TapAction.menu);
-    expect(actionAt('thumb', const Offset(0.3, 0.8)), TapAction.menu);
+  test('thumb (iPad, right hand): tall forward strip on the right edge, small back at its top', () {
+    expect(actionAt('thumb', const Offset(0.9, 0.1)), TapAction.back);
+    expect(actionAt('thumb', const Offset(0.9, 0.5)), TapAction.forward);
+    expect(actionAt('thumb', const Offset(0.9, 0.95)), TapAction.forward);
+    expect(actionAt('thumb', const Offset(0.72, 0.5)), TapAction.forward); // boundary
+    expect(actionAt('thumb', const Offset(0.9, 0.2)), TapAction.forward); // back ends at 0.2
+    expect(actionAt('thumb', const Offset(0.6, 0.5)), TapAction.menu);
+    expect(actionAt('thumb', const Offset(0.1, 0.1)), TapAction.menu);
+    expect(actionAt('thumb', const Offset(0.1, 0.9)), TapAction.menu);
+  });
+
+  test('thumb (iPad, left hand): the same strip mirrored onto the left edge', () {
+    expect(actionAt('thumb', const Offset(0.1, 0.1), leftHand: true), TapAction.back);
+    expect(actionAt('thumb', const Offset(0.1, 0.5), leftHand: true), TapAction.forward);
+    expect(actionAt('thumb', const Offset(0.27, 0.5), leftHand: true), TapAction.forward);
+    expect(actionAt('thumb', const Offset(0.9, 0.5), leftHand: true), TapAction.menu);
+    expect(actionAt('thumb', const Offset(0.9, 0.1), leftHand: true), TapAction.menu);
+  });
+
+  test('thumb (phone): the thumb\'s lower reach on the held side', () {
+    expect(actionAt('thumb', const Offset(0.8, 0.4), compact: true), TapAction.back);
+    expect(actionAt('thumb', const Offset(0.8, 0.8), compact: true), TapAction.forward);
+    expect(actionAt('thumb', const Offset(0.5, 0.95), compact: true), TapAction.forward);
+    expect(actionAt('thumb', const Offset(0.8, 0.1), compact: true), TapAction.menu); // out of reach
+    expect(actionAt('thumb', const Offset(0.2, 0.8), compact: true), TapAction.menu);
+    expect(actionAt('thumb', const Offset(0.2, 0.8), compact: true, leftHand: true), TapAction.forward);
+    expect(actionAt('thumb', const Offset(0.2, 0.4), compact: true, leftHand: true), TapAction.back);
+    expect(actionAt('thumb', const Offset(0.8, 0.8), compact: true, leftHand: true), TapAction.menu);
+  });
+
+  test('hand and size change only the thumb layout', () {
+    for (final layout in ['standard', 'edge', 'disabled']) {
+      for (final p in const [Offset(0.1, 0.5), Offset(0.5, 0.5), Offset(0.9, 0.9)]) {
+        expect(actionAt(layout, p, leftHand: true, compact: true), actionAt(layout, p));
+      }
+    }
   });
 }

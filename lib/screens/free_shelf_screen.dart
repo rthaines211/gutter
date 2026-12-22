@@ -15,7 +15,7 @@ import '../providers/providers.dart';
 import '../providers/source_provider.dart';
 import '../services/local_import.dart' show LocalImportError;
 import '../widgets/local_import_button.dart';
-import '../widgets/longbox_mark.dart';
+import '../widgets/spinrack_mark.dart';
 import '../widgets/shimmer_box.dart';
 import 'onboarding_screen.dart';
 
@@ -145,7 +145,7 @@ class _WelcomeHeader extends ConsumerWidget {
         children: [
           Row(
             children: [
-              LongboxMark(size: 40, accent: accent),
+              SpinRackMark(size: 40, accent: accent),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(appName,

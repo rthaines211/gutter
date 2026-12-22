@@ -134,6 +134,69 @@ ImportedComic importCbzSync(String cbzPath, String docsDir, String sourceId,
   final comicDir = p.join(docsDir, 'downloads', sourceId, comicId);
   if (isDownloadComplete(comicDir)) fail(LocalImportError.alreadyImported);
 
+  final dir = Directory(comicDir);
+  // A leftover from an import that was killed partway.
+  if (dir.existsSync()) dir.deleteSync(recursive: true);
+  try {
+    final pagesDir = p.join(comicDir, 'pages');
+    final unpacked = unpackCbzSync(cbzPath, pagesDir,
+        maxBytes: maxBytes, fileName: fileName);
+    final size = unpacked.size;
+
+    // ponytail: the first issue imported gives the series its cover, not
+    // the lowest-numbered one.
+    final cover = File(p.join(docsDir, 'covers', sourceId, '$seriesId.jpg'));
+    if (!cover.existsSync()) {
+      cover.parent.createSync(recursive: true);
+      File(unpacked.firstPage).copySync(cover.path);
+    }
+
+    // metadata.json marks the comic complete, so it goes last, atomically.
+    final tmp = File(p.join(comicDir, 'metadata.json.tmp'));
+    tmp.writeAsStringSync(
+        jsonEncode({
+          ...?extra,
+          'comic_id': comicId,
+          'source_id': sourceId,
+          'series_id': seriesId,
+          'series_name': parsed.series,
+          'comic_name': comicName,
+          'number': parsed.number,
+          'page_count': unpacked.pageCount,
+          'downloaded_at': DateTime.now().toUtc().toIso8601String(),
+          'size_bytes': size,
+        }),
+        flush: true);
+    tmp.renameSync(p.join(comicDir, 'metadata.json'));
+    return (
+      comicId: comicId,
+      seriesId: seriesId,
+      seriesName: parsed.series,
+      comicName: comicName,
+      number: parsed.number,
+      pageCount: unpacked.pageCount,
+    );
+  } catch (_) {
+    // Any failure (a bad zip, a full disk): leave no partial comic behind.
+    try {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    } catch (_) {}
+    rethrow;
+  }
+}
+
+/// Unpacks the page images of the CBZ at [cbzPath] into [pagesDir] as
+/// `<n>.<ext>` (the names a download has), in natural name order. Shared by
+/// [importCbz] and whole-file downloads. Throws [LocalImportException]
+/// (named [fileName]) for a file that isn't a zip, has no images, or would
+/// unpack past [maxBytes]; on any failure [pagesDir] is left for the caller
+/// to delete. Synchronous: run it in an isolate.
+({int pageCount, int size, String firstPage}) unpackCbzSync(
+    String cbzPath, String pagesDir,
+    {int maxBytes = maxUnpackedBytes, String? fileName}) {
+  final name = fileName ?? p.basename(cbzPath);
+  Never fail(LocalImportError e) => throw LocalImportException(e, name);
+
   final head = File(cbzPath).openSync();
   final List<int> magic;
   try {
@@ -145,9 +208,6 @@ ImportedComic importCbzSync(String cbzPath, String docsDir, String sourceId,
     fail(LocalImportError.notAZip);
   }
 
-  final dir = Directory(comicDir);
-  // A leftover from an import that was killed partway.
-  if (dir.existsSync()) dir.deleteSync(recursive: true);
   final input = InputFileStream(cbzPath);
   try {
     final List<ArchiveFile> pages;
@@ -167,13 +227,14 @@ ImportedComic importCbzSync(String cbzPath, String docsDir, String sourceId,
       fail(LocalImportError.tooLarge);
     }
 
-    final pagesDir = p.join(comicDir, 'pages');
     Directory(pagesDir).createSync(recursive: true);
     var size = 0;
+    String? first;
     for (var i = 0; i < pages.length; i++) {
       final ext = p.extension(pages[i].name).toLowerCase();
       // Same names as a download (`001`, `002`…): the readers match on them.
       final dest = p.join(pagesDir, '${pageFileName(i)}$ext');
+      first ??= dest;
       final out = OutputFileStream(dest);
       try {
         pages[i].writeContent(out);
@@ -188,47 +249,7 @@ ImportedComic importCbzSync(String cbzPath, String docsDir, String sourceId,
       // A size the zip lied about.
       if (size > maxBytes) fail(LocalImportError.tooLarge);
     }
-
-    // ponytail: the first issue imported gives the series its cover, not
-    // the lowest-numbered one.
-    final cover = File(p.join(docsDir, 'covers', sourceId, '$seriesId.jpg'));
-    if (!cover.existsSync()) {
-      cover.parent.createSync(recursive: true);
-      final first = p.extension(pages.first.name).toLowerCase();
-      File(p.join(pagesDir, '${pageFileName(0)}$first')).copySync(cover.path);
-    }
-
-    // metadata.json marks the comic complete, so it goes last, atomically.
-    final tmp = File(p.join(comicDir, 'metadata.json.tmp'));
-    tmp.writeAsStringSync(
-        jsonEncode({
-          ...?extra,
-          'comic_id': comicId,
-          'source_id': sourceId,
-          'series_id': seriesId,
-          'series_name': parsed.series,
-          'comic_name': comicName,
-          'number': parsed.number,
-          'page_count': pages.length,
-          'downloaded_at': DateTime.now().toUtc().toIso8601String(),
-          'size_bytes': size,
-        }),
-        flush: true);
-    tmp.renameSync(p.join(comicDir, 'metadata.json'));
-    return (
-      comicId: comicId,
-      seriesId: seriesId,
-      seriesName: parsed.series,
-      comicName: comicName,
-      number: parsed.number,
-      pageCount: pages.length,
-    );
-  } catch (_) {
-    // Any failure (a bad zip, a full disk): leave no partial comic behind.
-    try {
-      if (dir.existsSync()) dir.deleteSync(recursive: true);
-    } catch (_) {}
-    rethrow;
+    return (pageCount: pages.length, size: size, firstPage: first!);
   } finally {
     input.closeSync();
   }

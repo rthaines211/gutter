@@ -13,6 +13,12 @@ class LayoutBreakpoint {
     return MediaQuery.sizeOf(context).width >= tablet;
   }
 
+  static const double desktop = 900.0;
+
+  /// The Mac window at a width that fits the desktop layouts.
+  static bool isDesktop(BuildContext context) =>
+      isMac && MediaQuery.sizeOf(context).width >= desktop;
+
   /// The detail panel's share of a split view: 46% portrait, 40% landscape;
   /// on a foldable with a vertical hinge (or a half-open fold) the panel
   /// takes the side right of it, so neither pane straddles the crease.

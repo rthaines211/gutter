@@ -75,7 +75,7 @@ void main() {
       // next to the finished issue, once as context under the next issue.
       expect(find.text('Batman (2012)'), findsNWidgets(2));
       expect(find.textContaining('3 / 52'), findsOneWidget);
-      expect(find.textContaining('UP NEXT'), findsOneWidget);
+      expect(find.textContaining('Up next'), findsOneWidget);
       expect(find.text('Next Issue'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('endcard.next')));

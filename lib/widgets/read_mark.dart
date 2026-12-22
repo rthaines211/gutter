@@ -140,9 +140,6 @@ class _Badge extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.green,
         shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(color: AppTheme.green.withValues(alpha: 0.5), blurRadius: 6),
-        ],
       ),
       child: Icon(Icons.check_rounded,
           size: size * 0.62, color: Scheme.onAccent(AppTheme.green)),
@@ -208,7 +205,7 @@ class _Stamp extends StatelessWidget {
         child: Text(
           'READ',
           style: AppTheme.monoLabel.copyWith(
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             letterSpacing: 2.2,
             color: comic.ink,
           ),

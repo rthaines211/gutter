@@ -16,7 +16,7 @@ DART_DEFINES = --dart-define=FLAVOR=personal \
 	$(if $(PUSH_API_KEY),--dart-define=PUSH_API_KEY=$(PUSH_API_KEY)) \
 	$(if $(BACKEND_URL),--dart-define=DEFAULT_SERVER_URL=$(BACKEND_URL))
 
-.PHONY: ipad ipad-release ipad-debug iphone iphone-release iphone-debug store-ipad store-ipa clean devices backend-check backend-deploy unlock check
+.PHONY: ipad ipad-release ipad-debug iphone iphone-release iphone-debug store-ipad store-ipa mac mac-debug clean devices backend-check backend-deploy unlock check
 
 ## Install over the existing app instead of `flutter install`, which uninstalls
 ## first and wipes the app's data (server URL, mirror DB, downloads) every time.
@@ -29,8 +29,8 @@ install_to = xcrun devicectl device install app --device $(1) $(APP)
 ## Personal keeps BUNDLE_ID so `make ipad` upgrades in place and keeps its data.
 STORE_BUNDLE_ID = com.ryanhaines.gutter
 write_flavor = printf 'GUTTER_BUNDLE_ID = %s\nGUTTER_DISPLAY_NAME = %s\nGUTTER_ENTITLEMENTS = %s\n' $(1) $(2) $(3) > ios/Flutter/Flavor.xcconfig
-personal_flavor = $(call write_flavor,$(BUNDLE_ID),Longbox,Runner/Runner.entitlements)
-store_flavor = $(call write_flavor,$(STORE_BUNDLE_ID),Gutter,Runner/Store.entitlements)
+personal_flavor = $(call write_flavor,$(BUNDLE_ID),SpinRack,Runner/Runner.entitlements)
+store_flavor = $(call write_flavor,$(STORE_BUNDLE_ID),SpinRack,Runner/Store.entitlements)
 
 ## First codesigning identity in the keychain, read at build time rather than
 ## hardcoded: keeps the cert's email and team ID out of the repo, and survives
@@ -125,6 +125,14 @@ store-ipad: check unlock
 store-ipa: check unlock
 	$(store_flavor)
 	flutter build ipa --release
+
+## The Mac app, LCS (build/macos/Build/Products/<config>/LCS.app). Signed
+## locally; nothing is installed.
+mac:
+	flutter build macos --release
+
+mac-debug:
+	flutter build macos --debug
 
 ## List connected devices
 devices:

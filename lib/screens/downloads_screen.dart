@@ -13,6 +13,8 @@ import '../providers/accent_provider.dart';
 import '../providers/cache_providers.dart';
 import '../providers/download_provider.dart';
 import '../providers/library_provider.dart';
+import '../providers/providers.dart';
+import '../providers/source_provider.dart';
 import '../services/download_manager.dart';
 import '../widgets/cover_flight_route.dart';
 import 'reader_screen.dart';
@@ -50,11 +52,15 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
   Widget build(BuildContext context) {
     final state =
         ref.watch(downloadStateProvider).value ?? const DownloadManagerState();
-    final done = state.completed
+    // Only the active source's comics: rows open, name and order through it
+    // (comic and series ids can collide across servers).
+    final sourceId = ref.watch(activeSourceIdProvider);
+    final mine = state.completed.where((i) => i.sourceId == sourceId);
+    final done = mine
         .where((i) => i.status == DownloadStatus.completed)
         .toList()
       ..sort((a, b) => b.addedAt.compareTo(a.addedAt));
-    final failed = state.completed
+    final failed = mine
         .where((i) => i.status == DownloadStatus.failed)
         .toList();
     // Storage changes only when a download finishes or is removed.
@@ -80,11 +86,11 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
             SliverToBoxAdapter(child: _header(context)),
             SliverToBoxAdapter(child: _autoDeleteRow(context)),
             if (state.queue.isNotEmpty) ...[
-              _label(context, 'DOWNLOADING · ${state.queue.length}'),
+              _label(context, 'Downloading · ${state.queue.length}'),
               SliverToBoxAdapter(child: _activeCard(context, state.queue)),
             ],
             if (failed.isNotEmpty) ...[
-              _label(context, 'FAILED', trailing: _textButton(
+              _label(context, 'Failed', trailing: _textButton(
                   'Clear', context.scheme.t3,
                   () => ref.read(downloadManagerProvider)?.clearFailed())),
               SliverList.list(
@@ -100,7 +106,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                   onRemove: _remove,
                 ),
               ),
-            if (state.all.isEmpty)
+            if (state.queue.isEmpty && done.isEmpty && failed.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(
@@ -191,8 +197,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                   style: TextStyle(
                     color: context.scheme.t3,
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
+                    fontWeight: FontWeight.w600,
                   )),
             ),
             ?trailing,
@@ -203,17 +208,20 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
   }
 
   Widget _textButton(String text, Color color, VoidCallback onTap) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Text(text,
-            style: TextStyle(
-                color: color, fontSize: 13, fontWeight: FontWeight.w600)),
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Text(text,
+              style: TextStyle(
+                  color: color, fontSize: 13, fontWeight: FontWeight.w600)),
+        ),
       ),
     );
   }
@@ -379,6 +387,8 @@ class _SeriesSection extends ConsumerWidget {
           .compareTo(order[b.comicId] ?? 1 << 30));
     final size = items.fold<int>(0, (s, i) => s + i.totalBytes);
     final name = detail?.name ?? items.first.seriesName;
+    // An imported comic is the only copy: a swipe asks first.
+    final local = ref.watch(isLocalSourceProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -389,28 +399,36 @@ class _SeriesSection extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${name.toUpperCase()} · ${items.length} '
-                  '${items.length == 1 ? 'ISSUE' : 'ISSUES'} · ${_formatBytes(size)}',
+                  '$name · ${items.length} '
+                  '${items.length == 1 ? 'issue' : 'issues'} · ${_formatBytes(size)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: context.scheme.t3,
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _confirmRemoveAll(context, name),
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Text('Remove all',
-                      style: TextStyle(
-                          color: Colors.red[400],
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600)),
+              Semantics(
+                button: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () async {
+                    if (await _confirmRemove(context, name, items.length,
+                        local: local)) {
+                      HapticFeedback.mediumImpact();
+                      await onRemove(items);
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Text('Remove all',
+                        style: TextStyle(
+                            color: Colors.red[400],
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600)),
+                  ),
                 ),
               ),
             ],
@@ -426,6 +444,11 @@ class _SeriesSection extends ConsumerWidget {
               color: Colors.red.withValues(alpha: 0.2),
               child: Icon(Icons.delete_outline, color: Colors.red[400]),
             ),
+            confirmDismiss: local
+                ? (_) => _confirmRemove(
+                    context, stripComicExtension(item.comicName), 1,
+                    local: true)
+                : null,
             onDismissed: (_) => onRemove([item]),
             child: _IssueRow(
               item: item,
@@ -442,14 +465,18 @@ class _SeriesSection extends ConsumerWidget {
     );
   }
 
-  Future<void> _confirmRemoveAll(BuildContext context, String name) async {
+  Future<bool> _confirmRemove(BuildContext context, String name, int count,
+      {required bool local}) async {
+    final issues = count == 1 ? 'issue' : 'issues';
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Remove $name?'),
-        content: Text(
-            'Deletes ${items.length} downloaded ${items.length == 1 ? 'issue' : 'issues'} '
-            'from this ${LayoutBreakpoint.deviceNoun}. Your reading progress stays.'),
+        content: Text(local
+            ? 'Deletes $count imported $issues from this '
+                '${LayoutBreakpoint.deviceNoun}. They are not stored anywhere else.'
+            : 'Deletes $count downloaded $issues '
+                'from this ${LayoutBreakpoint.deviceNoun}. Your reading progress stays.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -460,10 +487,7 @@ class _SeriesSection extends ConsumerWidget {
         ],
       ),
     );
-    if (ok == true) {
-      HapticFeedback.mediumImpact();
-      await onRemove(items);
-    }
+    return ok == true;
   }
 
   void _open(BuildContext context, DownloadItem item, SeriesDetail? detail) {

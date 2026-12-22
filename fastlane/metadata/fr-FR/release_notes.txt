@@ -1,1 +1,15 @@
-Nouveau : votre première BD s’ouvre avec le zoom guidé activé, gratuit pour ce numéro, pour essayer la lecture case par case.
+Nouveau : la page qui se courbe. La page se plie sous votre doigt quand vous la tournez, avec un son en option. Dans le lecteur, ouvrez Aa > More reader settings > Page turn et choisissez Curl. Cela fait partie de SpinRack Pro, et c'est gratuit dans votre premier comic où vous l'activez.
+
+Nouveau : lisez les bandes dessinées CBZ de votre bibliothèque BookOrbit ou Calibre-Web. Ajoutez-la comme serveur OPDS avec simplement son adresse. SpinRack télécharge chaque BD à l'ouverture, gratuitement.
+
+Le zoom guidé sur les doubles pages s'arrête aussi au milieu, pour voir le dessin qui passe par la pliure.
+
+Corrections et finitions :
+• Lecture de droite à gauche : les touches et les boutons de volume tournent dans le bon sens, et les pages suivantes se chargent à l'avance
+• Marquer une série entière comme lue ou non lue fonctionne hors ligne et avec tous les types de serveur
+• Supprimez une file de lecture en la faisant glisser vers la gauche
+• Les statistiques comptent les numéros terminés avec Komga, Kavita et OPDS, et les séries de jours survivent au changement d'heure
+• Ajouter votre premier serveur après un import de comics ne demande plus Pro
+• La connexion à Kavita ne reste plus bloquée
+• De meilleures étiquettes VoiceOver dans la bibliothèque, le lecteur et les statistiques
+• Des libellés et une typographie plus sobres partout

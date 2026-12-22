@@ -10,7 +10,10 @@ import 'providers.dart';
 const _sourcesKey = 'server_sources';
 const _activeSourceKey = 'active_source_id';
 const _credentialPrefix = 'source_cred_';
-const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+// The Mac app is unsandboxed with no keychain-access-groups entitlement, so
+// the data protection keychain (the plugin's macOS default) fails with -34018.
+const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
+    mOptions: MacOsOptions(useDataProtectionKeyChain: false));
 
 /// The push-registration key baked in by `make ipad` (read from the server's
 /// register_secret on the build Mac), so a reinstall needs no typing. Seeds a

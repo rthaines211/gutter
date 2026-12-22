@@ -1,16 +1,16 @@
-O Gutter é um leitor para os quadrinhos que você já tem: arquivos CBZ no seu iPhone ou iPad, ou a biblioteca do seu próprio servidor Komga, Kavita, OPDS ou Gutter. A leitura, a importação de arquivos e a sincronização do progresso são gratuitas. O Pro é uma compra única, nunca uma assinatura.
+O SpinRack é um leitor para os quadrinhos que você já tem: arquivos CBZ no seu iPhone ou iPad, ou a biblioteca do seu próprio servidor Komga, Kavita, OPDS ou Gutter. A leitura, a importação de arquivos e a sincronização do progresso são gratuitas. O Pro é uma compra única, nunca uma assinatura.
 
 EXPERIMENTE EM SEGUNDOS
 Ainda não tem quadrinhos? Toque em “Try a sample comic” na primeira tela e comece a ler. Tem arquivos CBZ? Toque em “Import comics from Files” e escolha-os. Sem conta e sem nada para configurar.
 
 TRAGA SEU SERVIDOR
-Conecte-se ao Komga ou ao Kavita com seu nome de usuário e senha ou com uma chave de API, a qualquer catálogo OPDS com streaming de páginas (OPDS-PSE), ou a um servidor Gutter auto-hospedado. Suas séries, capas e o ponto em que você parou em cada edição aparecem. Com Komga, Kavita ou um servidor Gutter, o progresso é sincronizado nos dois sentidos.
+Conecte-se ao Komga ou ao Kavita com seu nome de usuário e senha ou com uma chave de API, ao BookOrbit, ao Calibre-Web ou a qualquer catálogo OPDS com streaming de páginas (OPDS-PSE) ou download de arquivos CBZ, ou a um servidor Gutter auto-hospedado. Suas séries, capas e o ponto em que você parou em cada edição aparecem. Com Komga, Kavita ou um servidor Gutter, o progresso é sincronizado nos dois sentidos.
 
 LEITURA
 • Modo página ou rolagem vertical
 • Da esquerda para a direita, ou da direita para a esquerda para mangá
 • Ajuste à tela, à largura ou à altura
-• Virada de página deslizante, com esmaecimento ou instantânea
+• Virada de página deslizante, com a página se curvando, com esmaecimento ou instantânea
 • Opções de layout das zonas de toque, fundo da página e brilho
 • Virada de página opcional com os botões de volume
 • Timer de sono para ler na cama
@@ -23,14 +23,17 @@ SUA BIBLIOTECA
 • Filas de leitura para planejar o que ler em seguida
 • Sua biblioteca continua navegável quando o servidor está fora de alcance
 
-GUTTER PRO
+SpinRack Pro
 Uma compra cobre todas as versões futuras. Nunca uma assinatura.
-• Zoom guiado: percorra a página quadro a quadro, e também as páginas duplas. Os quadros são detectados no seu aparelho, então funciona também com Komga e Kavita. Seu primeiro quadrinho abre com o zoom guiado ativado, de graça nessa edição
-• Downloads offline: leve com você as edições do seu servidor
+• Zoom guiado: percorra a página quadro a quadro, e também as páginas duplas. Os quadros são detectados no seu aparelho, então funciona também com Komga e Kavita. Seu primeiro quadrinho abre com o zoom guiado ativado. É grátis nos seus 3 primeiros quadrinhos, páginas duplas incluídas
+• Downloads offline: leve com você as edições do seu servidor. Seus 3 primeiros downloads são grátis
+• Página que se curva: a página se dobra sob o seu dedo quando você vira, com som opcional. Grátis no primeiro quadrinho em que você ativar
 • Mais de um servidor
 • Estatísticas de leitura: páginas por dia, sequências de dias e mais, com um cartão para compartilhar. O cartão mostra seus números, nunca o que você lê
 
 PRIVACIDADE
-O Gutter não coleta nada. Sem contas, análises de uso, anúncios ou rastreamento. Ele se comunica apenas com os servidores que você adiciona.
+O SpinRack não coleta nada. Sem contas, análises de uso, anúncios ou rastreamento. Ele se comunica apenas com os servidores que você adiciona.
 
-O Gutter não vende quadrinhos. Fora o exemplo grátis, você precisa dos seus próprios arquivos CBZ, ou do seu próprio servidor Komga, Kavita, OPDS ou Gutter. O servidor Gutter é gratuito e de código aberto: github.com/rthaines211/gutter-server
+O SpinRack não vende quadrinhos. Fora o exemplo grátis, você precisa dos seus próprios arquivos CBZ, ou do seu próprio servidor Komga, Kavita, OPDS ou Gutter. O servidor Gutter é gratuito e de código aberto: github.com/rthaines211/local-comic-server
+
+O SpinRack se chamava Gutter antes da versão 1.0.9.

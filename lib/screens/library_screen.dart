@@ -38,6 +38,7 @@ import '../widgets/library_mode_pill.dart';
 import 'free_shelf_screen.dart';
 import 'series_detail_screen.dart';
 import '../widgets/series_detail_panel.dart';
+import '../widgets/series_action_sheet.dart' show setSeriesReadState;
 import '../providers/download_provider.dart';
 import '../providers/accent_provider.dart';
 import '../providers/connectivity_provider.dart';
@@ -45,6 +46,7 @@ import '../providers/scan_status_provider.dart';
 import '../widgets/scan_banner.dart';
 import '../widgets/sync_progress_view.dart';
 import '../widgets/creator_search_rows.dart';
+import '../widgets/desktop_series_detail.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -114,23 +116,43 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     _searchController.text = ref.read(libraryFilterProvider).query;
     // Offline, open on "On iPad" (when on All); back online, return to All —
     // unless the reader picked another view meanwhile.
-    ref.listenManual<bool>(connectivityProvider, (_, online) {
-      final status = ref.read(libraryFilterProvider).status;
-      final filters = ref.read(libraryFilterProvider.notifier);
-      if (!online && status == 'all') {
-        _autoOnDevice = true;
-        filters.setStatus('on_device');
-      } else if (online && _autoOnDevice) {
-        _autoOnDevice = false;
-        if (status == 'on_device') filters.setStatus('all');
-      }
-    }, fireImmediately: true);
+    ref.listenManual<bool>(
+        connectivityProvider, (_, online) => _onConnectivity(online));
+    // The first value is applied after this frame: setting a provider while
+    // the tree builds (initState) asserts.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _onConnectivity(ref.read(connectivityProvider));
+    });
+    // ⌘F with a desktop Series detail open: the search is under it.
+    _searchFocus = ref.read(librarySearchFocusProvider)..addListener(_onSearchFocus);
+  }
+
+  late final FocusNode _searchFocus;
+
+  void _onSearchFocus() {
+    if (_searchFocus.hasFocus && _selectedSeriesId != null &&
+        LayoutBreakpoint.isDesktop(context)) {
+      setState(() => _selectedSeriesId = null);
+    }
+  }
+
+  void _onConnectivity(bool online) {
+    final status = ref.read(libraryFilterProvider).status;
+    final filters = ref.read(libraryFilterProvider.notifier);
+    if (!online && status == 'all') {
+      _autoOnDevice = true;
+      filters.setStatus('on_device');
+    } else if (online && _autoOnDevice) {
+      _autoOnDevice = false;
+      if (status == 'on_device') filters.setStatus('all');
+    }
   }
 
   bool _autoOnDevice = false;
 
   @override
   void dispose() {
+    _searchFocus.removeListener(_onSearchFocus);
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -236,6 +258,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final activeCollection = ref.watch(activeCollectionProvider);
     final collectionsAsync = ref.watch(collectionsProvider);
     final tablet = LayoutBreakpoint.isTablet(context);
+    final desktop = LayoutBreakpoint.isDesktop(context);
     final density = ref.watch(gridDensityProvider);
     final columns = columnsForWidth(
       MediaQuery.of(context).size.width,
@@ -272,7 +295,22 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         if (isCustom) _rescanLibrary();
                       }
                     },
-                    child: _selectedSeriesId == null
+                    child: desktop
+                        // The detail fills the pane; the grid stays mounted
+                        // underneath so Back returns to the same scroll spot.
+                        ? Stack(children: [
+                            Offstage(
+                              offstage: _selectedSeriesId != null,
+                              child: _buildScrollView(tablet, columns, libraryAsync, serverUrl, filter, viewMode, activeCollection, collectionsAsync, isCustom, isOnline),
+                            ),
+                            if (_selectedSeriesId != null)
+                              DesktopSeriesDetail(
+                                key: ValueKey(_selectedSeriesId),
+                                seriesId: _selectedSeriesId!,
+                                onBack: () => setState(() => _selectedSeriesId = null),
+                              ),
+                          ])
+                        : _selectedSeriesId == null
                         ? _buildScrollView(tablet, columns, libraryAsync, serverUrl, filter, viewMode, activeCollection, collectionsAsync, isCustom, isOnline)
                         // Split view: grid keeps ~60%, panel takes 40%
                         // landscape / 46% portrait with a left ink border
@@ -446,11 +484,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 ),
               ] else
                 const Spacer(),
-              if (ref.watch(isLocalSourceProvider) && !isAndroid)
+              if (ref.watch(isLocalSourceProvider) && !isAndroid && !isMac)
                 const LocalImportButton(compact: true),
               const LibraryModePill(),
               const SizedBox(width: 8),
-              GestureDetector(
+              Semantics(
+                button: true,
+                label: 'Sort',
+                child: GestureDetector(
                 onTap: () {
                   HapticFeedback.selectionClick();
                   showModalBottomSheet(
@@ -475,6 +516,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   ),
                 ),
               ),
+              ),
             ],
           ),
         ),
@@ -490,6 +532,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
           child: LibrarySearchBar(
             controller: _searchController,
+            focusNode: ref.watch(librarySearchFocusProvider),
             onChanged: (v) => ref.read(libraryFilterProvider.notifier).setQuery(v),
             onFilterTap: () {
               showModalBottomSheet(
@@ -608,7 +651,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         textAlign: TextAlign.center,
                         style: TextStyle(color: context.scheme.t2),
                       ),
-                      if (!isAndroid) ...[
+                      if (!isAndroid && !isMac) ...[
                         const SizedBox(height: 16),
                         const LocalImportButton(),
                         const SizedBox(height: 8),
@@ -685,6 +728,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final offline = !ref.watch(connectivityProvider);
     final perSeries = ref.watch(onDeviceProvider).perSeries;
     int? onDevice(String id) => offline ? (perSeries[id] ?? 0) : null;
+    final showNewBadge = Series.newBadgesUseful(seriesList);
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
       sliver: SliverGrid(
@@ -698,6 +742,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 localCoverPath:
                     coversDir == null ? null : p.join(coversDir, '${series.id}.jpg'),
                 onDevice: onDevice(series.id),
+                showNewBadge: showNewBadge,
                 onTap: () {
                   if (tablet) {
                     _selectSeries(series.id);
@@ -744,6 +789,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final perSeries = ref.watch(onDeviceProvider).perSeries;
     int? onDevice(String id) => offline ? (perSeries[id] ?? 0) : null;
     final density = ref.watch(gridDensityProvider);
+    final showNewBadge = Series.newBadgesUseful(seriesList);
     final groups = sections ?? sectionize(seriesList);
     _lastSections = groups;
     _lastColumns = columns;
@@ -781,6 +827,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   localCoverPath:
                       coversDir == null ? null : p.join(coversDir, '${series.id}.jpg'),
                   onDevice: onDevice(series.id),
+                  showNewBadge: showNewBadge,
                   onTap: () {
                     if (tablet) {
                       _selectSeries(series.id);
@@ -813,6 +860,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   /// Series list sliver (phone only).
   Widget _buildSeriesList(List<Series> seriesList, String serverUrl) {
+    final showNewBadge = Series.newBadgesUseful(seriesList);
     return SliverPadding(
       padding: const EdgeInsets.only(bottom: 120),
       sliver: SliverList(
@@ -822,6 +870,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             return SeriesListTile(
               series: series,
               serverUrl: serverUrl,
+              showNewBadge: showNewBadge,
               onTap: () {
                 Navigator.push(
                   context,
@@ -1051,42 +1100,21 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     );
   }
 
-  Future<void> _markSeriesAsRead(WidgetRef ref, Series series) async {
-    final client = ref.read(apiClientProvider);
-    try {
-      final detail = await client.fetchSeriesDetail(series.id);
-      final items = detail.issues
-          .where((i) => i.status != 'completed')
-          .map((i) => {
-                'comic_id': i.id,
-                'current_page': i.totalPages ?? 1,
-                'total_pages': i.totalPages ?? 1,
-              })
-          .toList();
-      if (items.isNotEmpty) {
-        await client.batchUpdateProgress(items);
-      }
-      HapticFeedback.mediumImpact();
-      final engine = ref.read(syncEngineProvider);
-      if (engine != null) await engine.sync();
-    } catch (_) {}
-  }
+  Future<void> _markSeriesAsRead(WidgetRef ref, Series series) =>
+      _setSeriesRead(ref, series, read: true);
 
-  Future<void> _markSeriesAsUnread(WidgetRef ref, Series series) async {
-    final client = ref.read(apiClientProvider);
-    try {
-      final detail = await client.fetchSeriesDetail(series.id);
-      final ids = detail.issues
-          .where((i) => i.status != 'unread')
-          .map((i) => i.id)
-          .toList();
-      if (ids.isNotEmpty) {
-        await client.batchDeleteProgress(ids);
-      }
-      HapticFeedback.mediumImpact();
-      final engine = ref.read(syncEngineProvider);
-      if (engine != null) await engine.sync();
-    } catch (_) {}
+  Future<void> _markSeriesAsUnread(WidgetRef ref, Series series) =>
+      _setSeriesRead(ref, series, read: false);
+
+  /// Issues come from the mirror, not the server: works offline and on
+  /// sources with no series endpoint (local, OPDS).
+  Future<void> _setSeriesRead(WidgetRef ref, Series series,
+      {required bool read}) async {
+    final detail =
+        await ref.read(mirrorDbProvider).watchSeriesDetail(series.id).first;
+    if (detail == null) return;
+    HapticFeedback.mediumImpact();
+    await setSeriesReadState(ref.read, detail, read: read);
   }
 
 }

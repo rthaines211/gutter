@@ -1,16 +1,20 @@
-# Gutter
+# SpinRack
 
 A comic reader for iPad and iPhone for self-hosted comic libraries. Built with
-Flutter. An Android build is in preparation.
+Flutter. An Android build is in preparation. The same code builds the Mac app,
+LCS: Local Comic Server, which serves your comics and reads them on the Mac.
 
-[Gutter on the App Store](https://apps.apple.com/us/app/gutter-comic-reader/id6831270255)
+[SpinRack on the App Store](https://apps.apple.com/app/id6831270255). SpinRack was
+called Gutter before version 1.0.9. The bundle id, Pro purchase and storage
+keys keep the old name, so installs and purchases carry over.
 
 - Connects to [Komga](https://komga.org), [Kavita](https://www.kavitareader.com)
-  (0.9+) or the [Gutter server](https://github.com/rthaines211/gutter-server),
+  (0.9+) or [LCS: Local Comic Server](https://github.com/rthaines211/local-comic-server)
+  (formerly Gutter Server),
   with two-way progress sync
 - Local-first library mirror, so the library and reading progress work offline
 - Fit modes, page or vertical scroll, left-to-right or right-to-left
-- Gutter Pro (one-time purchase): offline downloads, guided zoom panel by
+- SpinRack Pro (one-time purchase): offline downloads, guided zoom panel by
   panel and through two-page spreads, more than one server, reading stats.
   Panels are found on the device, so guided zoom works with Komga and Kavita
 
@@ -20,6 +24,16 @@ Flutter. An Android build is in preparation.
 flutter pub get
 flutter run
 ```
+
+On a Mac, `make mac` builds the Mac app, LCS: Local Comic Server, as
+`build/macos/Build/Products/Release/LCS.app`, which bundles and runs its own
+server. The build needs Go and a clone of
+[gutter-server](https://github.com/rthaines211/local-comic-server) at
+`~/Projects/gutter-server` (or set `GUTTER_SERVER_DIR`); it builds that repo's
+last-fetched `origin/main` (or `GUTTER_SERVER_REF`) and never fetches, so run
+`git -C ~/Projects/gutter-server fetch` first for the latest. With Xcode 27, use
+`FLUTTER_XCODE_ARCHS=arm64 make mac` (see CLAUDE.md). Check the bundled server with
+`macos/scripts/check-helper.sh build/macos/Build/Products/Release/LCS.app`.
 
 Personal build settings (device IDs, a default server) can go in an untracked
 `Makefile.local`; see the top of `Makefile`.

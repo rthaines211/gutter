@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,7 @@ import '../providers/reader_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/providers.dart';
 import '../models/reader_settings.dart';
+import '../services/page_sound.dart';
 import '../models/series.dart';
 import '../widgets/cover_flight_route.dart';
 import '../widgets/end_card_page.dart';
@@ -22,6 +24,7 @@ import '../widgets/page_reader.dart';
 import '../widgets/scroll_reader.dart';
 import '../widgets/tap_zone_overlay.dart';
 import '../widgets/tap_zone_onboarding.dart';
+import '../widgets/one_hand_menu.dart';
 import '../widgets/reader_toolbar.dart';
 import '../providers/rail_side_provider.dart';
 import '../services/page_prefetcher.dart';
@@ -30,6 +33,7 @@ import '../services/display_rect_calculator.dart';
 import '../services/page_transform_calculator.dart';
 import '../services/zoom_math.dart';
 import '../services/pan_sequence_controller.dart';
+import '../services/curl_geometry.dart';
 import '../widgets/volume_key_listener.dart';
 import '../config/app_theme.dart';
 import '../config/flavor.dart';
@@ -45,6 +49,7 @@ import '../widgets/bedtime_card.dart';
 import '../providers/cache_providers.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/download_provider.dart';
+import '../services/opds_client.dart' show isOpdsFileComic;
 import '../services/download_manager.dart';
 import '../providers/mirror_provider.dart';
 import '../providers/source_provider.dart';
@@ -102,6 +107,16 @@ import '../config/string_utils.dart';
   return id.isEmpty ? null : (id: id, name: name);
 }
 
+/// "Delete issues when I finish them": true when closing on the last page.
+/// Never for the local source: an imported comic is the only copy.
+bool autoCleanupDeletes({
+  required bool enabled,
+  required bool isLocal,
+  required int pageCount,
+  required int currentPage,
+}) =>
+    enabled && !isLocal && pageCount > 0 && currentPage >= pageCount - 1;
+
 class ReaderScreen extends ConsumerStatefulWidget {
   final String comicId;
   final String comicPath;
@@ -131,8 +146,16 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   Color get accent => ref.watch(accentProvider).value ?? AppTheme.accent;
 
   bool _showToolbar = false;
+
+  /// A download-only comic's pages are looked for again once its file is
+  /// here (the first look, at open, finds nothing yet).
+  bool _relookedForPages = false;
   // Rightward travel of a drag that began on the left-edge exit strip.
   double _edgeDrag = 0;
+  // Curl mode's drag layer: what this drag does, set on its first move.
+  // delta 0 = ignored; advance = the steps' way (see [_planCurlDrag]).
+  ({int delta, bool advance, bool curl})? _curlDrag;
+  double _curlDragDx = 0;
   bool _showOnboarding = false;
   // Brief zone map on open (zonePeekProvider); taps pass through it.
   bool _peekZones = false;
@@ -179,6 +202,10 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   /// jumpToEnd because fade lands 300ms later and none lands synchronously.
   bool _landAtEnd = false;
   final GlobalKey<PageReaderState> _pageReaderKey = GlobalKey<PageReaderState>();
+  // True while PageReader runs a curl: the panel pop-out and dim step aside.
+  final _curling = ValueNotifier<bool>(false);
+  // The zoom trial's Pro sheet showed in this open (see the settings listener).
+  bool _zoomSheetShown = false;
 
   late ReadingSessionTracker _sessionTracker;
   late ReaderScreenController _screenController;
@@ -193,6 +220,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   /// iPad popover or the phone bottom sheet. One flag rather than two so the
   /// tune button's highlight cannot disagree with what is on screen.
   bool _quickSettingsOpen = false;
+
+  /// One-handed controls are open; where the thumb pressed for them.
+  Offset? _oneHandAt;
   bool _moreOpen = false;
   Route<void>? _moreRoute;
 
@@ -237,6 +267,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
 
   // Captured values for safe access in dispose() — ref is invalid after unmount
   bool _autoCleanupCapture = false;
+  bool _isLocalCapture = false;
   String _sourceIdCapture = 'default';
   DownloadManager? _downloadManagerCapture;
   ReaderState? _lastReaderStateCapture;
@@ -359,12 +390,13 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       final a = prev?.value, b = next.value;
       if (b == null) return;
       SleepTimer.instance.warningLead = Duration(seconds: b.sleepWarningSec);
-      // Without Pro, guided zoom runs in one issue only. Elsewhere it goes
-      // back to Off, so every reader of the setting agrees, with a note.
+      // Without Pro, guided zoom runs in a few free issues only. Elsewhere it
+      // goes back to Off, so every reader of the setting agrees, with a note.
       // ponytail: on a Gutter server this also turns it off for the user's
       // other devices; fine unless one of them has Pro and this one doesn't.
-      // The free issue is the first one opened, with zoom already on (the
-      // save fires this listener again, which shows the "free" note).
+      // The first free issue is the first one opened, with zoom already on
+      // (the save fires this listener again, which shows the "free" note);
+      // the others are the next ones it is on in.
       if (b.zoomMode == 'off' &&
           !ref.read(proProvider) &&
           (_serverBubbles || onDevicePanels) &&
@@ -377,12 +409,17 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         return;
       }
       if (b.zoomMode != 'off' && !ref.read(proProvider)) {
-        final free = zoomTrialCovers(ref.read(sharedPrefsProvider), _comicId);
+        final prefs = ref.read(sharedPrefsProvider);
+        final wasFree = inZoomTrial(prefs, _comicId);
+        final free = zoomTrialCovers(prefs, _comicId);
         if (!free) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
             ref.read(settingsProvider.notifier).save(b.copyWith(zoomMode: 'off'));
-            if (takeZoomTrialOffer(ref.read(sharedPrefsProvider))) {
+            // The offer is due at the end of the last free issue; this is
+            // the fallback when that issue wasn't finished.
+            if (takeZoomTrialOffer(prefs)) {
+              _zoomSheetShown = true;
               showProSheet(context, reason: zoomTrialOver);
             } else {
               _clipHint(zoomTrialOver);
@@ -390,9 +427,35 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
           });
           return;
         }
-        if (a != null && a.zoomMode == 'off') {
+        if (!wasFree || (a != null && a.zoomMode == 'off')) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _clipHint('Guided zoom is free for this issue. It is part of Pro.');
+            if (mounted) _clipHint(zoomTrialNote(prefs, _comicId));
+          });
+        }
+      }
+      // Page curl without Pro: one free issue, opt-in (nothing turns it on).
+      // Elsewhere it goes back to Slide. After the zoom block, which returns
+      // when it saves, so two saves never race on a stale copy. Scroll mode
+      // runs no curl, so it claims nothing; switching to page mode does.
+      if (b.pageAnimation == 'curl' && b.readingMode == 'page' && !ref.read(proProvider)) {
+        final prefs = ref.read(sharedPrefsProvider);
+        final wasFree = inCurlTrial(prefs, _comicId);
+        if (!curlTrialCovers(prefs, _comicId)) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            final now = ref.read(settingsProvider).value ?? b;
+            ref.read(settingsProvider.notifier).save(now.copyWith(pageAnimation: 'slide'));
+            // One Pro sheet per open: after the zoom one, a note (and the
+            // curl offer stays due).
+            if (!_zoomSheetShown && takeCurlTrialOffer(prefs)) {
+              showProSheet(context, reason: curlTrialOver);
+            } else {
+              _clipHint(curlTrialOver);
+            }
+          });
+        } else if (!wasFree || (a != null && a.pageAnimation != 'curl')) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _clipHint(curlTrialNote);
           });
         }
       }
@@ -444,12 +507,18 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     _bedtimeSnooze?.cancel();
 
     // Use captured values — ref is invalid after unmount
-    if (_autoCleanupCapture && _localPagesPath != null) {
-      final pageCount = _lastReaderStateCapture?.info?.pageCount ?? 0;
-      final currentPage = _lastReaderStateCapture?.currentPage ?? 0;
-      if (pageCount > 0 && currentPage >= pageCount - 1) {
-        _downloadManagerCapture?.delete(_comicId, _sourceIdCapture);
-      }
+    if (_localPagesPath != null &&
+        autoCleanupDeletes(
+          enabled: _autoCleanupCapture,
+          isLocal: _isLocalCapture,
+          pageCount: _lastReaderStateCapture?.info?.pageCount ?? 0,
+          currentPage: _lastReaderStateCapture?.currentPage ?? 0,
+        )) {
+      _downloadManagerCapture?.delete(_comicId, _sourceIdCapture);
+    }
+    // A copy got only to read this (a catalog that serves whole files).
+    if (isOpdsFileComic(_comicId)) {
+      _downloadManagerCapture?.discardTemporary(_comicId, _sourceIdCapture);
     }
 
     final currentPage = _lastReaderStateCapture?.currentPage ?? widget.initialPage;
@@ -462,6 +531,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       }
     }
     _transformController.dispose();
+    _curling.dispose();
     _panAnim.dispose();
     _overlayAnim.dispose();
     _prefetcher?.dispose();
@@ -768,8 +838,11 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     return calculatePageTransforms(
       containRect: containRect,
       viewportSize: viewport,
-      // Spread zoom steps are Pro; without it a spread shows whole.
-      isSpread: ref.read(proProvider) && isSpread(imageWidth, imageHeight),
+      // Spread zoom steps are Pro, and free in the guided-zoom trial
+      // issues; elsewhere a spread shows whole.
+      isSpread: (ref.read(proProvider) ||
+              inZoomTrial(ref.read(sharedPrefsProvider), _comicId)) &&
+          isSpread(imageWidth, imageHeight),
       isPortrait: viewport.height > viewport.width,
       isRtl: settings.readingDirection == 'rtl',
       fitMode: settings.pageFit,
@@ -1061,8 +1134,53 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   /// Long-press swaps a popped-out balloon with the next. It does not clip a
   /// panel: a thumb resting on the page while carrying the iPad set that off.
   /// Clipping is ⋯ → Clip a panel (the armed tap) only.
+  ///
+  /// With the one-handed Thumb layout it opens the thumb's controls instead,
+  /// balloon steps included. A resting thumb can open them too, which is why
+  /// they act only on a tap and close on a tap anywhere else; the other
+  /// layouts keep the long press to balloons.
   void _handleLongPress(ReaderSettings settings, Offset pos) {
+    if (settings.tapZoneLayout == 'thumb' && settings.readingMode == 'page') {
+      _openOneHandMenu(pos);
+      return;
+    }
     _handleBubbleLongPress(settings);
+  }
+
+  // ponytail: one-handed reading is free. A Pro gate would go here, the
+  // one place the menu opens (and on the Thumb option in ControlsGroup).
+  void _openOneHandMenu(Offset pos) {
+    hideChrome();
+    setState(() => _oneHandAt = pos);
+  }
+
+  void _closeOneHandMenu() {
+    if (_oneHandAt != null) setState(() => _oneHandAt = null);
+  }
+
+  /// The menu's Panels button: guided zoom on or off. Turning it on is
+  /// gated as the Aa panel's ZOOM row is (Pro, or a free trial issue).
+  void _toggleOneHandPanels(ReaderSettings settings) {
+    _closeOneHandMenu();
+    if (settings.zoomMode != 'off') {
+      _saveSettings(settings.copyWith(zoomMode: 'off'), settings);
+      return;
+    }
+    if (!ref.read(proProvider) &&
+        !zoomTrialCovers(ref.read(sharedPrefsProvider), _comicId)) {
+      showProSheet(context, reason: zoomTrialOver);
+      return;
+    }
+    _saveSettings(settings.copyWith(zoomMode: 'panels'), settings);
+  }
+
+  void _openSettingsFromMenu(ReaderSettings settings) {
+    _closeOneHandMenu();
+    if (LayoutBreakpoint.isTablet(context)) {
+      setState(() => _quickSettingsOpen = true);
+    } else {
+      _showQuickSettings(context, settings);
+    }
   }
 
   bool _handleBubbleLongPress(ReaderSettings settings) {
@@ -1295,18 +1413,18 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   /// Returns false when there was no page to turn to.
   bool _turnPage(int delta, ReaderSettings settings) {
     _noteReaderActivity();
-    if (!_pageController.hasClients) return false;
-    final current = _pageController.page?.round() ?? 0;
-    final target = current + delta;
-    final pageCount =
-        ref.read(readerProvider(_readerKey)).value?.info?.pageCount ?? 0;
-    final hasSeriesContext =
-        ref.read(readerProvider(_readerKey)).value?.hasSeriesContext == true;
-    final maxTarget = hasSeriesContext ? pageCount : pageCount - 1;
-    if (target < 0 || target > maxTarget) return false;
+    final target = _turnTarget(delta);
+    if (target == null) return false;
 
     if (settings.pageAnimation == 'fade') {
       _pageReaderKey.currentState?.fadeToPage(target);
+    } else if (settings.pageAnimation == 'curl') {
+      final reader = _pageReaderKey.currentState;
+      if (reader == null || reader.isCurling) return false;
+      // A cancelled curl never calls onPageChanged: drop _turnPageBack's flag.
+      reader.curlToPage(target).then((turned) {
+        if (!turned) _landAtEnd = false;
+      });
     } else if (settings.pageAnimation == 'none') {
       _pageController.jumpToPage(target);
     } else {
@@ -1317,6 +1435,19 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       );
     }
     return true;
+  }
+
+  /// The page [delta] turns to; null past either end (the end card counts).
+  int? _turnTarget(int delta) {
+    if (!_pageController.hasClients) return null;
+    final current = _pageController.page?.round() ?? 0;
+    final target = current + delta;
+    final pageCount =
+        ref.read(readerProvider(_readerKey)).value?.info?.pageCount ?? 0;
+    final hasSeriesContext =
+        ref.read(readerProvider(_readerKey)).value?.hasSeriesContext == true;
+    final maxTarget = hasSeriesContext ? pageCount : pageCount - 1;
+    return target < 0 || target > maxTarget ? null : target;
   }
 
   /// Turn to the previous page in reading order and land on its last step.
@@ -1377,7 +1508,6 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     }
     _prefetcher?.onPageJump(
       targetPage: target,
-      rtl: settings.readingDirection == 'rtl',
       context: context,
     );
     return target;
@@ -1498,12 +1628,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     if (result == PanResult.viewportChanged) {
       _animateTo(_panController.currentTransform);
     } else if (result == PanResult.sequenceEnd) {
+      // Reading order is +1 in RTL too; only the PageView is reversed.
       final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
-      if (settings.readingDirection == 'rtl') {
-        _turnPage(-1, settings);
-      } else {
-        _turnPage(1, settings);
-      }
+      _turnPage(1, settings);
     }
   }
 
@@ -1591,23 +1718,36 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   }
 
   /// Leaves a finished issue, then asks for a rating when due, or else
-  /// offers Pro once (never both on one exit).
+  /// offers Pro once (never both on one exit): first when this was the last
+  /// free guided-zoom issue, then the free curl issue, else after the 3rd
+  /// finished issue.
   Future<void> _leaveFinished() async {
     await _markCurrentCompletedAndFlushSession();
     if (!mounted) return;
     final nav = Navigator.of(context);
     final pro = ref.read(proProvider);
     final prefs = ref.read(sharedPrefsProvider);
+    final settings = ref.read(settingsProvider).value;
+    final zoomOn = (settings?.zoomMode ?? 'off') != 'off';
+    final curlOn = settings?.pageAnimation == 'curl';
     nav.pop();
     if (await ReviewPrompt.maybeAsk()) return;
-    if (!takeFinishOffer(prefs, pro: pro)) return;
+    final String reason;
+    final trial = isStore && !pro
+        ? trialExitOffer(prefs, _comicId, zoomOn: zoomOn, curlOn: curlOn)
+        : null;
+    if (trial != null) {
+      reason = trial;
+    } else if (takeFinishOffer(prefs, pro: pro)) {
+      reason = "You've finished ${ReviewPrompt.finishedCount(prefs)} issues in $appName.";
+    } else {
+      return;
+    }
     // After the closing cover flight (420ms) lands.
     await Future<void>.delayed(const Duration(milliseconds: 600));
     final host = nav.overlay?.context;
     if (host == null || !host.mounted) return;
-    unawaited(showProSheet(host,
-        useRootNavigator: true,
-        reason: "You've finished ${ReviewPrompt.finishedCount(prefs)} issues in Gutter."));
+    unawaited(showProSheet(host, useRootNavigator: true, reason: reason));
   }
 
   Future<void> _markCurrentCompletedAndFlushSession() async {
@@ -1621,7 +1761,8 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     final state = ref.read(readerProvider(_readerKey)).value;
     final pageCount = state?.info?.pageCount ?? 0;
     if (pageCount > 0) {
-      unawaited(ReviewPrompt.recordFinish());
+      // Awaited: the rating check right after this reads the count.
+      await ReviewPrompt.recordFinish('${ref.read(activeSourceProvider).id}/$_comicId');
       // Local-first: mark completed in the mirror so shelves update instantly
       // even if the network write fails.
       await ref.read(mirrorDbProvider).saveProgressLocal(
@@ -1674,6 +1815,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
 
     // Mark current comic as completed + flush session via the shared helper.
     await _markCurrentCompletedAndFlushSession();
+    // Readers who always tap Next never use Close: ask here too. The dialog
+    // is Apple's overlay and shows over the next issue as it opens.
+    unawaited(ReviewPrompt.maybeAsk());
 
     if (!mounted) return;
 
@@ -1707,7 +1851,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       _animateTo(_panController.currentTransform);
     } else if (result == PanResult.sequenceStart) {
       final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
-      _turnPageBack(settings.readingDirection == 'rtl' ? 1 : -1, settings);
+      _turnPageBack(-1, settings);
     }
   }
 
@@ -1717,6 +1861,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     if (!_panController.hasMultipleSteps) return;
 
     final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
+    // The curl drag layer owns unzoomed drags; a pinched or zoom-locked page
+    // pans, and its overscroll moves steps and turns pages as in other modes.
+    if (settings.pageAnimation == 'curl' && !_userZoomed) return;
     final isRtl = settings.readingDirection == 'rtl';
 
     // Map physical edge to logical advance/retreat. RTL inverts.
@@ -1729,15 +1876,81 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       if (result == PanResult.viewportChanged) {
         _animateTo(_panController.currentTransform);
       } else if (result == PanResult.sequenceEnd) {
-        _turnPage(isRtl ? -1 : 1, settings);
+        _turnPage(1, settings);
       }
     } else {
       final result = _panController.retreat();
       if (result == PanResult.viewportChanged) {
         _animateTo(_panController.currentTransform);
       } else if (result == PanResult.sequenceStart) {
-        _turnPageBack(isRtl ? 1 : -1, settings);
+        _turnPageBack(-1, settings);
       }
+    }
+  }
+
+  void _onCurlDragUpdate(DragUpdateDetails d, Size size) {
+    _curlDragDx += d.delta.dx;
+    final dy = d.localPosition.dy - size.height / 2;
+    final plan = _curlDrag;
+    if (plan == null) {
+      if (_curlDragDx != 0) _curlDrag = _planCurlDrag(dy);
+    } else if (plan.curl) {
+      _pageReaderKey.currentState?.updateCurl(_curlDragDx, dy: dy);
+    }
+  }
+
+  /// Decided once per drag, on its first move. A guided-zoom step page
+  /// moves a step first (as `_handleOverscroll` does in the other modes);
+  /// only the boundary step, or a page with one step, curls.
+  ({int delta, bool advance, bool curl}) _planCurlDrag(double dy) {
+    const ignore = (delta: 0, advance: false, curl: false);
+    final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
+    final rtl = settings.readingDirection == 'rtl';
+    // The page the finger pulls in, as the PageView has it (reversed in RTL),
+    // so the curl grows with the finger (CurlGeometry).
+    final delta = (_curlDragDx < 0) != rtl ? 1 : -1;
+    // The steps go the way the tap that reaches that page goes:
+    // _handleVolumeUp/_handleVolumeDown, mirrored in RTL.
+    final advance = (delta == 1) != rtl;
+    final reader = _pageReaderKey.currentState;
+    if (reader == null || reader.isCurling) return ignore;
+    if (advance ? !_panController.atLastStep : !_panController.atFirstStep) {
+      return (delta: delta, advance: advance, curl: false);
+    }
+    // Back on page 0, or forward past the last page with no end card.
+    if (_turnTarget(delta) == null) return ignore;
+    _noteReaderActivity();
+    if (!advance) _landAtEnd = true; // as _turnPageBack
+    reader.beginCurl(delta > 0 ? CurlDirection.forward : CurlDirection.back, dy: dy);
+    return (delta: delta, advance: advance, curl: true);
+  }
+
+  Future<void> _onCurlDragEnd(DragEndDetails d, Size size) async {
+    final plan = _curlDrag;
+    final dx = _curlDragDx;
+    _curlDrag = null;
+    _curlDragDx = 0;
+    if (plan == null || plan.delta == 0) return;
+    if (!plan.curl) {
+      final r = plan.advance ? _panController.advance() : _panController.retreat();
+      if (r == PanResult.viewportChanged) _animateTo(_panController.currentTransform);
+      return;
+    }
+    final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
+    final v = d.primaryVelocity ?? 0;
+    final geo = CurlGeometry(
+      size: size,
+      rtl: settings.readingDirection == 'rtl',
+      direction: plan.delta > 0 ? CurlDirection.forward : CurlDirection.back,
+    );
+    final complete = geo.shouldComplete(geo.progressForDrag(dx), v);
+    final turned = await _pageReaderKey.currentState?.endCurl(v) ?? false;
+    if (turned || !mounted) return;
+    _landAtEnd = false;
+    // The curl never ran (no snapshot, or back to a page never shown): a
+    // drag that would have turned still turns, by the programmatic path.
+    if (complete) {
+      plan.advance ? _turnPage(plan.delta, settings) : _turnPageBack(plan.delta, settings);
     }
   }
 
@@ -2094,6 +2307,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
 
     // Capture for dispose() — ref is invalid after unmount
     _autoCleanupCapture = ref.watch(autoCleanupDownloadsProvider);
+    _isLocalCapture = ref.watch(isLocalSourceProvider);
     _sourceIdCapture = ref.watch(activeSourceProvider).id;
     _downloadManagerCapture = ref.watch(downloadManagerProvider);
     _sessionTracker.updateCaptures(
@@ -2106,9 +2320,20 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     // not unmount the PageView, or the remount lands on the provider's page.
     if ((settingsAsync.isLoading && !settingsAsync.hasValue) ||
         (readerAsync.isLoading && !readerAsync.hasValue)) {
+      final fetching = isOpdsFileComic(_comicId) && _localPagesPath == null;
+      if (fetching) CoverReveal.of(context)?.ready();
       return Scaffold(
         backgroundColor: Colors.black,
-        body: const Center(child: CircularProgressIndicator()),
+        body: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const CircularProgressIndicator(),
+            if (fetching) ...[
+              const SizedBox(height: 16),
+              const Text('Downloading this comic…',
+                  style: TextStyle(color: Colors.white70, fontSize: 16)),
+            ],
+          ]),
+        ),
       );
     }
     // Scroll mode has no first-page signal; its own placeholders show.
@@ -2122,11 +2347,23 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       body: readerAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         // Store users get plain words; personal builds keep the raw error.
-        error: (e, _) => _deadEnd(context, isStore
+        error: (e, _) => _deadEnd(context, e is ReaderOpenException
+            ? e.message
+            : isStore
             ? 'Couldn\'t open this comic. Check your connection and try again.'
             : 'Couldn\'t open this comic.\n$e'),
         data: (readerState) {
           final pageCount = readerState.info?.pageCount ?? 0;
+          // Its file just landed: read the pages from it, never the network.
+          if (pageCount > 0 &&
+              _localPagesPath == null &&
+              isOpdsFileComic(_comicId)) {
+            if (!_relookedForPages) {
+              _relookedForPages = true;
+              _checkLocalDownload();
+            }
+            return const Center(child: CircularProgressIndicator());
+          }
           if (pageCount == 0) {
             return _deadEnd(
                 context,
@@ -2245,6 +2482,11 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
             if (pageReaderState != null && !pageReaderState.isFading) {
               pageReaderState.fadeToPage(readerState.currentPage);
             }
+          } else if (settings.pageAnimation == 'curl') {
+            final reader = _pageReaderKey.currentState;
+            if (reader != null && !reader.isCurling) {
+              reader.curlToPage(readerState.currentPage);
+            }
           } else if (settings.pageAnimation == 'slide') {
             _pageController.animateToPage(
               readerState.currentPage,
@@ -2330,7 +2572,6 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
               pageUrlBuilder: (p) => client.pageUrl(_comicId, p),
               localPagesPath: _localPagesPath,
               prefetcher: _prefetcher,
-              rtl: isRtl,
               endCardBuilder: _buildEndCardBuilder(readerState),
               // The page being read: the provider holds it once either mode
               // has synced; before that (opened straight into scroll) it's
@@ -2357,7 +2598,12 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
             onZoomChanged: _onZoomChanged,
             readyPages: _readyPages,
             pageAnimation: settings.pageAnimation,
+            background: _bgColor(settings.theme),
             onTransformEnd: _onTransformEnd,
+            onCurlTurned: () {
+              if (settings.pageSound) PageSound.play();
+            },
+            curling: _curling,
             onPageChanged: (page) {
               ref.read(readerProvider(_readerKey).notifier).goToPage(page);
               _countTurn(page);
@@ -2383,8 +2629,8 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
                 final dims = _imageDimensions[page];
                 if (dims != null) {
                   // Slide hides the identity→fitted move under the page
-                  // slide. Fade and none land in a single frame, so the
-                  // fitted transform must be there in that same frame.
+                  // slide. Fade, curl and none land in a single frame, so
+                  // the fitted transform must be there in that same frame.
                   final instant = settings.pageAnimation != 'slide';
                   _recalculateTransforms(page, dims.$1, dims.$2, instant: instant);
                 }
@@ -2407,12 +2653,41 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
             endCardBuilder: _buildEndCardBuilder(readerState),
           ),
 
+        // Curl mode: a horizontal drag anywhere follows the finger (or moves
+        // a guided-zoom step). Below the edge-exit strip, which wins; taps
+        // and vertical swipes are not claimed.
+        if (settings.pageAnimation == 'curl' && settings.readingMode == 'page')
+          Positioned.fill(
+            child: LayoutBuilder(
+              builder: (context, box) => ListenableBuilder(
+                // A pinch off the step, or a captured zoom lock, hands
+                // one-finger drags back to the pan.
+                listenable: _transformController,
+                builder: (context, _) => _userZoomed
+                    ? const SizedBox()
+                    : GestureDetector(
+                        key: const Key('reader.curlDrag'),
+                        behavior: HitTestBehavior.translucent,
+                        // From the touch point, so the curl starts under the finger.
+                        dragStartBehavior: DragStartBehavior.down,
+                        onHorizontalDragStart: (_) {
+                          _curlDrag = null;
+                          _curlDragDx = 0;
+                        },
+                        onHorizontalDragUpdate: (d) => _onCurlDragUpdate(d, box.biggest),
+                        onHorizontalDragEnd: (d) => _onCurlDragEnd(d, box.biggest),
+                      ),
+              ),
+            ),
+          ),
+
         // Bubble or panel zoom pop-out and the panel dim; rebuilt whenever
         // the pan step or transform changes.
         ListenableBuilder(
           // the transform too: a pinch off the step hides the pop-out
-          listenable: Listenable.merge([_panController, _transformController]),
-          builder: (context, _) => Stack(
+          // and the curl: the sheet curls from the last step, under these.
+          listenable: Listenable.merge([_panController, _transformController, _curling]),
+          builder: (context, _) => _curling.value ? const SizedBox.shrink() : Stack(
             children: [
               _buildPanelDim(readerState.currentPage, settings),
               _buildBubbleOverlay(readerState.currentPage, settings) ??
@@ -2438,6 +2713,8 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
             readerState.currentPage < readerState.info!.pageCount)
           TapZoneOverlay(
             layout: settings.tapZoneLayout,
+            leftHand: settings.leftHand,
+            compact: !isTablet,
             onLeft: () => _handleLeft(settings),
             onRight: () => _handleRight(settings),
             onBack: _handleVolumeDown,
@@ -2476,6 +2753,8 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
             accent: accent,
             layout: settings.tapZoneLayout,
             rtl: isRtl,
+            leftHand: settings.leftHand,
+            compact: !isTablet,
             onDismiss: () => setState(() => _showOnboarding = false),
           )
         else if (_peekZones)
@@ -2485,6 +2764,8 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
               accent: accent,
               layout: settings.tapZoneLayout,
               rtl: isRtl,
+              leftHand: settings.leftHand,
+              compact: !isTablet,
               onDismiss: () => setState(() => _peekZones = false),
             ),
           ),
@@ -2666,6 +2947,37 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
           ),
         ],
 
+        // One-handed controls, over everything: they own the screen until a
+        // button or the dimmed page is tapped.
+        if (_oneHandAt case final at? when pageCount > 0)
+          Positioned.fill(
+            child: OneHandMenu(
+              anchor: at,
+              currentPage: readerState.currentPage.clamp(0, pageCount - 1),
+              totalPages: pageCount,
+              pageUrlBuilder: (p) => client.pageUrl(_comicId, p),
+              localPagesPath: _localPagesPath,
+              accent: accent,
+              panelsOn: ref.read(isCustomSourceProvider) || onDevicePanels
+                  ? settings.zoomMode != 'off'
+                  : null,
+              onPanels: () => _toggleOneHandPanels(settings),
+              onBack: () {
+                _closeOneHandMenu();
+                _handleVolumeDown();
+              },
+              onSettings: () => _openSettingsFromMenu(settings),
+              onClose: () {
+                _closeOneHandMenu();
+                _exitReader();
+              },
+              onJump: (page) {
+                _closeOneHandMenu();
+                _jumpToPage(page);
+              },
+              onDismiss: _closeOneHandMenu,
+            ),
+          ),
       ],
     );
 

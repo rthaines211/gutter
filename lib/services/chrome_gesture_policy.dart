@@ -20,17 +20,20 @@ enum ChromeTapResult { left, right, back, forward, toggleChrome, hideChrome, non
 /// Otherwise the zone's [TapAction.menu] (the layout's no-op region) toggles
 /// chrome only when [offStep] (paged mode, mid-zoom/mid-spread); on-step it's
 /// a no-op so the controls don't flash open while stepping through a spread.
+/// [leftHand] and [compact] (phone) shape the one-handed 'thumb' layout.
 ChromeTapResult resolveReaderTap({
   required String layout,
   required Offset normalized,
   required bool chromeVisible,
   required bool scrollMode,
   required bool offStep,
+  bool leftHand = false,
+  bool compact = false,
 }) {
   if (chromeVisible) return ChromeTapResult.hideChrome;
   if (scrollMode) return ChromeTapResult.toggleChrome;
 
-  switch (actionAt(layout, normalized)) {
+  switch (actionAt(layout, normalized, leftHand: leftHand, compact: compact)) {
     case TapAction.left:
       return ChromeTapResult.left;
     case TapAction.right:

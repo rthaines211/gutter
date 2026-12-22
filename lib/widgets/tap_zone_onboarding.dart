@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_theme.dart';
 import '../config/scheme.dart';
+import '../services/tap_zone_layout.dart';
 import 'liquid_glass.dart';
 
 const _kPrefKey = 'tap_zone_onboarding_v2_shown';
@@ -19,26 +20,14 @@ Future<void> markTapZoneOnboardingShown() async {
   await prefs.setBool(_kPrefKey, true);
 }
 
-/// Page-turn regions per layout, normalized (0..1). Mirrors the geometry and
-/// actions in lib/services/tap_zone_layout.dart's `_layouts` (no-op/menu
-/// regions are omitted). 'left'/'right' flip with reading direction;
-/// 'back'/'forward' don't. 'disabled' has none, so only the swipe-up line
-/// shows for it.
-const Map<String, List<(Rect, String)>> _hintZones = {
-  'standard': [
-    (Rect.fromLTRB(0, 0, 1 / 3, 1), 'left'),
-    (Rect.fromLTRB(2 / 3, 0, 1, 1), 'right'),
-  ],
-  'edge': [
-    (Rect.fromLTRB(0, 0, 0.25, 1), 'left'),
-    (Rect.fromLTRB(0.55, 0, 1, 1), 'right'),
-  ],
-  'thumb': [
-    (Rect.fromLTRB(0.6, 0, 1, 0.5), 'back'),
-    (Rect.fromLTRB(0.6, 0.5, 1, 1), 'forward'),
-  ],
-  'disabled': [],
-};
+/// Page-turn regions for [layout], from lib/services/tap_zone_layout.dart
+/// (no-op/menu regions are omitted). 'left'/'right' flip with reading
+/// direction; 'back'/'forward' don't. 'disabled' has none, so only the
+/// swipe-up line shows for it.
+List<(Rect, String)> _hintZones(String layout, {required bool leftHand, required bool compact}) => [
+      for (final (rect, action) in layoutRegions(layout, leftHand: leftHand, compact: compact))
+        if (action != TapAction.menu) (rect, action.name),
+    ];
 
 class TapZoneOnboarding extends StatefulWidget {
   const TapZoneOnboarding({
@@ -47,8 +36,14 @@ class TapZoneOnboarding extends StatefulWidget {
     this.accent = AppTheme.accent,
     required this.layout,
     this.rtl = false,
+    this.leftHand = false,
+    this.compact = false,
     this.peek = false,
   });
+
+  /// 'thumb' layout only: mirrored for the left hand, phone-sized zones.
+  final bool leftHand;
+  final bool compact;
 
   /// Brief look on reader open: no blur or swipe hint, taps pass through
   /// (the caller wraps it in IgnorePointer), and it fades itself out.
@@ -102,7 +97,8 @@ class _TapZoneOnboardingState extends State<TapZoneOnboarding>
 
   @override
   Widget build(BuildContext context) {
-    final zones = _hintZones[widget.layout] ?? _hintZones['standard']!;
+    final zones = _hintZones(widget.layout,
+        leftHand: widget.leftHand, compact: widget.compact);
 
     return FadeTransition(
       opacity: _fadeIn,
@@ -163,7 +159,11 @@ class _TapZoneOnboardingState extends State<TapZoneOnboarding>
                       vertical: 10,
                     ),
                     child: Text(
-                      'Swipe up for controls',
+                      // One-handed: the long-press menu is the controls the
+                      // thumb can reach.
+                      widget.layout == 'thumb'
+                          ? 'Hold the page for controls'
+                          : 'Swipe up for controls',
                       style: TextStyle(
                         color: context.scheme.tx,
                         fontSize: 14,

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:comic_reader_app/models/reading_session.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:comic_reader_app/providers/cache_providers.dart';
@@ -23,4 +26,42 @@ void main() {
     expect(() => container.read(statsHistoryProvider), returnsNormally);
     expect(container.read(statsHistoryProvider).sessions, isEmpty);
   });
+
+  test('a load that a refresh replaced does not add its rows', () async {
+    final client = _SlowClient();
+    final container = ProviderContainer(overrides: [
+      apiClientProvider.overrideWithValue(client),
+      localSessionStoreProvider.overrideWithValue(null),
+      isCustomSourceProvider.overrideWithValue(true),
+      mirrorLibraryProvider.overrideWith((_) => Stream.value(const [])),
+    ]);
+    addTearDown(container.dispose);
+    final sub = container.listen(statsHistoryProvider, (_, _) {});
+    addTearDown(sub.close);
+
+    await Future.microtask(() {}); // the build() load starts and waits
+    final refresh = container.read(statsHistoryProvider.notifier).refresh();
+    for (final c in client.calls) {
+      c.complete((sessions: [_session()], total: 1));
+    }
+    await refresh;
+    expect(container.read(statsHistoryProvider).sessions, hasLength(1));
+  });
+}
+
+ReadingSession _session() => ReadingSession(
+    id: 1, comicId: 'c', seriesId: 's', seriesName: 'S', comicName: '',
+    coverUrl: '', startedAt: DateTime(2026), pagesRead: 5, durationS: 60);
+
+class _SlowClient extends ApiClient {
+  _SlowClient() : super(baseUrl: 'http://x', deviceId: 'd');
+  final calls = <Completer<({List<ReadingSession> sessions, int total})>>[];
+
+  @override
+  Future<({List<ReadingSession> sessions, int total})> fetchStatsHistory(
+      {int page = 1, int limit = 20}) {
+    final c = Completer<({List<ReadingSession> sessions, int total})>();
+    calls.add(c);
+    return c.future;
+  }
 }

@@ -13,6 +13,10 @@ class SyncResponse {
   /// its local ones instead of pruning them to the empty id lists.
   final bool serverHasQueues;
 
+  /// False when the id lists may miss some of the library (an OPDS crawl
+  /// cut short): the mirror then upserts but prunes nothing.
+  final bool complete;
+
   const SyncResponse({
     required this.serverTime,
     required this.series,
@@ -24,6 +28,7 @@ class SyncResponse {
     this.arcs = const [],
     this.arcIds = const [],
     this.serverHasQueues = true,
+    this.complete = true,
   });
 
   factory SyncResponse.fromJson(Map<String, dynamic> json) {

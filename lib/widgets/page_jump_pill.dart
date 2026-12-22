@@ -127,10 +127,9 @@ class _PageJumpPillState extends State<PageJumpPill> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'GO TO',
+              'Go to',
               style: context.monoCaption.copyWith(
                 fontSize: 12,
-                letterSpacing: 0.84,
                 color: scheme.t2,
               ),
             ),

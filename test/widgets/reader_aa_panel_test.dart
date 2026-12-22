@@ -8,6 +8,7 @@ import 'package:comic_reader_app/models/reader_settings.dart';
 import 'package:comic_reader_app/providers/pro_provider.dart';
 import 'package:comic_reader_app/providers/providers.dart' show isCustomSourceProvider, sharedPrefsProvider;
 import 'package:comic_reader_app/widgets/reader_aa_panel.dart';
+import 'package:comic_reader_app/widgets/reader_settings_form.dart' show SettingsSegRow, SettingsToggleRow;
 
 import '../providers/pro_provider_test.dart' show FakeProStore;
 
@@ -81,7 +82,7 @@ void main() {
     expect(find.text('Restore Purchases'), findsOneWidget);
   });
 
-  group('store without Pro: one free issue of guided zoom', () {
+  group('store without Pro: three free issues of guided zoom', () {
     setUp(() => isStore = true);
     tearDown(() => isStore = false);
 
@@ -92,7 +93,7 @@ void main() {
       expect(changed?.zoomMode, 'panels');
       expect(find.text('Restore Purchases'), findsNothing);
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('zoom_trial_comic'), 'c1');
+      expect(prefs.getStringList('zoom_trial_comics'), ['c1']);
     });
 
     testWidgets('that issue keeps it', (t) async {
@@ -102,13 +103,22 @@ void main() {
       expect(changed?.zoomMode, 'panels');
     });
 
-    testWidgets('another issue opens the paywall and says why', (t) async {
-      await pump(t, comicId: 'c2', prefsValues: {'zoom_trial_comic': 'c1'});
+    testWidgets('the third issue still gets it', (t) async {
+      await pump(t, comicId: 'c3', prefsValues: {'zoom_trial_comics': ['c1', 'c2']});
+      await t.tap(find.text('Panels'));
+      await t.pumpAndSettle();
+      expect(changed?.zoomMode, 'panels');
+      expect(find.text('Restore Purchases'), findsNothing);
+    });
+
+    testWidgets('a fourth issue opens the paywall and says why', (t) async {
+      await pump(t,
+          comicId: 'c4', prefsValues: {'zoom_trial_comics': ['c1', 'c2', 'c3']});
       await t.tap(find.text('Panels'));
       await t.pumpAndSettle();
       expect(changed, isNull);
       expect(find.text('Restore Purchases'), findsOneWidget);
-      expect(find.textContaining('free for one issue'), findsOneWidget);
+      expect(find.textContaining('free for 3 issues'), findsOneWidget);
     });
   });
 
@@ -161,6 +171,78 @@ void main() {
     expect(changed?.readingDirection, 'rtl');
   });
 
+  Future<void> openPages(WidgetTester t) async {
+    await t.ensureVisible(find.text('More reader settings'));
+    await t.tap(find.text('More reader settings'));
+    await t.pump();
+    await t.scrollUntilVisible(find.text('Page turn'), 200);
+  }
+
+  testWidgets('Curl sets pageAnimation and shows Page sound', (t) async {
+    await pump(t);
+    await openPages(t);
+    expect(find.text('Page sound'), findsNothing);
+    await t.tap(find.text('Curl'));
+    await t.pump();
+    expect(changed?.pageAnimation, 'curl');
+    await t.scrollUntilVisible(find.text('Page sound'), 100);
+    await t.tap(find.descendant(
+        of: find.widgetWithText(SettingsToggleRow, 'Page sound'),
+        matching: find.byType(Switch)));
+    expect(changed?.pageSound, isFalse);
+    expect(changed?.pageAnimation, 'curl');
+  });
+
+  testWidgets('store: Curl is free in the first issue', (t) async {
+    isStore = true;
+    addTearDown(() => isStore = false);
+    await pump(t, comicId: 'c1');
+    await openPages(t);
+    await t.tap(find.text('Curl'));
+    await t.pump();
+    expect(changed?.pageAnimation, 'curl');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList(curlTrialKey), ['c1']);
+  });
+
+  testWidgets('store, scroll mode: Curl is allowed but claims no issue', (t) async {
+    isStore = true;
+    addTearDown(() => isStore = false);
+    await pump(t, comicId: 'c1', settings: const ReaderSettings(readingMode: 'scroll'));
+    await openPages(t);
+    await t.tap(find.text('Curl'));
+    await t.pump();
+    expect(changed?.pageAnimation, 'curl');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList(curlTrialKey), isNull,
+        reason: 'no curl runs in scroll mode; page mode claims it');
+  });
+
+  testWidgets('store, scroll mode, no free issue: Curl still opens the sheet', (t) async {
+    isStore = true;
+    addTearDown(() => isStore = false);
+    await pump(t,
+        comicId: 'c1',
+        settings: const ReaderSettings(readingMode: 'scroll'),
+        prefsValues: {curlTrialKey: ['a']});
+    await openPages(t);
+    await t.tap(find.text('Curl'));
+    await t.pumpAndSettle();
+    expect(changed, isNull);
+    expect(find.text(curlTrialOver), findsOneWidget);
+  });
+
+  testWidgets('Curl segment opens Pro sheet when no free issue', (t) async {
+    isStore = true;
+    addTearDown(() => isStore = false);
+    await pump(t, comicId: 'c1', prefsValues: {curlTrialKey: ['a']});
+    await openPages(t);
+    await t.tap(find.text('Curl'));
+    await t.pumpAndSettle();
+    expect(changed, isNull);
+    expect(find.text(curlTrialOver), findsOneWidget);
+  });
+
   testWidgets('More reader settings reveals tap zones; sleep lives in Settings', (
     t,
   ) async {
@@ -170,10 +252,36 @@ void main() {
     await t.tap(find.text('More reader settings'));
     await t.pump();
     await t.scrollUntilVisible(find.text('Page turn'), 200);
-    expect(find.text('Tap zones'), findsOneWidget);
+    // The Tap zones row, not the "Tap zones" group header below it.
+    expect(find.widgetWithText(SettingsSegRow, 'Tap zones'), findsOneWidget);
     expect(find.text('Keep screen on'), findsOneWidget);
     expect(find.text('Starting time'), findsNothing);
     expect(find.text('Bedtime reminder'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Thumb tap zones add the holding hand; Left mirrors them', (t) async {
+    Future<void> openMore() async {
+      await t.ensureVisible(find.text('More reader settings'));
+      await t.tap(find.text('More reader settings'));
+      await t.pump();
+      await t.scrollUntilVisible(find.text('Page turn'), 200);
+    }
+
+    await pump(t);
+    await openMore();
+    expect(find.text('Holding hand'), findsNothing);
+
+    await t.pumpWidget(const SizedBox()); // a fresh panel, collapsed again
+    await pump(t, settings: const ReaderSettings(tapZoneLayout: 'thumb'));
+    await openMore();
+    expect(find.text('Holding hand'), findsOneWidget);
+    final left = find.descendant(
+        of: find.byKey(const Key('settings.thumbHand')), matching: find.text('Left'));
+    await t.ensureVisible(left);
+    await t.tap(left);
+    expect(changed?.thumbHand, 'left');
+    expect(changed?.tapZoneLayout, 'thumb');
     expect(t.takeException(), isNull);
   });
 

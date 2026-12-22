@@ -22,7 +22,7 @@ const freeShelfMaxAge = Duration(hours: 24);
 
 /// The free shelf needs the local source, which is iOS only in v1 (as the
 /// sample comic and Files import are).
-bool get freeShelfAvailable => !isAndroid;
+bool get freeShelfAvailable => !isAndroid && !isMac;
 
 /// Plain HTTP for the feed and the downloads: no server credentials ever go
 /// with these requests. Tests override it with a fake.

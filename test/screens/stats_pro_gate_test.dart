@@ -33,7 +33,7 @@ void main() {
     await t.pump();
     expect(find.text('Reading stats are part of Pro.'), findsOneWidget);
     expect(loaded, isFalse);
-    await t.tap(find.text('See Gutter Pro'));
+    await t.tap(find.text('See SpinRack Pro'));
     await t.pumpAndSettle();
     expect(find.text('Restore Purchases'), findsOneWidget);
   });

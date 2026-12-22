@@ -11,7 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import '../config/app_theme.dart';
 import '../config/scheme.dart';
 import '../models/stats_summary.dart';
-import 'longbox_mark.dart';
+import 'spinrack_mark.dart';
 
 /// The image a reader shares from Stats: numbers only. No covers and no
 /// series names, so it never shows what the person reads.
@@ -44,7 +44,7 @@ class StatsShareCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('MY WEEK IN COMICS',
+                Text('My week in comics',
                     style: AppTheme.sectionHeader.copyWith(color: accent)),
                 const Spacer(),
                 FittedBox(
@@ -52,7 +52,7 @@ class StatsShareCard extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text('${summary.thisWeek.pagesRead}',
                       style: const TextStyle(
-                          fontSize: 104, fontWeight: FontWeight.w800, letterSpacing: -4, height: 1)),
+                          fontSize: 104, fontWeight: FontWeight.w600, letterSpacing: -4, height: 1)),
                 ),
                 Text('pages this week',
                     style: AppTheme.titleMedium.copyWith(color: s.t2)),
@@ -69,10 +69,10 @@ class StatsShareCard extends StatelessWidget {
                 const SizedBox(height: 24),
                 Row(
                   children: [
-                    LongboxMark(size: 26, accent: accent, background: const Color(0xFF1B1720), radius: 6),
+                    SpinRackMark(size: 26, accent: accent, background: const Color(0xFF1B1720), radius: 6),
                     const SizedBox(width: 8),
-                    const Text('Gutter',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+                    const Text('SpinRack',
+                        style: TextStyle(fontFamily: 'Sora', fontSize: 18, fontWeight: FontWeight.w600)),
                     const SizedBox(width: 12),
                     Expanded(
                       child: FittedBox(
@@ -105,7 +105,7 @@ class StatsShareCard extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(value,
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, letterSpacing: -0.5)),
               ),
               const SizedBox(height: 2),
               FittedBox(
@@ -159,7 +159,7 @@ Future<void> shareStatsCard(BuildContext context, StatsSummary summary, Color ac
     final file = File(p.join((await getTemporaryDirectory()).path, 'gutter-stats.png'));
     await file.writeAsBytes(png);
     await Share.shareXFiles([XFile(file.path, mimeType: 'image/png')],
-        text: 'Read with Gutter: https://apps.apple.com/us/app/gutter-comic-reader/id6831270255',
+        text: 'Read with SpinRack: https://apps.apple.com/app/id6831270255',
         sharePositionOrigin: origin);
   } catch (e) {
     debugPrint('share stats: $e');

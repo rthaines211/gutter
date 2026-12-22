@@ -19,7 +19,7 @@ What it does:
   (username and password), and to any OPDS catalog with page streaming
   (OPDS-PSE). It can also connect to Gutter server, a small
   Go/SQLite comic server I wrote (open source:
-  https://github.com/rthaines211/gutter-server). Gutter server also serves
+  https://github.com/rthaines211/local-comic-server). Gutter server also serves
   an OPDS catalog and a KOReader sync endpoint, so e-readers can use it too.
 - Page or vertical scroll mode, left-to-right or right-to-left, fit to
   screen, width or height.
@@ -38,7 +38,7 @@ servers you add.
 Not supported yet: Android (in progress). iOS and iPadOS only.
 
 App Store: https://apps.apple.com/us/app/gutter-comic-reader/id6831270255
-Issues and feedback: https://github.com/rthaines211/gutter/issues
+Issues and feedback: https://github.com/rthaines211/spinrack/issues
 
 Happy to answer questions.
 
@@ -85,7 +85,7 @@ downloads, guided zoom, more than one server and reading stats. No
 subscription, no analytics.
 
 App Store: https://apps.apple.com/us/app/gutter-comic-reader/id6831270255
-Bugs and requests: https://github.com/rthaines211/gutter/issues
+Bugs and requests: https://github.com/rthaines211/spinrack/issues
 
 If anything acts up against your Komga version, please open an issue with
 the Komga version number.
@@ -111,7 +111,7 @@ downloads, guided zoom, more than one server and reading stats. No
 subscription, no analytics.
 
 App Store: https://apps.apple.com/us/app/gutter-comic-reader/id6831270255
-Bugs and requests: https://github.com/rthaines211/gutter/issues
+Bugs and requests: https://github.com/rthaines211/spinrack/issues
 
 If anything acts up against your Kavita version, please open an issue with
 the Kavita version number.
@@ -132,6 +132,6 @@ Komga's docs list third-party clients. Open a pull request on the docs repo
 > - Platform: iOS / iPadOS
 > - Price: free, with an optional one-time in-app purchase
 > - App Store: https://apps.apple.com/us/app/gutter-comic-reader/id6831270255
-> - Source: https://github.com/rthaines211/gutter
+> - Source: https://github.com/rthaines211/spinrack
 >
 > Happy to change the wording or format to match the page.

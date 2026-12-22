@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/local_session_store.dart';
-import 'package:path_provider/path_provider.dart';
+import '../config/platform.dart';
 import 'package:path/path.dart' as p;
 import '../services/cache_layer.dart';
 import '../services/sync_queue.dart';
@@ -9,7 +9,7 @@ import 'providers.dart';
 import 'source_provider.dart';
 
 final docsDirProvider = FutureProvider<String>((ref) async {
-  final dir = await getApplicationDocumentsDirectory();
+  final dir = await appDataDirectory();
   return dir.path;
 });
 

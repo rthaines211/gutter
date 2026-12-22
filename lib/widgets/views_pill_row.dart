@@ -272,7 +272,6 @@ class _Pill extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                letterSpacing: -0.1,
                 color: active ? Scheme.onAccent(accent) : context.scheme.t2,
               ),
             ),

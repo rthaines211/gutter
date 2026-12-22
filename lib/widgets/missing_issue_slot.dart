@@ -9,66 +9,27 @@ import 'halftone_overlay.dart';
 /// Empty slot in the issue grid for an issue missing from the run.
 ///
 /// Laid out like [IssueGridTile] (cover area + one caption line) so the grid
-/// rhythm holds. The slot pulses slowly; with Comic Style on, its outline is
+/// rhythm holds. With Comic Style on, its outline is
 /// ink and it fills with accent Ben-Day dots.
-class MissingIssueSlot extends ConsumerStatefulWidget {
+class MissingIssueSlot extends ConsumerWidget {
   final int number;
   final Color accent;
 
   const MissingIssueSlot({super.key, required this.number, required this.accent});
 
   @override
-  ConsumerState<MissingIssueSlot> createState() => _MissingIssueSlotState();
-}
-
-class _MissingIssueSlotState extends ConsumerState<MissingIssueSlot>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse;
-
-  @override
-  void initState() {
-    super.initState();
-    _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1200),
-  );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (reduced) {
-      _pulse.stop();
-      _pulse.value = 1;
-    } else if (!_pulse.isAnimating) {
-      _pulse.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final comic = ComicTokens.watch(ref, context, widget.accent);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final comic = ComicTokens.watch(ref, context, accent);
     final scheme = context.scheme;
     final outline = comic.benDay ? comic.ink : scheme.t4;
 
     return Semantics(
-      label: 'Issue ${widget.number} missing',
+      label: 'Issue $number missing',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: FadeTransition(
-              opacity: Tween(begin: 0.45, end: 1.0).animate(
-                CurvedAnimation(parent: _pulse, curve: Curves.easeInOut),
-              ),
-              child: CustomPaint(
+            child: CustomPaint(
                 foregroundPainter: _DashedRRectPainter(
                   color: outline,
                   radius: AppTheme.r12,
@@ -82,15 +43,15 @@ class _MissingIssueSlotState extends ConsumerState<MissingIssueSlot>
                       if (comic.benDay)
                         HalftoneOverlay(
                           opacity: 0.22,
-                          color: widget.accent,
+                          color: accent,
                           dotSpacing: 7,
                           dotRadius: 1.6,
                         ),
                       Center(
                         child: Text(
-                          '#${widget.number}',
+                          '#$number',
                           style: AppTheme.monoLabel.copyWith(
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             color: scheme.t3,
                           ),
                         ),
@@ -99,15 +60,14 @@ class _MissingIssueSlotState extends ConsumerState<MissingIssueSlot>
                   ),
                 ),
               ),
-            ),
           ),
           const SizedBox(height: 6),
           Text(
-            '#${widget.number} · Missing',
+            '#$number · Missing',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: widget.accent,
+              color: accent,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

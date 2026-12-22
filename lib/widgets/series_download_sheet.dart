@@ -130,7 +130,7 @@ class _SeriesDownloadSheetState extends State<_SeriesDownloadSheet> {
             Text('Download ${widget.detail.name}',
                 style: TextStyle(
                     fontSize: 17,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: context.scheme.tx)),
             const SizedBox(height: 6),
             Text(

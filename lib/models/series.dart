@@ -78,6 +78,22 @@ class Series {
 
   bool get isRecentlyAdded => DateTime.now().difference(createdAt) < newWindow;
 
+  /// Whether this series gets a NEW badge, before [newBadgesUseful].
+  bool get isNew => isUnread && isRecentlyAdded && !isCompleted;
+
+  /// Whether NEW badges tell [shown] apart. In a library that was just set
+  /// up nearly every series is new, and a badge on every cover marks
+  /// nothing, so badges show only while new series are at most half.
+  static bool newBadgesUseful(Iterable<Series> shown) {
+    var total = 0;
+    var fresh = 0;
+    for (final s in shown) {
+      total++;
+      if (s.isNew) fresh++;
+    }
+    return fresh * 2 <= total;
+  }
+
   int get unreadCount => issueCount - readCount;
   double get progress => issueCount > 0 ? readCount / issueCount : 0.0;
   bool get isCompleted => readCount >= issueCount && issueCount > 0;

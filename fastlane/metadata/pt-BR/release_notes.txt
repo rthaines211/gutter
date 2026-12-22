@@ -1,1 +1,15 @@
-Novo: seu primeiro quadrinho abre com o zoom guiado ativado, grátis nessa edição, para você experimentar ler quadro a quadro.
+Novo: página que se curva. A página se dobra sob o seu dedo quando você vira, com som opcional. No leitor, abra Aa > More reader settings > Page turn e escolha Curl. Faz parte do SpinRack Pro, e é grátis no primeiro quadrinho em que você ativar.
+
+Novo: leia os quadrinhos CBZ da sua biblioteca BookOrbit ou Calibre-Web. Adicione-a como servidor OPDS só com o endereço. O SpinRack baixa cada quadrinho quando você o abre, de graça.
+
+O zoom guiado em páginas duplas agora também para no meio, para você ver a arte que passa pela dobra.
+
+Correções e acabamento:
+• Leitura da direita para a esquerda: toques e botões de volume viram a página no sentido certo, e as próximas páginas carregam antes
+• Marcar uma série inteira como lida ou não lida funciona offline e com todos os tipos de servidor
+• Apague uma fila de leitura deslizando-a para a esquerda
+• As estatísticas contam as edições terminadas com Komga, Kavita e OPDS, e as sequências de dias resistem à mudança de horário
+• Adicionar o primeiro servidor depois de importar quadrinhos não pede mais o Pro
+• O login no Kavita não trava mais
+• Rótulos do VoiceOver melhores na biblioteca, no leitor e nas estatísticas
+• Rótulos e tipografia mais discretos em todo o app

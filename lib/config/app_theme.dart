@@ -28,9 +28,6 @@ class AppTheme {
     'navy': Color(0xFF1E3A8A),
   };
 
-  /// Accent at 55% opacity — for glow effects
-  static Color accentGlow(Color accent) => accent.withValues(alpha: 0.55);
-
   /// Accent at 14% opacity — for tinted backgrounds
   static Color accentSoft(Color accent) => accent.withValues(alpha: 0.14);
 
@@ -57,14 +54,14 @@ class AppTheme {
   // of the ~79 call sites invisible on a light background.
   static const TextStyle titleLarge = TextStyle(
     fontSize: 34,
-    fontWeight: FontWeight.w800,
+    fontWeight: FontWeight.w600,
     letterSpacing: -0.8,
     height: 1.05,
   );
 
   static const TextStyle titleMedium = TextStyle(
     fontSize: 22,
-    fontWeight: FontWeight.w800,
+    fontWeight: FontWeight.w600,
     letterSpacing: -0.4,
   );
 
@@ -82,12 +79,14 @@ class AppTheme {
     letterSpacing: 0.5,
   );
 
+  /// Section and group labels. Sentence case, written as the label should
+  /// read: callers don't uppercase it.
   static const TextStyle sectionHeader = TextStyle(
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: '.SF Mono',
     fontFamilyFallback: ['JetBrains Mono', 'monospace'],
-    fontWeight: FontWeight.w700,
-    letterSpacing: 0.8,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0.2,
   );
 
   /// Comic-book display face for H1/H2/hero/series-title/letter-header text.
@@ -106,7 +105,20 @@ class AppTheme {
         letterSpacing: fontSize * 0.03,
       );
     }
-    return TextStyle(fontWeight: FontWeight.w800, fontSize: fontSize);
+    return TextStyle(fontWeight: FontWeight.w600, fontSize: fontSize);
+  }
+
+  /// The app's name as a wordmark: splash, Settings → About, share card.
+  ///
+  /// Both builds set it in Sora SemiBold
+  /// (`assets/fonts/Sora-SemiBold.ttf`, SIL OFL).
+  static TextStyle wordmarkStyle(ComicTokens comic, {required double fontSize}) {
+    return TextStyle(
+      fontFamily: 'Sora',
+      fontWeight: FontWeight.w600,
+      fontSize: fontSize,
+      letterSpacing: fontSize * 0.01,
+    );
   }
 
   static ThemeData themeData(Scheme scheme) {
