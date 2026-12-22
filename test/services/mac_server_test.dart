@@ -65,6 +65,14 @@ void main() {
     expect(s.folders[2].hasComics, isFalse);
   });
 
+  test('problem and matchingData are null until the Mac sends them', () {
+    final old = MacServerStatus.fromMap(statusMap());
+    expect((old.problem, old.matchingData), (null, null));
+    final s = MacServerStatus.fromMap(
+        {...statusMap(), 'problem': 'port', 'matchingData': '/x/localcv.db'});
+    expect((s.problem, s.matchingData), ('port', '/x/localcv.db'));
+  });
+
   test('qrCode returns bytes', () async {
     messenger.setMockMethodCallHandler(channel, (call) async {
       expect(call.method, 'qrCode');
