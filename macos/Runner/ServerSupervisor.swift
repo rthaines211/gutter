@@ -274,7 +274,7 @@ final class ServerSupervisor {
         lines.append("Log:")
         lines += log.split(separator: "\n").suffix(200).map(String.init)
         let config = (try? String(contentsOf: configURL, encoding: .utf8)) ?? ""
-        let reading = Keychain.password(service: keychainService, account: Keychain.readingAccount)
+        let reading = Keychain.readSilently(service: keychainService, account: Keychain.readingAccount).password
         let secrets = [password, comicVineKey(), reading].compactMap { $0 } + Self.configSecrets(config)
         return Self.redact(lines.joined(separator: "\n"), secrets: secrets)
     }

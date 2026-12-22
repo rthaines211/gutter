@@ -21,29 +21,48 @@ struct ReadingServer {
     /// New on every save: a helper Claude already started compares it with the one it was given.
     private var stampURL: URL { dir.appendingPathComponent("reading-server.stamp") }
 
-    /// The keychain first: if it refuses, the old server stays. The stamp last, so a
-    /// helper that starts midway sees "changed" instead of keeping the old login.
+    /// `url` is already normalised by the caller (no trailing slash).
+    /// False if a step failed. The keychain before the address: if it refuses, the old
+    /// address stays. The stamp last, so a helper that starts midway sees "changed"
+    /// instead of keeping the old login.
     func save(url: String, password: String, issuesRead: Int) -> Bool {
         if password.isEmpty { return false } // the keychain call would delete the old one
+        // Written before anything changes: a full disk or read-only folder must not leave
+        // a new server under the old stamp.
+        let newStamp = dir.appendingPathComponent("reading-server.stamp.new")
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            guard writePassword(password, keychainService, Keychain.readingAccount) else { return false }
-            defaults.set(url, forKey: Self.urlKey)
-            defaults.set(issuesRead, forKey: Self.issuesReadKey)
-            try UUID().uuidString.write(to: stampURL, atomically: true, encoding: .utf8)
-            return true
+            try UUID().uuidString.write(to: newStamp, atomically: false, encoding: .utf8)
         } catch {
+            unlink(newStamp.path)
             return false
         }
+        guard storePassword(password) else {
+            unlink(newStamp.path)
+            return false
+        }
+        defaults.set(url, forKey: Self.urlKey)
+        defaults.set(issuesRead, forKey: Self.issuesReadKey)
+        // Can hardly fail: the file was just made in this folder.
+        return rename(newStamp.path, stampURL.path) == 0
     }
 
-    /// False, with the server still saved, if the keychain refused.
+    /// An item another build made can take an update and still refuse to be read;
+    /// a new one belongs to this build.
+    private func storePassword(_ password: String) -> Bool {
+        let write = { writePassword($0, keychainService, Keychain.readingAccount) }
+        let readable = { readPassword(keychainService, Keychain.readingAccount).password == password }
+        guard write(password) else { return false }
+        return readable() || (write(nil) && write(password) && readable())
+    }
+
+    /// False if the keychain refused, with the server still saved, or if the stamp couldn't
+    /// be deleted: a running helper then still has the login. Either way, it can be tried again.
     func remove() -> Bool {
         guard writePassword(nil, keychainService, Keychain.readingAccount) else { return false }
         defaults.removeObject(forKey: Self.urlKey)
         defaults.removeObject(forKey: Self.issuesReadKey)
-        try? FileManager.default.removeItem(at: stampURL)
-        return true
+        return unlink(stampURL.path) == 0 || errno == ENOENT
     }
 
     func status() -> [String: Any] {

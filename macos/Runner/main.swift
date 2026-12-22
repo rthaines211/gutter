@@ -3,6 +3,11 @@ import AppKit
 // Claude starts `LCS --claude`: become the bundled helper before any window,
 // supervisor or Flutter engine exists. Standard output belongs to the helper.
 if CommandLine.arguments.contains("--claude") {
+    // Alone only: `-readingServerURL x` would override the saved address and get the password.
+    guard CommandLine.arguments.dropFirst() == ["--claude"] else {
+        fputs("LCS: --claude takes no other arguments\n", stderr)
+        exit(1)
+    }
     // Nothing inherited may stand in for the app's own settings.
     let env = ProcessInfo.processInfo.environment
         .filter { !$0.key.hasPrefix("GUTTER_") && !$0.key.hasPrefix("LCS_") }

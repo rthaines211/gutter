@@ -93,8 +93,44 @@ final class ReadingServerTests: XCTestCase {
         XCTAssertFalse(server.save(url: "http://new:8080", password: "new-pw", issuesRead: 2))
         XCTAssertEqual(server.environment(), before)
         XCTAssertEqual(server.status()["issuesRead"] as? Int, 1)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: server.dir.path), ["reading-server.stamp"])
         XCTAssertFalse(server.remove(), "the password is still there")
         XCTAssertEqual(server.environment(), before)
+    }
+
+    /// A running helper keeps its login until the stamp changes, so neither may claim success.
+    func testStampThatCantChangeFailsSaveAndRemove() throws {
+        XCTAssertTrue(server.save(url: "http://old:8080", password: "old-pw", issuesRead: 1))
+        let before = server.environment()
+        let fm = FileManager.default
+        try fm.setAttributes([.posixPermissions: 0o500], ofItemAtPath: server.dir.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: server.dir.path) }
+        XCTAssertFalse(server.save(url: "http://new:8080", password: "new-pw", issuesRead: 2))
+        XCTAssertEqual(server.environment(), before)
+        XCTAssertFalse(server.remove())
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: server.dir.path)
+        XCTAssertTrue(server.remove(), "trying again finishes it")
+        XCTAssertNil(stamp)
+    }
+
+    /// An item another build made can take an update and still refuse to be read.
+    func testSaveReplacesAnItemItCantReadBack() {
+        var item: String? = "old-pw", foreign = true, fixable = true
+        server.writePassword = { value, _, _ in
+            item = value
+            if value == nil && fixable { foreign = false }
+            return true
+        }
+        server.readPassword = { _, _ in foreign ? (nil, errSecAuthFailed) : (item, errSecSuccess) }
+        XCTAssertTrue(server.save(url: "http://nas:8080", password: "new-pw", issuesRead: 1))
+        XCTAssertEqual(server.environment()["LCS_READING_PASSWORD"], "new-pw")
+
+        foreign = true; fixable = false
+        let before = stamp
+        XCTAssertFalse(server.save(url: "http://other:8080", password: "pw", issuesRead: 2))
+        XCTAssertEqual(server.status()["url"] as? String, "http://nas:8080")
+        XCTAssertEqual(stamp, before)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: server.dir.path), ["reading-server.stamp"])
     }
 
     func testDiagnosticsLeavesOutTheReadingPassword() throws {
