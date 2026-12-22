@@ -1,8 +1,10 @@
 import 'package:comic_reader_app/config/flavor.dart';
 import 'package:comic_reader_app/config/layout_breakpoint.dart';
 import 'package:comic_reader_app/config/platform.dart';
+import 'package:comic_reader_app/providers/mac_server_provider.dart';
 import 'package:comic_reader_app/providers/navigation_provider.dart';
 import 'package:comic_reader_app/providers/providers.dart';
+import 'package:comic_reader_app/services/mac_server.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,9 +21,17 @@ Future<bool> _isDesktopAt(WidgetTester tester, double width) async {
   return result;
 }
 
+class _Matching extends MacServerNotifier {
+  @override
+  MacServerStatus? build() => MacServerStatus.fromMap(
+      {'state': 'running', 'matchingData': '/cv.db'});
+}
+
 Set<NavDestination> _hidden({required bool custom}) {
-  final c = ProviderContainer(
-      overrides: [isCustomSourceProvider.overrideWithValue(custom)]);
+  final c = ProviderContainer(overrides: [
+    isCustomSourceProvider.overrideWithValue(custom),
+    macServerProvider.overrideWith(_Matching.new),
+  ]);
   addTearDown(c.dispose);
   return c.read(hiddenDestinationsProvider);
 }
