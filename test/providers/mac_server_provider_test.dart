@@ -8,7 +8,6 @@ import 'package:comic_reader_app/models/server_source.dart';
 import 'package:comic_reader_app/providers/mac_server_provider.dart';
 import 'package:comic_reader_app/providers/providers.dart';
 import 'package:comic_reader_app/providers/source_provider.dart';
-import 'package:comic_reader_app/services/mac_server.dart';
 
 const channel = MethodChannel('app.spinrack/server');
 
