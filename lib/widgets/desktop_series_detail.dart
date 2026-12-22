@@ -174,7 +174,8 @@ class _DesktopSeriesDetailState extends ConsumerState<DesktopSeriesDetail> {
     final accent = ref.watch(accentProvider).value ?? AppTheme.accent;
     final serverUrl = ref.watch(activeSourceProvider.select((s) => s.baseUrl));
     final cover = d.coverUrl.isNotEmpty ? '$serverUrl${d.coverUrl}' : null;
-    final unmatched = ref.watch(libraryFeaturesProvider) &&
+    final unmatched =
+        !ref.watch(hiddenDestinationsProvider).contains(NavDestination.review) &&
         (ref.watch(reviewQueueProvider).value?.items.any((i) => i.seriesId == d.id) ?? false);
     final creators = {d.writer, d.penciller}
         .whereType<String>()

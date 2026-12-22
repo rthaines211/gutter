@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/app_theme.dart';
+import '../config/platform.dart';
 import '../config/scheme.dart';
 import '../models/smart_filter.dart';
 import '../providers/collection_provider.dart';
@@ -63,14 +64,17 @@ class ViewsPillRow extends ConsumerWidget {
             accent: accent,
             onTap: () => _selectStatus(ref, 'unread'),
           ),
-          const SizedBox(width: 6),
-          _Pill(
-            icon: Icons.download_done_rounded,
-            label: 'On ${LayoutBreakpoint.deviceNoun}',
-            active: !isSmartActive && !isCollectionActive && filter.status == 'on_device',
-            accent: accent,
-            onTap: () => _selectStatus(ref, 'on_device'),
-          ),
+          // LCS has no downloads.
+          if (!isMac) ...[
+            const SizedBox(width: 6),
+            _Pill(
+              icon: Icons.download_done_rounded,
+              label: 'On ${LayoutBreakpoint.deviceNoun}',
+              active: !isSmartActive && !isCollectionActive && filter.status == 'on_device',
+              accent: accent,
+              onTap: () => _selectStatus(ref, 'on_device'),
+            ),
+          ],
           // Smart filters
           ...smartFilters.map((sf) {
             final key = 'smart:${sf.id}';

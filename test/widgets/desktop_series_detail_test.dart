@@ -1,3 +1,5 @@
+import 'package:comic_reader_app/services/mac_server.dart';
+import 'package:comic_reader_app/providers/mac_server_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -77,6 +79,14 @@ class _Queue extends ReviewQueueNotifier {
       ]);
 }
 
+class _MacStatus extends MacServerNotifier {
+  _MacStatus(this.matchingData);
+  final String? matchingData;
+  @override
+  MacServerStatus? build() => MacServerStatus.fromMap(
+      {'state': 'running', 'matchingData': matchingData});
+}
+
 const macSource = ServerSource(
   id: 'mac',
   name: 'This Mac',
@@ -107,12 +117,15 @@ Future<ProviderContainer> pumpDetail(WidgetTester t, SeriesDetail d,
     {List<String> review = const [],
     ServerSource source = macSource,
     VoidCallback? onBack,
+    String? matchingData = '/cv.db',
     List<Object> extra = const []}) async {
   t.view.physicalSize = const Size(1280, 800);
   t.view.devicePixelRatio = 1.0;
   addTearDown(t.view.reset);
-  final overrides =
-      await detailOverrides(d, review: review, source: source, extra: extra);
+  final overrides = await detailOverrides(d, review: review, source: source, extra: [
+    macServerProvider.overrideWith(() => _MacStatus(matchingData)),
+    ...extra,
+  ]);
   await t.pumpWidget(ProviderScope(
     overrides: overrides.cast(),
     child: MaterialApp(
@@ -176,6 +189,11 @@ void main() {
     await t.tap(find.text('Review'));
     await t.pump();
     expect(c.read(navigationProvider), NavDestination.review);
+  });
+
+  testWidgets('no banner while matching is off', (t) async {
+    await pumpDetail(t, series(threeIssues), review: ['s1'], matchingData: null);
+    expect(find.text('Not matched yet.'), findsNothing);
   });
 
   testWidgets('no banner when matched', (t) async {
