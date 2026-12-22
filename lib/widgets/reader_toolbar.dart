@@ -10,6 +10,7 @@ import '../config/reading_estimate.dart';
 import '../config/scheme.dart';
 import '../services/sleep_timer.dart';
 import 'claude_panel.dart';
+import 'icon_swap.dart';
 import 'liquid_glass.dart';
 import 'reader_more_menu.dart' show MoreItem;
 
@@ -380,7 +381,12 @@ class _ActionButton extends StatelessWidget {
             color: fill ?? Colors.transparent,
             shape: BoxShape.circle,
           ),
-          child: Icon(icon, size: 22, color: iconColor ?? context.scheme.tx),
+          child: IconSwap(
+            child: Icon(icon,
+                key: ValueKey(icon),
+                size: 22,
+                color: iconColor ?? context.scheme.tx),
+          ),
         ),
       ),
     );
