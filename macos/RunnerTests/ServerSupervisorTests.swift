@@ -363,17 +363,20 @@ final class ServerSupervisorTests: XCTestCase {
         XCTAssertTrue(Keychain.setPassword("cv-key-123", service: service, account: account))
         defer { Keychain.setPassword(nil, service: service, account: account) }
         let s = make()
-        try "metron_pass: metron-pw\napi_key: \"app-key\"\n".write(to: config, atomically: true, encoding: .utf8)
+        try "metron_pass: metron-pw\napi_key: \"app-key\"\npush:\n  register_secret: nested-secret\n".write(to: config, atomically: true, encoding: .utf8)
         var log = (1...300).map { "line \($0)." }
-        log += ["pw p&w secret", "GET /x?apiKey=p%26w%20secret", "url api_key=cv-key-123", "metron-pw app-key",
+        log += ["pw p&w secret", "GET /x?apiKey=p%26w%20secret", "url api_key=cv-key-123", "metron-pw app-key nested-secret",
+                "arcsync: http://ryan:myl@r-pw@nas:8090/api refused",
                 "GET /y?token=unknown-token&a=1"]
         try log.joined(separator: "\n").write(to: s.logURL, atomically: true, encoding: .utf8)
         try s.addFolder(try folder("comics"))
 
         let d = s.diagnostics()
-        for secret in ["p&w secret", "p%26w%20secret", "cv-key-123", "metron-pw", "app-key", "unknown-token"] {
+        for secret in ["p&w secret", "p%26w%20secret", "cv-key-123", "metron-pw", "app-key", "unknown-token",
+                       "nested-secret", "ryan:", "r-pw"] {
             XCTAssertFalse(d.contains(secret), secret)
         }
+        XCTAssertTrue(d.contains("http://•••@nas:8090/api refused"))
         XCTAssertTrue(d.contains("State: stopped"))
         XCTAssertTrue(d.contains("Port: \(s.status()["port"] as? Int ?? 0)"))
         XCTAssertTrue(d.contains("comics (online"))

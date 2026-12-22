@@ -260,11 +260,20 @@ final class ServerSupervisor {
         lines.append("Log:")
         lines += log.split(separator: "\n").suffix(200).map(String.init)
         let config = (try? String(contentsOf: configURL, encoding: .utf8)) ?? ""
-        let secrets = [password, comicVineKey()] + Self.secretKeys.map { Self.configValue(config, key: $0) }
-        return Self.redact(lines.joined(separator: "\n"), secrets: secrets.compactMap { $0 })
+        let secrets = [password, comicVineKey()].compactMap { $0 } + Self.configSecrets(config)
+        return Self.redact(lines.joined(separator: "\n"), secrets: secrets)
     }
 
-    private static let secretKeys = ["password", "api_key", "comicvine_api_key", "metron_pass", "register_secret"]
+    /// Values of every key that names a secret (metron_pass, push.register_secret, …), at any depth.
+    nonisolated static func configSecrets(_ yaml: String) -> [String] {
+        yaml.components(separatedBy: .newlines).compactMap { line in
+            let l = line.trimmingCharacters(in: CharacterSet(charactersIn: " \t-"))
+            guard let colon = l.firstIndex(of: ":") else { return nil }
+            let key = String(l[..<colon])
+            guard key.range(of: "(?i)(pass|password|secret|key|token)$", options: .regularExpression) != nil else { return nil }
+            return configValue(l, key: key)
+        }
+    }
 
     nonisolated static func redact(_ text: String, secrets: [String]) -> String {
         var out = text
@@ -273,6 +282,9 @@ final class ServerSupervisor {
         for s in (secrets + encoded).filter({ !$0.isEmpty }).sorted(by: { $0.count > $1.count }) {
             out = out.replacingOccurrences(of: s, with: "•••")
         }
+        // A login inside a URL: http://user:pass@host
+        out = out.replacingOccurrences(
+            of: #"([A-Za-z][A-Za-z0-9+.-]*://)[^/\s"]*@"#, with: "$1•••@", options: .regularExpression)
         return out.replacingOccurrences(
             of: #"(?i)((?:api_?key|token|password|secret)=)[^&\s"]+"#, with: "$1•••", options: .regularExpression)
     }
