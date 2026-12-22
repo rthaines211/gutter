@@ -90,6 +90,7 @@ flutter:
   assets:
     - assets/publishers/
     - assets/sample/
+    - assets/free_shelf/
     - assets/sounds/
     - assets/fonts/Sora-OFL.txt
   shaders:

@@ -1,0 +1,1022 @@
+{
+  "schema": 1,
+  "updated": "2026-12-01",
+  "title": "Free classics",
+  "blurb": "Golden Age comics in the public domain, free to keep.",
+  "sections": [
+    {
+      "id": "horror",
+      "title": "Horror",
+      "items": [
+        "startling-terror-tales-12",
+        "weird-mysteries-1",
+        "chamber-of-chills-15",
+        "tomb-of-terror-5",
+        "mister-mystery-15",
+        "this-magazine-is-haunted-1",
+        "web-of-evil-4",
+        "witches-tales-11"
+      ]
+    },
+    {
+      "id": "crime",
+      "title": "Crime",
+      "items": [
+        "authentic-police-cases-12",
+        "justice-traps-the-guilty-4",
+        "crime-does-not-pay-51",
+        "crime-and-punishment-13",
+        "murder-incorporated-11",
+        "crime-detective-1"
+      ]
+    },
+    {
+      "id": "sci-fi",
+      "title": "Sci-fi",
+      "items": [
+        "strange-worlds-4",
+        "space-adventures-10",
+        "space-detective-1",
+        "planet-comics-60",
+        "captain-science-4",
+        "lars-of-mars-10",
+        "space-busters-1"
+      ]
+    },
+    {
+      "id": "adventure",
+      "title": "Adventure",
+      "items": [
+        "buccaneers-21",
+        "treasure-comics-9",
+        "lost-worlds-5",
+        "pirates-comics-4",
+        "robin-hood-tales-2",
+        "rocket-to-the-moon"
+      ]
+    },
+    {
+      "id": "romance",
+      "title": "Romance",
+      "items": [
+        "young-romance-1",
+        "teen-age-romances-12",
+        "teen-age-temptations-2",
+        "first-love-illustrated-1",
+        "lovers-lane-5"
+      ]
+    },
+    {
+      "id": "humor",
+      "title": "Humor",
+      "items": [
+        "happy-comics-33",
+        "frisky-fables-1",
+        "atomic-mouse-26",
+        "cosmo-cat-10",
+        "meet-miss-pepper-5"
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "startling-terror-tales-12",
+      "series": "Startling Terror Tales",
+      "number": "12",
+      "year": 1952,
+      "publisher": "Star Publications",
+      "blurb": "L.B. Cole cover",
+      "cover": "https://getgutter.app/free/covers/startling-terror-tales-12.jpg",
+      "download": "https://getgutter.app/free/startling-terror-tales-12.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan and edits",
+          "name": "builderboy"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=21245"
+      },
+      "active": true
+    },
+    {
+      "id": "weird-mysteries-1",
+      "series": "Weird Mysteries",
+      "number": "1",
+      "year": 1952,
+      "publisher": "Gillmor",
+      "blurb": "Basil Wolverton cover",
+      "cover": "https://getgutter.app/free/covers/weird-mysteries-1.jpg",
+      "download": "https://getgutter.app/free/weird-mysteries-1.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Geo"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=10616"
+      },
+      "active": true
+    },
+    {
+      "id": "chamber-of-chills-15",
+      "series": "Chamber of Chills",
+      "number": "15",
+      "year": 1953,
+      "publisher": "Harvey",
+      "blurb": "Lee Elias cover, Bob Powell story",
+      "cover": "https://getgutter.app/free/covers/chamber-of-chills-15.jpg",
+      "download": "https://getgutter.app/free/chamber-of-chills-15.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Kusunoki"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=5315"
+      },
+      "active": true
+    },
+    {
+      "id": "tomb-of-terror-5",
+      "series": "Tomb of Terror",
+      "number": "5",
+      "year": 1952,
+      "publisher": "Harvey",
+      "blurb": "Lee Elias cover",
+      "cover": "https://getgutter.app/free/covers/tomb-of-terror-5.jpg",
+      "download": "https://getgutter.app/free/tomb-of-terror-5.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "book and scan",
+          "name": "tilliban"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=21460"
+      },
+      "active": true
+    },
+    {
+      "id": "mister-mystery-15",
+      "series": "Mister Mystery",
+      "number": "15",
+      "year": 1954,
+      "publisher": "Aragon",
+      "blurb": "Bernard Baily cover",
+      "cover": "https://getgutter.app/free/covers/mister-mystery-15.jpg",
+      "download": "https://getgutter.app/free/mister-mystery-15.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "rangerhouse"
+        },
+        {
+          "role": "edits",
+          "name": "loftypilot"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=25839"
+      },
+      "active": true
+    },
+    {
+      "id": "this-magazine-is-haunted-1",
+      "series": "This Magazine Is Haunted",
+      "number": "1",
+      "year": 1951,
+      "publisher": "Fawcett",
+      "blurb": "Sheldon Moldoff cover",
+      "cover": "https://getgutter.app/free/covers/this-magazine-is-haunted-1.jpg",
+      "download": "https://getgutter.app/free/this-magazine-is-haunted-1.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Geo"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=10598"
+      },
+      "active": true
+    },
+    {
+      "id": "web-of-evil-4",
+      "series": "Web of Evil",
+      "number": "4",
+      "year": 1953,
+      "publisher": "Quality",
+      "blurb": null,
+      "cover": "https://getgutter.app/free/covers/web-of-evil-4.jpg",
+      "download": "https://getgutter.app/free/web-of-evil-4.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Tigger"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=6386"
+      },
+      "active": true
+    },
+    {
+      "id": "witches-tales-11",
+      "series": "Witches Tales",
+      "number": "11",
+      "year": 1952,
+      "publisher": "Harvey",
+      "blurb": null,
+      "cover": "https://getgutter.app/free/covers/witches-tales-11.jpg",
+      "download": "https://getgutter.app/free/witches-tales-11.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Ontology"
+        },
+        {
+          "role": "upload",
+          "name": "darwination"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=5071"
+      },
+      "active": true
+    },
+    {
+      "id": "authentic-police-cases-12",
+      "series": "Authentic Police Cases",
+      "number": "12",
+      "year": 1951,
+      "publisher": "St. John",
+      "blurb": "Matt Baker cover and art",
+      "cover": "https://getgutter.app/free/covers/authentic-police-cases-12.jpg",
+      "download": "https://getgutter.app/free/authentic-police-cases-12.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "OtherEric"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=5586"
+      },
+      "active": true
+    },
+    {
+      "id": "justice-traps-the-guilty-4",
+      "series": "Justice Traps the Guilty",
+      "number": "4",
+      "year": 1948,
+      "publisher": "Prize",
+      "blurb": "Two Jack Kirby stories",
+      "cover": "https://getgutter.app/free/covers/justice-traps-the-guilty-4.jpg",
+      "download": "https://getgutter.app/free/justice-traps-the-guilty-4.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Darwination"
+        },
+        {
+          "role": "upload",
+          "name": "movielover"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=16682"
+      },
+      "active": true
+    },
+    {
+      "id": "crime-does-not-pay-51",
+      "series": "Crime Does Not Pay",
+      "number": "51",
+      "year": 1947,
+      "publisher": "Lev Gleason",
+      "blurb": null,
+      "cover": "https://getgutter.app/free/covers/crime-does-not-pay-51.jpg",
+      "download": "https://getgutter.app/free/crime-does-not-pay-51.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "darwination (DREGS)"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=10183"
+      },
+      "active": true
+    },
+    {
+      "id": "crime-and-punishment-13",
+      "series": "Crime and Punishment",
+      "number": "13",
+      "year": 1949,
+      "publisher": "Lev Gleason",
+      "blurb": "Charles Biro cover",
+      "cover": "https://getgutter.app/free/covers/crime-and-punishment-13.jpg",
+      "download": "https://getgutter.app/free/crime-and-punishment-13.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Digital Comic Museum"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=2629"
+      },
+      "active": true
+    },
+    {
+      "id": "murder-incorporated-11",
+      "series": "Murder Incorporated",
+      "number": "11",
+      "year": 1949,
+      "publisher": "Fox",
+      "blurb": null,
+      "cover": "https://getgutter.app/free/covers/murder-incorporated-11.jpg",
+      "download": "https://getgutter.app/free/murder-incorporated-11.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Soothsayr"
+        },
+        {
+          "role": "edits",
+          "name": "loftypilot"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=22876"
+      },
+      "active": true
+    },
+    {
+      "id": "crime-detective-1",
+      "series": "Crime Detective",
+      "number": "1",
+      "year": 1948,
+      "publisher": "Hillman",
+      "blurb": null,
+      "cover": "https://getgutter.app/free/covers/crime-detective-1.jpg",
+      "download": "https://getgutter.app/free/crime-detective-1.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Soothsayr"
+        },
+        {
+          "role": "edits",
+          "name": "Yoc"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=23113"
+      },
+      "active": true
+    },
+    {
+      "id": "strange-worlds-4",
+      "series": "Strange Worlds",
+      "number": "4",
+      "year": 1951,
+      "publisher": "Avon",
+      "blurb": "Wally Wood cover",
+      "cover": "https://getgutter.app/free/covers/strange-worlds-4.jpg",
+      "download": "https://getgutter.app/free/strange-worlds-4.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Geo"
+        },
+        {
+          "role": "collection",
+          "name": "JVJ"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=6613"
+      },
+      "active": true
+    },
+    {
+      "id": "space-adventures-10",
+      "series": "Space Adventures",
+      "number": "10",
+      "year": 1954,
+      "publisher": "Charlton",
+      "blurb": "Steve Ditko cover",
+      "cover": "https://getgutter.app/free/covers/space-adventures-10.jpg",
+      "download": "https://getgutter.app/free/space-adventures-10.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Tigger"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=1428"
+      },
+      "active": true
+    },
+    {
+      "id": "space-detective-1",
+      "series": "Space Detective",
+      "number": "1",
+      "year": 1951,
+      "publisher": "Avon",
+      "blurb": "Wally Wood and Joe Orlando art",
+      "cover": "https://getgutter.app/free/covers/space-detective-1.jpg",
+      "download": "https://getgutter.app/free/space-detective-1.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Geo"
+        },
+        {
+          "role": "collection",
+          "name": "JVJ"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=9880"
+      },
+      "active": true
+    },
+    {
+      "id": "planet-comics-60",
+      "series": "Planet Comics",
+      "number": "60",
+      "year": 1949,
+      "publisher": "Fiction House",
+      "blurb": "Joe Doolin cover",
+      "cover": "https://getgutter.app/free/covers/planet-comics-60.jpg",
+      "download": "https://getgutter.app/free/planet-comics-60.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "ChetEdson"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=4355"
+      },
+      "active": true
+    },
+    {
+      "id": "captain-science-4",
+      "series": "Captain Science",
+      "number": "4",
+      "year": 1951,
+      "publisher": "Youthful",
+      "blurb": "Orlando and Wood cover",
+      "cover": "https://getgutter.app/free/covers/captain-science-4.jpg",
+      "download": "https://getgutter.app/free/captain-science-4.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "bhcomics"
+        },
+        {
+          "role": "upload",
+          "name": "freddyfly"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=12233"
+      },
+      "active": true
+    },
+    {
+      "id": "lars-of-mars-10",
+      "series": "Lars of Mars",
+      "number": "10",
+      "year": 1951,
+      "publisher": "Ziff-Davis",
+      "blurb": "Murphy Anderson art",
+      "cover": "https://getgutter.app/free/covers/lars-of-mars-10.jpg",
+      "download": "https://getgutter.app/free/lars-of-mars-10.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "aussie500"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=1400"
+      },
+      "active": true
+    },
+    {
+      "id": "space-busters-1",
+      "series": "Space Busters",
+      "number": "1",
+      "year": 1952,
+      "publisher": "Ziff-Davis",
+      "blurb": "Norman Saunders cover, Bernard Krigstein art",
+      "cover": "https://getgutter.app/free/covers/space-busters-1.jpg",
+      "download": "https://getgutter.app/free/space-busters-1.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "tilliban"
+        },
+        {
+          "role": "collection",
+          "name": "JVJ"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=24586"
+      },
+      "active": true
+    },
+    {
+      "id": "buccaneers-21",
+      "series": "Buccaneers",
+      "number": "21",
+      "year": 1950,
+      "publisher": "Quality",
+      "blurb": "Reed Crandall cover",
+      "cover": "https://getgutter.app/free/covers/buccaneers-21.jpg",
+      "download": "https://getgutter.app/free/buccaneers-21.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan and edits",
+          "name": "titansfan"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=33200"
+      },
+      "active": true
+    },
+    {
+      "id": "treasure-comics-9",
+      "series": "Treasure Comics",
+      "number": "9",
+      "year": 1946,
+      "publisher": "Prize",
+      "blurb": null,
+      "cover": "https://getgutter.app/free/covers/treasure-comics-9.jpg",
+      "download": "https://getgutter.app/free/treasure-comics-9.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "fett"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=12558"
+      },
+      "active": true
+    },
+    {
+      "id": "lost-worlds-5",
+      "series": "Lost Worlds",
+      "number": "5",
+      "year": 1952,
+      "publisher": "Standard",
+      "blurb": "Alex Toth art",
+      "cover": "https://getgutter.app/free/covers/lost-worlds-5.jpg",
+      "download": "https://getgutter.app/free/lost-worlds-5.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Geo"
+        },
+        {
+          "role": "collection",
+          "name": "JVJ"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=7579"
+      },
+      "active": true
+    },
+    {
+      "id": "pirates-comics-4",
+      "series": "Pirates Comics",
+      "number": "4",
+      "year": 1950,
+      "publisher": "Hillman",
+      "blurb": "John Prentice cover",
+      "cover": "https://getgutter.app/free/covers/pirates-comics-4.jpg",
+      "download": "https://getgutter.app/free/pirates-comics-4.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "KingFaraday, Tigger"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=1388"
+      },
+      "active": true
+    },
+    {
+      "id": "robin-hood-tales-2",
+      "series": "Robin Hood Tales",
+      "number": "2",
+      "year": 1956,
+      "publisher": "Quality",
+      "blurb": "Matt Baker art",
+      "cover": "https://getgutter.app/free/covers/robin-hood-tales-2.jpg",
+      "download": "https://getgutter.app/free/robin-hood-tales-2.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Henry Peters"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=2630"
+      },
+      "active": true
+    },
+    {
+      "id": "rocket-to-the-moon",
+      "series": "Rocket to the Moon",
+      "number": null,
+      "year": 1951,
+      "publisher": "Avon",
+      "blurb": "Joe Orlando cover",
+      "cover": "https://getgutter.app/free/covers/rocket-to-the-moon.jpg",
+      "download": "https://getgutter.app/free/rocket-to-the-moon.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Soothsayr"
+        },
+        {
+          "role": "edits",
+          "name": "Yoc"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=33979"
+      },
+      "active": true
+    },
+    {
+      "id": "young-romance-1",
+      "series": "Young Romance",
+      "number": "1",
+      "year": 1947,
+      "publisher": "Prize",
+      "blurb": "Simon and Kirby's first romance comic",
+      "cover": "https://getgutter.app/free/covers/young-romance-1.jpg",
+      "download": "https://getgutter.app/free/young-romance-1.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Rangerhouse"
+        },
+        {
+          "role": "edits",
+          "name": "Yoc"
+        },
+        {
+          "role": "collection",
+          "name": "JVJ"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=26096"
+      },
+      "active": true
+    },
+    {
+      "id": "teen-age-romances-12",
+      "series": "Teen-Age Romances",
+      "number": "12",
+      "year": 1950,
+      "publisher": "St. John",
+      "blurb": "Matt Baker cover",
+      "cover": "https://getgutter.app/free/covers/teen-age-romances-12.jpg",
+      "download": "https://getgutter.app/free/teen-age-romances-12.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Darwination"
+        },
+        {
+          "role": "edits",
+          "name": "Twobyfour"
+        },
+        {
+          "role": "collection",
+          "name": "JVJ"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=13729"
+      },
+      "active": true
+    },
+    {
+      "id": "teen-age-temptations-2",
+      "series": "Teen-Age Temptations",
+      "number": "2",
+      "year": 1953,
+      "publisher": "St. John",
+      "blurb": "Matt Baker cover",
+      "cover": "https://getgutter.app/free/covers/teen-age-temptations-2.jpg",
+      "download": "https://getgutter.app/free/teen-age-temptations-2.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Twobyfour"
+        },
+        {
+          "role": "edits",
+          "name": "darwination"
+        },
+        {
+          "role": "collection",
+          "name": "JVJ"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=12431"
+      },
+      "active": true
+    },
+    {
+      "id": "first-love-illustrated-1",
+      "series": "First Love Illustrated",
+      "number": "1",
+      "year": 1949,
+      "publisher": "Harvey",
+      "blurb": "Bob Powell story",
+      "cover": "https://getgutter.app/free/covers/first-love-illustrated-1.jpg",
+      "download": "https://getgutter.app/free/first-love-illustrated-1.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "tilliban"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=25368"
+      },
+      "active": true
+    },
+    {
+      "id": "lovers-lane-5",
+      "series": "Lovers' Lane",
+      "number": "5",
+      "year": 1950,
+      "publisher": "Lev Gleason",
+      "blurb": null,
+      "cover": "https://getgutter.app/free/covers/lovers-lane-5.jpg",
+      "download": "https://getgutter.app/free/lovers-lane-5.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "rangerhouse"
+        },
+        {
+          "role": "edits",
+          "name": "movielover"
+        },
+        {
+          "role": "collection",
+          "name": "JVJ"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=20103"
+      },
+      "active": true
+    },
+    {
+      "id": "happy-comics-33",
+      "series": "Happy Comics",
+      "number": "33",
+      "year": 1949,
+      "publisher": "Standard",
+      "blurb": "Three Frazetta stories",
+      "cover": "https://getgutter.app/free/covers/happy-comics-33.jpg",
+      "download": "https://getgutter.app/free/happy-comics-33.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "OtherEric"
+        },
+        {
+          "role": "edits",
+          "name": "Rez"
+        },
+        {
+          "role": "collection",
+          "name": "JVJ"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=7329"
+      },
+      "active": true
+    },
+    {
+      "id": "frisky-fables-1",
+      "series": "Frisky Fables",
+      "number": "1",
+      "year": 1945,
+      "publisher": "Novelty",
+      "blurb": "Al Fago cover",
+      "cover": "https://getgutter.app/free/covers/frisky-fables-1.jpg",
+      "download": "https://getgutter.app/free/frisky-fables-1.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "upload",
+          "name": "cooperway4"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=13140"
+      },
+      "active": true
+    },
+    {
+      "id": "atomic-mouse-26",
+      "series": "Atomic Mouse",
+      "number": "26",
+      "year": 1958,
+      "publisher": "Charlton",
+      "blurb": null,
+      "cover": "https://getgutter.app/free/covers/atomic-mouse-26.jpg",
+      "download": "https://getgutter.app/free/atomic-mouse-26.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "bchat"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=11507"
+      },
+      "active": true
+    },
+    {
+      "id": "cosmo-cat-10",
+      "series": "Cosmo Cat",
+      "number": "10",
+      "year": 1947,
+      "publisher": "Fox",
+      "blurb": null,
+      "cover": "https://getgutter.app/free/covers/cosmo-cat-10.jpg",
+      "download": "https://getgutter.app/free/cosmo-cat-10.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "rangerhouse"
+        },
+        {
+          "role": "edits",
+          "name": "movielover"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=22915"
+      },
+      "active": true
+    },
+    {
+      "id": "meet-miss-pepper-5",
+      "series": "Meet Miss Pepper",
+      "number": "5",
+      "year": 1954,
+      "publisher": "St. John",
+      "blurb": null,
+      "cover": "https://getgutter.app/free/covers/meet-miss-pepper-5.jpg",
+      "download": "https://getgutter.app/free/meet-miss-pepper-5.cbz",
+      "size_bytes": null,
+      "pages": null,
+      "credits": [
+        {
+          "role": "scan",
+          "name": "Tigger"
+        }
+      ],
+      "source": {
+        "name": "Digital Comic Museum",
+        "url": "https://digitalcomicmuseum.com/index.php?dlid=6205"
+      },
+      "active": true
+    }
+  ]
+}
