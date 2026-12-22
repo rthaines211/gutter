@@ -95,6 +95,38 @@ void main() {
     expect(c.read(macServerProvider)?.state, 'running');
   });
 
+  test('while the server is down its source carries no login', () async {
+    final c = await _container(statusMap());
+    await _settle(c);
+    expect(c.read(activeSourceProvider).password, 'pw');
+    // Another app can take the port now; it must not be sent the password.
+    for (final state in ['stopped', 'offline', 'starting']) {
+      await _push(c, statusMap(state: state));
+      final s = c.read(activeSourceProvider);
+      expect(s.authHeaders, isEmpty, reason: state);
+      expect((s.username, s.password), (null, null), reason: state);
+      expect(s.baseUrl, 'http://127.0.0.1:18081', reason: state);
+      await _push(c, statusMap());
+      expect(c.read(activeSourceProvider).password, 'pw', reason: state);
+    }
+  });
+
+  test('a saved login is not used at launch before the first status', () async {
+    final first = await _container(statusMap());
+    await _settle(first);
+    final id = first.read(activeSourceProvider).id;
+    final relaunched = ProviderContainer(overrides: [
+      sharedPrefsProvider.overrideWithValue(first.read(sharedPrefsProvider)),
+      sourceCredentialsProvider.overrideWithValue(
+          {id: (password: 'pw', apiKey: null, catalogPath: null)}),
+    ]);
+    addTearDown(relaunched.dispose);
+    expect(relaunched.read(activeSourceProvider).id, id);
+    expect(relaunched.read(activeSourceProvider).authHeaders, isEmpty);
+    await _settle(relaunched);
+    expect(relaunched.read(activeSourceProvider).password, 'pw');
+  });
+
   group('with another server saved', () {
     const komga = ServerSource(
       id: 'default',

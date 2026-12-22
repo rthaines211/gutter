@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import '../config/platform.dart';
 import '../models/server_source.dart';
 import 'providers.dart';
 
@@ -24,6 +25,33 @@ const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
 /// own-devices-only build.
 @visibleForTesting
 String builtInApiKey = const String.fromEnvironment('PUSH_API_KEY');
+
+/// Which saved source is the server this Mac runs.
+const macOwnSourcePref = 'mac_own_source_id';
+
+/// The source for the server this Mac runs, or null when none is saved.
+ServerSource? findMacOwnSource(List<ServerSource> sources, String? savedId) =>
+    sources.where((s) => s.id == savedId).firstOrNull ??
+    // Before the pref existed, the default source followed the server.
+    sources
+        .where((s) =>
+            s.isDefault &&
+            (s.baseUrl.isEmpty ||
+                (s.type == SourceType.custom &&
+                    s.baseUrl.startsWith('http://127.0.0.1:'))))
+        .firstOrNull;
+
+/// [s] with no login. The Mac's own source is like this whenever its server
+/// isn't known to be up: another app can take the port, and must not be sent
+/// the password.
+ServerSource withoutLogin(ServerSource s) => ServerSource(
+      id: s.id,
+      name: s.name,
+      type: s.type,
+      baseUrl: s.baseUrl,
+      authType: AuthType.none,
+      isDefault: s.isDefault,
+    );
 
 typedef SourceCredentials = ({String? password, String? apiKey, String? catalogPath});
 
@@ -73,7 +101,16 @@ class SourceListNotifier extends Notifier<List<ServerSource>> {
       final list = (jsonDecode(raw) as List<dynamic>)
           .map((e) => ServerSource.fromJson(e as Map<String, dynamic>))
           .toList();
-      if (list.isNotEmpty) return _withCredentials(list);
+      if (list.isNotEmpty) {
+        final sources = _withCredentials(list);
+        final own = isMac
+            ? findMacOwnSource(sources, _prefs.getString(macOwnSourcePref))
+            : null;
+        // MacServerNotifier fills its login in once the server is up.
+        return own == null
+            ? sources
+            : [for (final s in sources) s.id == own.id ? withoutLogin(s) : s];
+      }
     }
     // Seed with default custom backend source
     final config = ref.read(serverConfigProvider);

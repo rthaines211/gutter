@@ -13,9 +13,6 @@ import 'source_provider.dart';
 /// the password is what the server checks).
 const macServerUsername = 'spinrack';
 
-/// Which saved source is this Mac's own server.
-const macOwnSourcePref = 'mac_own_source_id';
-
 /// [own] pointed at the running server, or null when it already is.
 ServerSource? followLocalServer(ServerSource own, MacServerStatus status) {
   final next = ServerSource(
@@ -47,7 +44,8 @@ final macServerClientProvider = Provider<MacServer>((ref) {
 
 /// The bundled server's status on macOS (null elsewhere). LCS shows only its
 /// own server: the first status selects that source, and while the server is up
-/// the source follows its port and password. Other saved servers are never
+/// the source follows its port and password (it has no login otherwise, see
+/// [withoutLogin]). Other saved servers are never
 /// changed or removed.
 class MacServerNotifier extends Notifier<MacServerStatus?> {
   @override
@@ -66,9 +64,12 @@ class MacServerNotifier extends Notifier<MacServerStatus?> {
     if (!ref.mounted) return;
     state = status;
     final own = _ownSource();
-    // Only while it's up: the port could be another app's until then, and the
-    // password must not go there.
-    if (!status.isUp) return;
+    if (!status.isUp) {
+      if (own.authType != AuthType.none) {
+        ref.read(sourceListProvider.notifier).edit(own.id, withoutLogin(own));
+      }
+      return;
+    }
     final next = followLocalServer(own, status);
     if (next != null) {
       ref.read(sourceListProvider.notifier).edit(own.id, next);
@@ -81,15 +82,7 @@ class MacServerNotifier extends Notifier<MacServerStatus?> {
     final prefs = ref.read(sharedPrefsProvider);
     final sources = ref.read(sourceListProvider);
     final savedId = prefs.getString(macOwnSourcePref);
-    var own = sources.where((s) => s.id == savedId).firstOrNull ??
-        // Before the pref existed, the default source followed the server.
-        sources
-            .where((s) =>
-                s.isDefault &&
-                (s.baseUrl.isEmpty ||
-                    (s.type == SourceType.custom &&
-                        s.baseUrl.startsWith('http://127.0.0.1:'))))
-            .firstOrNull;
+    var own = findMacOwnSource(sources, savedId);
     if (own == null) {
       own = ServerSource(
         id: generateSourceId(),
