@@ -131,6 +131,21 @@ final class ReadingServerTests: XCTestCase {
         XCTAssertEqual(server.status()["url"] as? String, "http://nas:8080")
         XCTAssertEqual(stamp, before)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: server.dir.path), ["reading-server.stamp"])
+        XCTAssertNil(item, "the password it couldn't read is deleted")
+    }
+
+    /// A7: after a failed removal the server is still listed, so Remove can be pressed again.
+    func testFailedRemovalLeavesTheServerListed() throws {
+        XCTAssertTrue(server.save(url: "http://nas:8080", password: "reading-pw", issuesRead: 12))
+        let fm = FileManager.default
+        try fm.setAttributes([.posixPermissions: 0o500], ofItemAtPath: server.dir.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: server.dir.path) }
+        XCTAssertFalse(server.remove())
+        XCTAssertEqual(server.status()["url"] as? String, "http://nas:8080")
+        XCTAssertEqual(server.status()["issuesRead"] as? Int, 12)
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: server.dir.path)
+        XCTAssertTrue(server.remove())
+        XCTAssertTrue(server.status().isEmpty)
     }
 
     func testDiagnosticsLeavesOutTheReadingPassword() throws {

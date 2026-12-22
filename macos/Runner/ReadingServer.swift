@@ -53,16 +53,19 @@ struct ReadingServer {
         let write = { writePassword($0, keychainService, Keychain.readingAccount) }
         let readable = { readPassword(keychainService, Keychain.readingAccount).password == password }
         guard write(password) else { return false }
-        return readable() || (write(nil) && write(password) && readable())
+        if readable() || (write(nil) && write(password) && readable()) { return true }
+        _ = write(nil) // an unreadable password helps nobody
+        return false
     }
 
-    /// False if the keychain refused, with the server still saved, or if the stamp couldn't
-    /// be deleted: a running helper then still has the login. Either way, it can be tried again.
+    /// Password, then stamp, then address and count, stopping at the first failure: the
+    /// server stays listed until all is gone, so Remove can be pressed again.
     func remove() -> Bool {
         guard writePassword(nil, keychainService, Keychain.readingAccount) else { return false }
+        guard unlink(stampURL.path) == 0 || errno == ENOENT else { return false }
         defaults.removeObject(forKey: Self.urlKey)
         defaults.removeObject(forKey: Self.issuesReadKey)
-        return unlink(stampURL.path) == 0 || errno == ENOENT
+        return true
     }
 
     func status() -> [String: Any] {
