@@ -411,7 +411,6 @@ final class ServerSupervisorTests: XCTestCase {
         XCTAssertTrue(plain.isTemplate && warning.isTemplate)
         XCTAssertGreaterThan(warning.size.width, plain.size.width)
         XCTAssertEqual(warning.size.height, plain.size.height)
-        add(XCTAttachment(image: warning))
     }
 
     func testQRCodeIsPNG() throws {

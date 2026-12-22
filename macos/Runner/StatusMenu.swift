@@ -38,18 +38,36 @@ final class StatusMenu: NSObject {
     static func icon(warning: Bool) -> NSImage? {
         guard let mark = NSImage(named: "MenuBarIcon") else { return nil }
         mark.isTemplate = true
-        guard warning, let sign = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 11, weight: .semibold)) else { return mark }
-        let gap: CGFloat = 3
-        let size = NSSize(width: mark.size.width + gap + sign.size.width, height: mark.size.height)
+        guard warning else { return mark }
+        let gap: CGFloat = 3, sign = NSSize(width: 13, height: 12)
+        let size = NSSize(width: mark.size.width + gap + sign.width, height: mark.size.height)
         let both = NSImage(size: size, flipped: false) { _ in
             mark.draw(in: NSRect(origin: .zero, size: mark.size))
-            sign.draw(in: NSRect(x: mark.size.width + gap, y: (size.height - sign.size.height) / 2,
-                                 width: sign.size.width, height: sign.size.height))
+            warningSign(in: NSRect(origin: NSPoint(x: mark.size.width + gap, y: (size.height - sign.height) / 2),
+                                   size: sign))
             return true
         }
         both.isTemplate = true
         return both
+    }
+
+    /// A filled triangle with the exclamation mark cut out. Drawn, not a system symbol:
+    /// brand_name_guard_test keeps those out of the menu bar item.
+    private static func warningSign(in r: NSRect) {
+        let inset = r.insetBy(dx: 1, dy: 1) // the stroke rounds the corners outward
+        let triangle = NSBezierPath()
+        triangle.move(to: NSPoint(x: inset.midX, y: inset.maxY))
+        triangle.line(to: NSPoint(x: inset.maxX, y: inset.minY))
+        triangle.line(to: NSPoint(x: inset.minX, y: inset.minY))
+        triangle.close()
+        triangle.lineJoinStyle = .round
+        triangle.lineWidth = 2
+        NSColor.black.set()
+        triangle.fill()
+        triangle.stroke()
+        NSGraphicsContext.current?.compositingOperation = .clear
+        NSBezierPath(rect: NSRect(x: r.midX - 0.75, y: r.minY + 4, width: 1.5, height: 4)).fill()
+        NSBezierPath(rect: NSRect(x: r.midX - 0.75, y: r.minY + 1.5, width: 1.5, height: 1.5)).fill()
     }
 
     private func rebuild() {
