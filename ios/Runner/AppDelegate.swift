@@ -60,6 +60,7 @@ private final class ComicPicker: NSObject, UIDocumentPickerDelegate {
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var panelBridge: PanelBridge?
+  private var purchaseIntentBridge: PurchaseIntentBridge?
 
   override func application(
     _ application: UIApplication,
@@ -106,6 +107,7 @@ private final class ComicPicker: NSObject, UIDocumentPickerDelegate {
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     panelBridge = PanelBridge(messenger: engineBridge.applicationRegistrar.messenger())
+    purchaseIntentBridge = PurchaseIntentBridge(messenger: engineBridge.applicationRegistrar.messenger())
     PushBridge.shared.attach(messenger: engineBridge.applicationRegistrar.messenger())
     // Sleep timer -> Shortcuts app (shortcuts:// run-shortcut URL).
     FlutterMethodChannel(
