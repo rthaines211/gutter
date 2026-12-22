@@ -197,6 +197,8 @@ void main() {
       expect(m.currentState.queue.map((i) => i.comicId), ['a', 'r', 'b']);
       gate.complete();
       await read;
+      // b downloads next: let it land before tearDown deletes tempDir.
+      await pumpUntil(() => m.currentState.queue.isEmpty);
       m.dispose();
     });
 
@@ -230,6 +232,7 @@ void main() {
       await read;
       expect(m.currentState.queue.map((i) => i.comicId), ['other']);
       gate.complete();
+      await pumpUntil(() => m.currentState.queue.isEmpty);
       m.dispose();
     });
 

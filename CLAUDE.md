@@ -182,7 +182,8 @@ Tests exist for PagePrefetcher, PanSequenceController (Matrix4-based), display_r
 - Don't `await settingsProvider.notifier.save()` in widget tests: its PUT is real HTTP and hangs outside `runAsync`. Call it, then `settleImages`.
 - To check position, assert on what's on screen (item rects), not the reader's reported page: a wrong estimate reports itself consistently.
 - `download_manager_test` "journal enqueue…" flakes under full-suite load and passes alone.
-- `reader_chrome_test` "fitWidth step: vertical drag…" flakes under full-suite load and passes alone.
+- Under full-suite load a page can decode after `settleImages`' fixed rounds, so its first step lands mid-test: wait with `settleUntil(tester, () => pageReady(tester))` before reading the transform.
+- A test that leaves `DownloadManager` work queued must wait for the queue to drain before tearDown deletes the temp dir: `dispose()` only closes the state stream (the journal and background fetches outlive it by design).
 - A bare `ProviderContainer` that calls `NavigationNotifier.go` needs `gutterFeaturesProvider.overrideWithValue(true)`. Widgets with issue covers need `issueCoverPathsProvider` overridden (`Stream.value(const {})`).
 - Phone-layout widget tests use 600 wide, not 390: Library/Arcs header rows overflow with the Ahem test font.
 - `brand_name_guard_test` fails on user-visible Longbox / Gutter-as-app-name strings; Gutter server keeps its name.

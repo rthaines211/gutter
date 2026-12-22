@@ -79,6 +79,9 @@ void main() {
     server.settings = {...server.settings, 'page_fit': fit};
     final h = await pumpReader(tester, server: server, tempDir: env);
     await settleImages(tester);
+    // Under full-suite load the image can decode after the fixed settle, and
+    // its first step (fitWidth: translate -400) lands mid-test.
+    await settleUntil(tester, () => pageReady(tester));
     return h;
   }
 
@@ -566,10 +569,6 @@ void main() {
       (tester) async {
     server.settings = {'zoom_lock': true};
     await open(tester, fit: 'fitWidth');
-    // Under a loaded full-suite run the page can land after open()'s settle.
-    for (var i = 0; i < 10 && transform(tester).getMaxScaleOnAxis() < 1.5; i++) {
-      await settleImages(tester, rounds: 5);
-    }
     expect(transform(tester).getMaxScaleOnAxis(), moreOrLessEquals(2.0, epsilon: 0.1));
     for (var i = 0; i < 2; i++) {
       await dragUp(tester);
@@ -586,6 +585,7 @@ void main() {
   testWidgets('fitWidth step: an up-flick shows chrome without stepping or turning',
       (tester) async {
     final h = await open(tester, fit: 'fitWidth');
+    expect(transform(tester).getMaxScaleOnAxis(), moreOrLessEquals(2.0, epsilon: 0.1));
     screen(tester).showChrome();
     await settleTap(tester);
     screen(tester).hideChrome();
