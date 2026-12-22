@@ -84,6 +84,25 @@ class MacServerStatus {
   bool get isUp => state == 'running' || state == 'scanning';
 }
 
+/// What the Mac has saved of the reading server Claude suggests from; the
+/// password stays in the keychain. All null when none is saved.
+class MacReadingServer {
+  final String? url;
+  final int? issuesRead;
+
+  /// When Claude last used it.
+  final DateTime? lastUsed;
+  const MacReadingServer({this.url, this.issuesRead, this.lastUsed});
+
+  factory MacReadingServer.fromMap(Map map) => MacReadingServer(
+        url: map['url'] as String?,
+        issuesRead: map['issuesRead'] as int?,
+        lastUsed: map['lastUsed'] == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(map['lastUsed'] as int),
+      );
+}
+
 /// The `app.spinrack/server` channel to `ServerChannel.swift`.
 class MacServer {
   MacServer([this._channel = const MethodChannel('app.spinrack/server')]) {
@@ -152,6 +171,23 @@ class MacServer {
       _channel.invokeMethod('setComicVineKey', {'key': key});
   Future<bool> hasComicVineKey() async =>
       await _channel.invokeMethod<bool>('hasComicVineKey') ?? false;
+
+  Future<MacReadingServer> readingServer() async => MacReadingServer.fromMap(
+      await _channel.invokeMethod('readingServer') as Map);
+
+  /// [url] comes from `normalizeReadingUrl`. Throws a [PlatformException] if the
+  /// keychain or the folder refused, with the old server still saved.
+  Future<void> setReadingServer(String url, String password, int issuesRead) =>
+      _channel.invokeMethod('setReadingServer',
+          {'url': url, 'password': password, 'issuesRead': issuesRead});
+
+  /// Throws a [PlatformException] if it couldn't all be removed; try again.
+  Future<void> removeReadingServer() =>
+      _channel.invokeMethod('removeReadingServer');
+
+  /// Adds the LCS reading server to Claude. Throws a [PlatformException] if Claude
+  /// can't be set up; the Mac side comes with the connect step.
+  Future<void> connectClaude() => _channel.invokeMethod('connectClaude');
 
   /// Closes the window; the server keeps running.
   Future<void> closeWindow() => _channel.invokeMethod('closeWindow');

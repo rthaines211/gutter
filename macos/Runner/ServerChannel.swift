@@ -68,6 +68,16 @@ final class ServerChannel {
                 ? nil
                 : FlutterError(code: "keychain", message: "could not save the ComicVine key", details: nil))
         case "hasComicVineKey": result(supervisor.hasComicVineKey())
+        case "readingServer": result(ReadingServer.standard.status())
+        case "setReadingServer":
+            let ok = ReadingServer.standard.save(url: args["url"] as? String ?? "",
+                                                 password: args["password"] as? String ?? "",
+                                                 issuesRead: args["issuesRead"] as? Int ?? 0)
+            result(ok ? nil : FlutterError(code: "keychain", message: "could not save the reading server", details: nil))
+        case "removeReadingServer":
+            result(ReadingServer.standard.remove()
+                ? nil
+                : FlutterError(code: "keychain", message: "could not remove the reading server", details: nil))
         case "closeWindow": NSApp.mainWindow?.performClose(nil); result(nil)
         case "openUrl":
             if let s = args["url"] as? String, let u = URL(string: s), u.scheme == "https" {
