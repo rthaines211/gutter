@@ -32,6 +32,13 @@ void main() {
       expect(normalizeReadingUrl('https://x.y/comics/'), 'https://x.y/comics');
     });
 
+    test('IPv6 and upper-case hosts work', () {
+      expect(normalizeReadingUrl('[::1]:8080'), 'http://[::1]:8080');
+      expect(normalizeReadingUrl('http://[fe80::1]:8080/'), 'http://[fe80::1]:8080');
+      expect(normalizeReadingUrl('HTTP://NAS.Local:8080/'), 'http://nas.local:8080');
+      expect(normalizeReadingUrl('http://x:65535'), 'http://x:65535');
+    });
+
     test('refuses what cannot be used', () {
       for (final bad in [
         '',
@@ -42,6 +49,19 @@ void main() {
         'http://x?',
         'http://x#top',
         'http://',
+        'http://x@y',
+        'http://x/a@b',
+        'http://x/a%40b',
+        'http://x/a%3fb',
+        'http://x/a%3Fb',
+        'http://x/a%23b',
+        'http://x/a%23B',
+        r'http://x\y',
+        'http://x/a b',
+        'http://x y',
+        'http://x:0',
+        'http://x:65536',
+        'http://x:99999',
       ]) {
         expect(normalizeReadingUrl(bad), isNull, reason: bad);
       }
@@ -127,11 +147,39 @@ void main() {
       }
     });
 
+    test('older and newer /healthz bodies both pass', () async {
+      for (final body in [
+        'ok\nlast_scan: none since start\nwriteback_errors: 0\n',
+        'ok\nversion: 1\ncapabilities: x\nlast_scan: none since start\nwriteback_errors: 0\n',
+      ]) {
+        final client = MockClient((req) async => req.url.path == '/healthz'
+            ? http.Response(body, 200)
+            : http.Response(sync([]), 200));
+        final r = await checkReadingServer(client, 'http://nas', 'pw');
+        expect(r.problem, isNull, reason: body);
+      }
+    });
+
+    test('a plain ok on /healthz is not a comic server', () async {
+      for (final body in ['ok', 'ok\n', 'ok\nsomething else\n', 'okay\nversion: 1']) {
+        final seen = <String>[];
+        final client = MockClient((req) async {
+          seen.add(req.url.path);
+          return http.Response(body, 200);
+        });
+        final r = await checkReadingServer(client, 'http://nas', 'pw');
+        expect(r.problem, ReadingProblem.notComics, reason: body);
+        expect(seen, ['/healthz']);
+      }
+    });
+
     test('/sync that is not a comic server answers is notComics', () async {
       for (final body in [
         '<html>hi</html>',
         '{}',
         '{"server_time":"x"}',
+        '{"server_time":0}',
+        '{"server_time":1.5}',
         '[1]',
       ]) {
         final client = MockClient((req) async =>

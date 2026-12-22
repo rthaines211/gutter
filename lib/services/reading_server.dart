@@ -9,13 +9,18 @@ import 'package:http/http.dart' as http;
 /// fragment in it (the helper hides such addresses, so they must never be saved).
 String? normalizeReadingUrl(String input) {
   var text = input.trim();
-  if (text.isEmpty || text.contains(RegExp('[?#]'))) return null;
+  // The helper hides any address with these, so none may be saved.
+  if (text.isEmpty ||
+      text.contains(RegExp(r'[?#@\\\s]|%40|%3f|%23', caseSensitive: false))) {
+    return null;
+  }
   if (!text.contains('://')) text = 'http://$text';
   final uri = Uri.tryParse(text);
   if (uri == null ||
       !const {'http', 'https'}.contains(uri.scheme) ||
       uri.host.isEmpty ||
-      uri.userInfo.isNotEmpty) {
+      uri.userInfo.isNotEmpty ||
+      (uri.hasPort && (uri.port < 1 || uri.port > 65535))) {
     return null;
   }
   return uri.replace(path: uri.path.replaceAll(RegExp(r'/+$'), '')).toString();
@@ -36,6 +41,8 @@ const _notComics = ReadingCheck(problem: ReadingProblem.notComics);
 
 /// Asks `/healthz` (open, no login) and then `/sync?since=0` with the login, so
 /// the password only goes to something that answered as a comic server.
+/// The caller makes a client for each check and closes it when the check ends,
+/// whatever the answer: a time limit stops the wait, not the request.
 /// Never throws: every transport error, and a [client] closed to cancel the
 /// check (before or during it), end it with `unreachable`. A caller that
 /// cancelled ignores the answer. Nothing from the password reaches an error.
@@ -64,7 +71,12 @@ Future<ReadingCheck> checkReadingServer(
   try {
     final health = await get('/healthz', healthLimit);
     if (health.statusCode >= 500) return _unreachable;
-    if (health.statusCode != 200 || !health.body.startsWith('ok')) {
+    // `ok` alone is any program's; the status lines follow (`version:` only since
+    // 2026-12-14, so an older server is known by `last_scan:` and `writeback_errors:`).
+    final lines = health.body.split('\n').map((l) => l.trimRight()).toList();
+    if (health.statusCode != 200 ||
+        lines.first != 'ok' ||
+        !lines.skip(1).any((l) => RegExp('^(version|last_scan|writeback_errors):').hasMatch(l))) {
       return _notComics;
     }
     final res = await get('/sync?since=0', syncLimit, login: true);
@@ -74,7 +86,7 @@ Future<ReadingCheck> checkReadingServer(
     if (res.statusCode >= 500) return _unreachable;
     if (res.statusCode != 200) return _notComics;
     final body = jsonDecode(utf8.decode(res.bodyBytes));
-    if (body is! Map || body['server_time'] is! num) return _notComics;
+    if (body is! Map || body['server_time'] is! int || (body['server_time'] as int) <= 0) return _notComics;
     final progress = body['progress'];
     var read = 0;
     if (progress is List) {

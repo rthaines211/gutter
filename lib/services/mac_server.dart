@@ -176,7 +176,8 @@ class MacServer {
       await _channel.invokeMethod('readingServer') as Map);
 
   /// [url] comes from `normalizeReadingUrl`. Throws a [PlatformException] if the
-  /// keychain or the folder refused, with the old server still saved.
+  /// keychain or the folder refused. After a failure the old server can still be
+  /// listed without a working password; save again.
   Future<void> setReadingServer(String url, String password, int issuesRead) =>
       _channel.invokeMethod('setReadingServer',
           {'url': url, 'password': password, 'issuesRead': issuesRead});
