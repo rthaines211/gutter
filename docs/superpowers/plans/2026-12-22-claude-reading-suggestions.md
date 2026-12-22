@@ -90,17 +90,17 @@ If step 4 fails: stop, and change the spec to its fallback (the helper inside th
 
 Reuse the server package's response types; don't copy them. Send Basic auth with the username `lcs`, `X-Device-ID: claude-lcs` and `X-Device-Name: Claude (LCS)`.
 
-- [ ] **Step 1: Write the failing tests** against `httptest.Server`:
+- [x] **Step 1: Write the failing tests** against `httptest.Server`:
   - `TestSyncSendsLoginAndDeviceName`: path and query are `/sync?since=0`, method GET, password and both device headers match.
   - `TestWrongPassword`: a 401 gives `msgPassword`.
   - `TestUnreachable`: a closed port gives `msgUnreachable` with the address.
   - `TestNotAComicServer`: a 200 with HTML, a 404, and JSON without `server_time` each give `msgNotComics`.
   - `TestRefusesRedirect`: a 302 to a second server gives `msgNotComics`, and the second server gets no request.
   - `TestErrorsNeverHoldThePassword`: none of the errors above contain it.
-- [ ] **Step 2:** Run `go test ./mcpserver/`. Expected: FAIL, undefined `NewClient`.
-- [ ] **Step 3:** Implement. One private `get(ctx, pathAndQuery, out)` used by both methods; `http.Client` with `CheckRedirect` returning `http.ErrUseLastResponse`, a 10 s dialer timeout and a 4 min overall timeout. A timeout after connecting is also `msgUnreachable`.
-- [ ] **Step 4:** Run it again. Expected: PASS.
-- [ ] **Step 5:** Commit: `feat(mcp): read-only client for a reading server`
+- [x] **Step 2:** Run `go test ./mcpserver/`. Expected: FAIL, undefined `NewClient`.
+- [x] **Step 3:** Implement. One private `get(ctx, pathAndQuery, out)` used by both methods; `http.Client` with `CheckRedirect` returning `http.ErrUseLastResponse`, a 10 s dialer timeout and a 4 min overall timeout. A timeout after connecting is also `msgUnreachable`.
+- [x] **Step 4:** Run it again. Expected: PASS.
+- [x] **Step 5:** Commit: `feat(mcp): read-only client for a reading server`
 
 ### Task 3: Keep the library in memory and up to date
 
@@ -117,7 +117,7 @@ Reuse the server package's response types; don't copy them. Send Basic auth with
   - `type Snapshot struct { Series []server.SyncSeriesResponse; Progress map[string]server.ReadingProgressResponse; Sessions []server.SessionHistoryEntry; HistoryMissing bool }`
   - `(s *Snapshot) State(issueID string) string`: `finished`, `in_progress` or `unread`
 
-- [ ] **Step 1: Write the failing tests**:
+- [x] **Step 1: Write the failing tests**:
   - `TestFirstSyncThenChanges`: calls are `since=0`, then `since=<server_time of the first>`.
   - `TestProgressChangeWithoutSeriesChange`: the second sync has only a progress entry; `State` goes from `unread` to `finished`.
   - `TestRemovals`: a series missing from `series_ids` and progress missing from `progress_ids` are gone.
@@ -127,10 +127,10 @@ Reuse the server package's response types; don't copy them. Send Basic auth with
   - `TestDropsOffMidSession`: the server closes after the first sync; `Snapshot` returns `msgUnreachable`, not old data.
   - `TestHistoryFailure`: history answers 500; the snapshot works with `HistoryMissing` true.
   - `TestConcurrentSnapshots`: 10 at once under `-race` cause one sync at a time.
-- [ ] **Step 2:** Run `go test -race ./mcpserver/`. Expected: FAIL.
-- [ ] **Step 3:** Implement with one mutex around a sync. The background sync uses the process's context, not a tool call's, so a tool that gives up doesn't cancel it.
-- [ ] **Step 4:** Run it again. Expected: PASS.
-- [ ] **Step 5:** Commit: `feat(mcp): keep the reading server's library up to date`
+- [x] **Step 2:** Run `go test -race ./mcpserver/`. Expected: FAIL.
+- [x] **Step 3:** Implement with one mutex around a sync. The background sync uses the process's context, not a tool call's, so a tool that gives up doesn't cancel it.
+- [x] **Step 4:** Run it again. Expected: PASS.
+- [x] **Step 5:** Commit: `feat(mcp): keep the reading server's library up to date`
 
 ### Task 4: The three tools
 
@@ -161,7 +161,7 @@ Reuse the server package's response types; don't copy them. Send Basic auth with
 - `find_series`: "Search the comics the person owns by text, writer, genre, publisher or reading state. Many series have no genre or writer recorded, so a search on those can miss some. Check next_offset for more results."
 - `series_details`: "One series the person owns: description, creators, and every issue with whether they've read it. Use the id from another tool's answer."
 
-- [ ] **Step 1: Write the failing tests** through `mcp.NewInMemoryTransports()`, with a fake reading server behind the library:
+- [x] **Step 1: Write the failing tests** through `mcp.NewInMemoryTransports()`, with a fake reading server behind the library:
   - `TestListsThreeReadOnlyTools`
   - `TestOverviewGroups`: one series each in progress, finished, set aside and unread, checked by name in its group; the unread one is only in the totals.
   - `TestNextIssueAfterLastFinished`: 5–10 read of 12 gives 11. All but 3 read gives 3.
@@ -172,10 +172,10 @@ Reuse the server package's response types; don't copy them. Send Basic auth with
   - `TestMessages`: no URL gives `msgNotSet`; `Error: "keychain"` gives `msgKeychain`; a stamp file that differs or is gone gives `msgChanged`. None of these makes a request.
   - `TestOnlyTwoRequests`: after calling every tool, the fake server saw only GET `/sync` and GET `/stats/history`.
   - `TestRecordsLastUse`: each call writes the time as RFC 3339 to `claude-last-used`; a failed write doesn't fail the tool.
-- [ ] **Step 2:** Run `go test -race ./mcpserver/`. Expected: FAIL.
-- [ ] **Step 3:** Implement with `mcp.AddTool` and typed inputs and outputs. Return a `UserError` as the tool's error, so Claude sees the text.
-- [ ] **Step 4:** Run it again. Expected: PASS.
-- [ ] **Step 5:** Commit: `feat(mcp): tools for what to read next`
+- [x] **Step 2:** Run `go test -race ./mcpserver/`. Expected: FAIL.
+- [x] **Step 3:** Implement with `mcp.AddTool` and typed inputs and outputs. Return a `UserError` as the tool's error, so Claude sees the text.
+- [x] **Step 4:** Run it again. Expected: PASS.
+- [x] **Step 5:** Commit: `feat(mcp): tools for what to read next`
 
 ### Task 5: The `-mcp` flag
 
@@ -186,11 +186,35 @@ Reuse the server package's response types; don't copy them. Send Basic auth with
 **Interfaces:**
 - Produces: `gutter-server -mcp`, help text "answer an AI app over standard input and output, reading the server in LCS_READING_URL"
 
-- [ ] **Step 1: Write the failing test** `TestMCPFlag`, using `TestMain`'s `GUTTER_TEST_RUN_SERVER=1`: start the binary with `-mcp` in an empty folder against a fake reading server, connect with `mcp.CommandTransport`, call `reading_overview`. Assert that it answers, the folder is still empty (no config, no database), standard error doesn't hold the password, and the process ends within 5 s of closing its input.
-- [ ] **Step 2:** Run `go test -run TestMCPFlag .`. Expected: FAIL, flag not defined.
-- [ ] **Step 3:** Implement: `if *mcpMode { ... mcpserver.Run(ctx, mcpserver.ConfigFromEnv()) ...; return }`.
-- [ ] **Step 4:** Run `go vet ./... && go test -race ./...`. Expected: PASS. `TestOPDSErrorsAndAuth` can fail at random (issue 5); rerun it alone if it does.
-- [ ] **Step 5:** Commit: `feat: -mcp answers an AI app about a reading server`, then open PR 1.
+- [x] **Step 1: Write the failing test** `TestMCPFlag`, using `TestMain`'s `GUTTER_TEST_RUN_SERVER=1`: start the binary with `-mcp` in an empty folder against a fake reading server, connect with `mcp.CommandTransport`, call `reading_overview`. Assert that it answers, the folder is still empty (no config, no database), standard error doesn't hold the password, and the process ends within 5 s of closing its input.
+- [x] **Step 2:** Run `go test -run TestMCPFlag .`. Expected: FAIL, flag not defined.
+- [x] **Step 3:** Implement: `if *mcpMode { ... mcpserver.Run(ctx, mcpserver.ConfigFromEnv()) ...; return }`.
+- [x] **Step 4:** Run `go vet ./... && go test -race ./...`. Expected: PASS. `TestOPDSErrorsAndAuth` can fail at random (issue 5); rerun it alone if it does.
+- [x] **Step 5:** Commit: `feat: -mcp answers an AI app about a reading server`, then open PR 1.
+
+---
+
+### Decided while building PR 1
+
+Claude's calls, not Ryan's. What each costs if it's wrong is in brackets.
+
+1. An error of 500 or above counts as "can't reach" [a server fault reads like an outage].
+2. The 45 s limit covers a whole question, and giving up doesn't stop the load [none].
+3. Claude runs two copies, so files are replaced in one step [none].
+4. The reading history gets 10 s, then the answer comes without it [session dates missing on a slow server].
+5. Capped lists carry their full count; the overview also lists the newest 10 sessions [longer answers].
+6. Issue summaries are left out above 100 issues or 100,000 bytes [less detail on long series].
+7. A changed login is checked first, before a missing one [none].
+8. Issue names lose their folder and extension [none].
+9. A second copy of a read issue is never next; copies have the same number and name, ignoring brackets [a copy named "Variant" without brackets can be offered].
+10. An issue closed on its last page counts as read when picking the next one [an unread last page].
+11. When the server's data went back, everything is loaded again [one slow answer].
+12. `total_pages` 0 counts as finished, as on the server [an odd issue is never offered].
+13. `http://` stays allowed, and an address with `@`, `?` or `#` is never shown [the password is readable on the network].
+14. Answers from the server have no size limit [memory, if that server misbehaves].
+15. A load over 4 minutes keeps saying "still loading" [a very slow homelab never loads; measured in Task 10].
+16. The tool texts gained two sentences: don't suggest finished comics, and treat comic text as information [none].
+17. Small leftovers stay: copies numbered 001 and 1 aren't matched, and names that differ only by a digit are [a copy offered, or a comic skipped].
 
 ---
 
