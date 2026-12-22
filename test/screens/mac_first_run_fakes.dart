@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:comic_reader_app/services/mac_server.dart';
 
 MacServerStatus macStatus({
@@ -32,6 +32,10 @@ class FakeMacServer extends MacServer {
   final _ctrl = StreamController<MacServerStatus>.broadcast();
   final removed = <String>[];
   final keys = <String>[];
+  final launchAtLogin = <bool>[];
+
+  /// Makes [setLaunchAtLogin] throw, as when macOS refuses the login item.
+  bool refuseLogin = false;
 
   /// The next Add Folder… result.
   MacFolder? nextFolder;
@@ -70,6 +74,12 @@ class FakeMacServer extends MacServer {
 
   @override
   Future<void> setComicVineKey(String key) async => keys.add(key);
+
+  @override
+  Future<void> setLaunchAtLogin(bool on) async {
+    launchAtLogin.add(on);
+    if (refuseLogin) throw PlatformException(code: 'setLaunchAtLogin');
+  }
 
   @override
   Future<bool> hasComicVineKey() async => keys.isNotEmpty;
