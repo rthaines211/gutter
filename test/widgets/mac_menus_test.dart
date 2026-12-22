@@ -5,17 +5,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:comic_reader_app/app.dart' show navigatorKey;
 import 'package:comic_reader_app/config/platform.dart';
 import 'package:comic_reader_app/providers/library_provider.dart';
+import 'package:comic_reader_app/providers/mac_server_provider.dart';
 import 'package:comic_reader_app/providers/navigation_provider.dart';
 import 'package:comic_reader_app/providers/providers.dart';
+import 'package:comic_reader_app/screens/mac_settings_screen.dart';
+import 'package:comic_reader_app/services/mac_server.dart';
 import 'package:comic_reader_app/services/reader_intents.dart';
 import 'package:comic_reader_app/widgets/mac_menus.dart';
+import 'package:comic_reader_app/widgets/privacy_sheet.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _NoStatus extends MacServerNotifier {
+  @override
+  MacServerStatus? build() => null;
+}
 
 List<NavDestination> _went = [];
 int _settings = 0;
+List<String> _opened = [];
 
 MacMenuActions _actions({Set<NavDestination> hidden = const {}}) =>
     MacMenuActions(
       settings: () => _settings++,
+      privacy: () => _opened.add('privacy'),
+      licenses: () => _opened.add('licenses'),
       addFolder: () {},
       closeWindow: () {},
       toggleSidebar: () {},
@@ -39,6 +52,7 @@ void main() {
   setUp(() {
     _went = [];
     _settings = 0;
+    _opened = [];
   });
 
   test('menus have the expected titles', () {
@@ -53,6 +67,20 @@ void main() {
     expect(s.shortcut, const SingleActivator(LogicalKeyboardKey.comma, meta: true));
     s.onSelected!();
     expect(_settings, 1);
+  });
+
+  test('Privacy and Licenses are in the app menu', () {
+    final app = _all([macMenus(_actions()).first]);
+    for (final l in ['Privacy…', 'Licenses…']) {
+      app.firstWhere((i) => i.label == l).onSelected!();
+    }
+    expect(_opened, ['privacy', 'licenses']);
+  });
+
+  test('without Inbox, Series keeps its shortcut', () {
+    final s = _item('Series', {NavDestination.review}).shortcut!
+        as SingleActivator;
+    expect((s.trigger, s.meta, s.alt), (LogicalKeyboardKey.digit3, true, true));
   });
 
   test('go items call go', () {
@@ -133,6 +161,43 @@ void main() {
       final c = ProviderScope.containerOf(t.element(find.byType(TextField)));
       expect(c.read(navigationProvider), NavDestination.library);
       expect(c.read(librarySearchFocusProvider).hasFocus, isTrue);
+    });
+
+    testWidgets('the app menu opens Settings once, Privacy and Licenses',
+        (t) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      late MacMenuActions actions;
+      await t.pumpWidget(ProviderScope(
+        overrides: [
+          sharedPrefsProvider.overrideWithValue(prefs),
+          macServerProvider.overrideWith(_NoStatus.new),
+        ],
+        child: MaterialApp(
+          navigatorKey: navigatorKey,
+          builder: (context, child) => Consumer(builder: (_, ref, _) {
+            actions = macMenuActions(ref);
+            return child!;
+          }),
+          home: const Scaffold(),
+        ),
+      ));
+      actions.settings();
+      await t.pumpAndSettle();
+      actions.settings();
+      await t.pumpAndSettle();
+      expect(find.byType(MacSettingsScreen, skipOffstage: false), findsOneWidget);
+      navigatorKey.currentState!.pop();
+      await t.pumpAndSettle();
+      actions.privacy();
+      await t.pumpAndSettle();
+      expect(find.byType(PrivacySheet), findsOneWidget);
+      navigatorKey.currentState!.pop();
+      await t.pumpAndSettle();
+      actions.licenses();
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(find.byType(LicensePage), findsOneWidget);
     });
 
     testWidgets('cmd-F does nothing over a pushed route', (t) async {
