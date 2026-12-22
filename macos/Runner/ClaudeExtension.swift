@@ -68,15 +68,14 @@ enum ClaudeExtension {
         let final = dir.appendingPathComponent(fileName)
         unlink(tmp.path)
         defer { unlink(tmp.path) } // gone after the rename; cleans up after a failure
-        // ditto adds a "server/" folder entry, so this uses zip: -X no extra attributes
-        // (no ._ files), -D no folder entries. The two files are the only entries.
-        let zip = Process()
-        zip.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
-        zip.currentDirectoryURL = src
-        zip.arguments = ["-qrXD", tmp.path, "manifest.json", "server"]
-        try zip.run()
-        zip.waitUntilExit()
-        guard zip.terminationStatus == 0 else { throw Failure.zip }
+        // The zip holds manifest.json, the server/ folder entry and server/launch.sh (mode 755),
+        // the layout of the one file Claude is known to install. --norsrc: no ._ files.
+        let ditto = Process()
+        ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        ditto.arguments = ["-c", "-k", "--norsrc", src.path, tmp.path]
+        try ditto.run()
+        ditto.waitUntilExit()
+        guard ditto.terminationStatus == 0 else { throw Failure.zip }
         guard rename(tmp.path, final.path) == 0 else { throw Failure.zip }
         return final
     }

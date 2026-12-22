@@ -96,7 +96,7 @@ final class ServerChannel {
         guard ClaudeExtension.claudeApp != nil else { return fail("noClaude", "Claude isn't installed.") }
         let app = Bundle.main.bundleURL
         guard !ClaudeExtension.mustMove(app) else { return fail("moveLCS", "Move LCS to your Applications folder first.") }
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
         do {
             let file = try ClaudeExtension.write(app: app, version: version, to: ReadingServer.standard.dir)
             try ClaudeExtension.open(file) { error in
