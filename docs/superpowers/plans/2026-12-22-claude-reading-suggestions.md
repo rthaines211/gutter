@@ -61,11 +61,13 @@ Throwaway. Nothing here is merged, and it holds no real login.
 
 **Files:** only in the session's scratchpad.
 
-- [ ] **Step 1:** Build a Go program there with one tool, `ping`, that returns `pong` and the program's own path (`os.Executable`), and one, `slow`, that answers after 50 seconds. Use the SDK's `StdioTransport`.
-- [ ] **Step 2:** Make `lcs-spike.mcpb`: a zip with `manifest.json` and `server/launch.sh` at its root. The manifest is Task 8's, with the name `lcs-spike`. The script is `exec "<program's path>"`.
-- [ ] **Step 3:** Ask Ryan to install it: LCS isn't involved, Claude shows its own prompt. Open it with `open -b com.anthropic.claudefordesktop <file>`.
-- [ ] **Step 4:** Ryan asks Claude "use the ping tool". Expected: `pong` and a path outside `Claude Extensions`. Then "use the slow tool". Expected: an answer. If Claude gives up first, lower the 45 s limit to below the time it waited.
+- [x] **Step 1:** Build a Go program there with one tool, `ping`, that returns `pong` and the program's own path (`os.Executable`), and one, `slow`, that answers after 50 seconds. Use the SDK's `StdioTransport`.
+- [x] **Step 2:** Make `lcs-spike.mcpb`: a zip with `manifest.json` and `server/launch.sh` at its root. The manifest is Task 8's, with the name `lcs-spike`. The script is `exec "<program's path>"`.
+- [x] **Step 3:** Ask Ryan to install it: LCS isn't involved, Claude shows its own prompt. Open it with `open -b com.anthropic.claudefordesktop <file>`.
+- [x] **Step 4:** Ryan asks Claude "use the ping tool". Expected: `pong` and a path outside `Claude Extensions`. Then "use the slow tool". Expected: an answer. If Claude gives up first, lower the 45 s limit to below the time it waited.
 - [ ] **Step 5:** Ryan removes the extension in Claude's settings. Write the result under this step.
+
+  Result, Dec 22 2026: passed. Ryan installed it and Claude's Code session called both tools. `ping` answered from a path outside `Claude Extensions`; `slow` answered after 50 s, so the 45 s limit stays. Claude started two copies of the program at once, so the helper must not assume it's the only one. Not tried in an ordinary chat window.
 
 If step 4 fails: stop, and change the spec to its fallback (the helper inside the extension) before Task 2. Tasks 2–5 stay the same; Task 8 changes.
 
