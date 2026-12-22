@@ -19,9 +19,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../widgets/desktop_series_detail_test.dart' as d;
 
-class _Online extends ConnectivityNotifier {
+class _Connectivity extends ConnectivityNotifier {
+  _Connectivity(this.online);
+  final bool online;
   @override
-  bool build() => true;
+  bool build() => online;
 }
 
 class _Mac extends MacServerNotifier {
@@ -41,12 +43,13 @@ void main() {
   setUp(() => isMac = true);
   tearDown(() => isMac = false);
 
-  Future<void> pumpLibrary(WidgetTester t, {String state = 'running'}) async {
+  Future<void> pumpLibrary(WidgetTester t,
+      {String state = 'running', bool online = true}) async {
     t.view.physicalSize = const Size(1280, 800);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final overrides = await d.detailOverrides(d.series(d.threeIssues), extra: [
-      connectivityProvider.overrideWith(_Online.new),
+      connectivityProvider.overrideWith(() => _Connectivity(online)),
       isCustomSourceProvider.overrideWithValue(true),
       apiClientProvider.overrideWithValue(_FakeApi()),
       macServerProvider.overrideWith(() => _Mac(state)),
@@ -90,6 +93,20 @@ void main() {
       c.read(navigationProvider.notifier).go(NavDestination.library);
       await t.tap(find.text('Server'));
       expect(c.read(navigationProvider), NavDestination.server);
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+
+  for (final mac in [true, false]) {
+    testWidgets('${mac ? 'Mac: no' : 'iPad: an'} "On iPad" view, offline too',
+        (t) async {
+      isMac = mac;
+      await pumpLibrary(t, state: 'stopped', online: false);
+      expect(find.text('Unread'), findsOneWidget);
+      expect(find.byIcon(Icons.download_done_rounded),
+          mac ? findsNothing : findsOneWidget);
+      final c = ProviderScope.containerOf(t.element(find.byType(LibraryScreen)));
+      expect(c.read(libraryFilterProvider).status, mac ? 'all' : 'on_device');
       await t.pumpWidget(const SizedBox());
     });
   }

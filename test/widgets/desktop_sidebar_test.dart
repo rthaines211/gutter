@@ -40,7 +40,11 @@ class _FakeMac extends MacServerNotifier {
         total: 0,
         launchAtLogin: false,
         suggestedPort: null,
+        matchingData: '/cv.db',
       );
+
+  void turnMatchingOff() =>
+      state = MacServerStatus.fromMap({'state': 'running'});
 }
 
 class _Nav extends NavigationNotifier {
@@ -253,6 +257,17 @@ void main() {
     for (final s in ['Inbox']) {
       expect(find.text(s), findsNothing, reason: s);
     }
+    expect(find.text('Series'), findsOneWidget);
+  });
+
+  shellTest('turning matching off while Inbox is open lands on Server', (t) async {
+    await pump(t, nav: NavDestination.review);
+    final c = ProviderScope.containerOf(t.element(find.byType(DesktopSidebar)));
+    (c.read(macServerProvider.notifier) as _FakeMac).turnMatchingOff();
+    await t.pump();
+    await t.pump();
+    expect(c.read(navigationProvider), NavDestination.server);
+    expect(find.text('Inbox'), findsNothing);
     expect(find.text('Series'), findsOneWidget);
   });
 

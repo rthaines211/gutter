@@ -23,6 +23,14 @@ final class StatusMenu: NSObject {
         state == .stopped && !warns(problem)
     }
 
+    /// Names the offline folders while the others are served. nil when stopped, and when
+    /// waiting for a folder: the detail names it then.
+    static func offlineLine(_ state: ServerSupervisor.State, folders: [[String: Any]]) -> String? {
+        guard state != .stopped, state != .offline else { return nil }
+        let paths = folders.filter { $0["online"] as? Bool == false }.compactMap { $0["path"] as? String }
+        return paths.isEmpty ? nil : "Offline: \(paths.joined(separator: ", "))"
+    }
+
     static func accessibilityLabel(_ problem: String?) -> String {
         switch problem {
         case nil: return "LCS: Local Comic Server"
@@ -75,7 +83,8 @@ final class StatusMenu: NSObject {
         let state = ServerSupervisor.State(rawValue: s["state"] as? String ?? "") ?? .stopped
         let detail = s["detail"] as? String ?? ""
         let urls = s["urls"] as? [String] ?? []
-        let hasFolders = !(s["folders"] as? [Any] ?? []).isEmpty
+        let folders = s["folders"] as? [[String: Any]] ?? []
+        let offline = Self.offlineLine(state, folders: folders)
 
         let problem = s["problem"] as? String
         item.button?.image = Self.icon(warning: Self.warns(problem))
@@ -86,6 +95,7 @@ final class StatusMenu: NSObject {
         menu.autoenablesItems = false
         menu.addItem(label("LCS: \(state.rawValue.capitalized)"))
         if !detail.isEmpty { menu.addItem(label(detail)) }
+        if let offline { menu.addItem(label(offline)) }
         if state != .stopped, !urls.isEmpty {
             let copy = NSMenuItem(title: "Copy Server Address", action: nil, keyEquivalent: "")
             copy.submenu = NSMenu()
@@ -99,12 +109,12 @@ final class StatusMenu: NSObject {
         menu.addItem(.separator())
         if state == .stopped {
             let start = action("Start", #selector(start))
-            start.isEnabled = hasFolders
+            start.isEnabled = !folders.isEmpty
             menu.addItem(start)
         } else {
             menu.addItem(action("Stop", #selector(stop)))
         }
-        if state == .offline { menu.addItem(action("Retry", #selector(start))) }
+        if state == .offline || offline != nil { menu.addItem(action("Retry", #selector(start))) }
         menu.addItem(.separator())
         menu.addItem(action("Open LCS", #selector(open)))
         menu.addItem(action("Add Folder…", #selector(addFolder)))

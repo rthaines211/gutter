@@ -4,16 +4,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app.dart' show navigatorKey;
 import '../config/flavor.dart';
+import '../config/scheme.dart';
 import '../providers/library_provider.dart';
 import '../providers/mac_server_provider.dart';
 import '../providers/navigation_provider.dart';
-import '../screens/settings_screen.dart';
+import '../screens/mac_settings_screen.dart';
 import '../services/reader_intents.dart';
 import 'desktop_sidebar.dart';
+import 'privacy_sheet.dart';
 
 /// What the Mac menus do; [macMenus] only lays them out.
 class MacMenuActions {
-  final VoidCallback settings, addFolder, closeWindow, toggleSidebar;
+  final VoidCallback settings, privacy, licenses;
+  final VoidCallback addFolder, closeWindow, toggleSidebar;
   final void Function(NavDestination) go;
 
   /// Go items for these are left out.
@@ -21,6 +24,8 @@ class MacMenuActions {
 
   const MacMenuActions({
     required this.settings,
+    required this.privacy,
+    required this.licenses,
     required this.addFolder,
     required this.closeWindow,
     required this.toggleSidebar,
@@ -47,7 +52,11 @@ List<PlatformMenuItem> macMenus(MacMenuActions a) {
 
   return [
     PlatformMenu(label: appName, menus: [
-      ...group(provided([PlatformProvidedMenuItemType.about])),
+      PlatformMenuItemGroup(members: [
+        ...provided([PlatformProvidedMenuItemType.about]),
+        PlatformMenuItem(label: 'Privacy…', onSelected: a.privacy),
+        PlatformMenuItem(label: 'Licenses…', onSelected: a.licenses),
+      ]),
       PlatformMenuItemGroup(members: [
         PlatformMenuItem(
           label: 'Settings…',
@@ -132,6 +141,58 @@ List<PlatformMenuItem> macMenus(MacMenuActions a) {
   ];
 }
 
+// Only from the root screens: switching the stack under a pushed route
+// (the reader, Settings) would steal that route's keyboard focus.
+bool _atRoot() => navigatorKey.currentState?.canPop() != true;
+
+const _settingsRoute = '/mac-settings';
+
+/// Opens Settings, unless it's already in front.
+void _openSettings() {
+  final nav = navigatorKey.currentState;
+  if (nav == null) return;
+  String? front;
+  nav.popUntil((r) {
+    front = r.settings.name;
+    return true; // only looks: pops nothing
+  });
+  if (front == _settingsRoute) return;
+  nav.push(MaterialPageRoute(
+      settings: const RouteSettings(name: _settingsRoute),
+      builder: (_) => const MacSettingsScreen()));
+}
+
+void _openPrivacy() {
+  final context = navigatorKey.currentContext;
+  if (context == null) return;
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: context.scheme.s2,
+    builder: (_) => const PrivacySheet(),
+  );
+}
+
+void _openLicenses() {
+  final context = navigatorKey.currentContext;
+  if (context == null) return;
+  showLicensePage(context: context, applicationName: macAppFullName);
+}
+
+/// The menus' real actions.
+MacMenuActions macMenuActions(WidgetRef ref) => MacMenuActions(
+      settings: _openSettings,
+      privacy: _openPrivacy,
+      licenses: _openLicenses,
+      addFolder: () => ref.read(macServerClientProvider).addFolder(),
+      closeWindow: () => ref.read(macServerClientProvider).closeWindow(),
+      toggleSidebar: () => ref.read(sidebarVisibleProvider.notifier).toggle(),
+      go: (d) {
+        if (_atRoot()) ref.read(navigationProvider.notifier).go(d);
+      },
+      hidden: ref.watch(hiddenDestinationsProvider),
+    );
+
 /// Puts [macMenus] in the menu bar and handles ⌘F (open Series, focus its
 /// search) for whatever is on screen.
 class MacMenus extends ConsumerWidget {
@@ -144,32 +205,17 @@ class MacMenus extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Only from the root screens: switching the stack under a pushed route
-    // (the reader, Settings) would steal that route's keyboard focus.
-    bool atRoot() => navigatorKey.currentState?.canPop() != true;
-
-    void go(NavDestination d) {
-      if (atRoot()) ref.read(navigationProvider.notifier).go(d);
-    }
+    final actions = macMenuActions(ref);
 
     void find() {
-      if (!atRoot()) return;
-      go(NavDestination.library);
+      if (!_atRoot()) return;
+      actions.go(NavDestination.library);
       WidgetsBinding.instance.addPostFrameCallback(
           (_) => ref.read(librarySearchFocusProvider).requestFocus());
       // Already on Series, go() rebuilds nothing: make sure a frame comes.
       WidgetsBinding.instance.ensureVisualUpdate();
     }
 
-    final actions = MacMenuActions(
-      settings: () => navigatorKey.currentState
-          ?.push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
-      addFolder: () => ref.read(macServerClientProvider).addFolder(),
-      closeWindow: () => ref.read(macServerClientProvider).closeWindow(),
-      toggleSidebar: () => ref.read(sidebarVisibleProvider.notifier).toggle(),
-      go: go,
-      hidden: ref.watch(hiddenDestinationsProvider),
-    );
     final shortcuts = CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, meta: true): find,
