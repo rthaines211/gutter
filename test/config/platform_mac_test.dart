@@ -12,6 +12,15 @@ void main() {
   tearDown(() {
     isStore = false;
     isMac = false;
+    isAndroid = false;
+  });
+
+  test('mac has on device panels', () {
+    isMac = true;
+    expect(onDevicePanels, isTrue);
+    isAndroid = true;
+    expect(onDevicePanels, isFalse);
+    isAndroid = false;
   });
 
   test('Mac build counts as Pro', () async {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import '../config/platform.dart';
 import '../services/chrome_gesture_policy.dart';
 
 /// Overlay that resolves taps via a named [layout] (see
@@ -70,6 +71,7 @@ class _TapZoneOverlayState extends State<TapZoneOverlay> {
       offStep: widget.offStep(),
       leftHand: widget.leftHand,
       compact: widget.compact,
+      mouse: isMac,
     )) {
       case ChromeTapResult.left:
         widget.onLeft?.call();

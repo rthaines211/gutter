@@ -3,6 +3,7 @@ import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
   private var serverChannel: ServerChannel?
+  private var panelBridge: PanelBridge?
 
   override func awakeFromNib() {
     // No Dart under XCTest: its keychain reads would prompt and hang the test host.
@@ -19,8 +20,29 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     serverChannel = ServerChannel(messenger: flutterViewController.engine.binaryMessenger, supervisor: .shared)
+    // Guided view: the iOS Core ML panel model, same `app.comic_reader/panels` channel.
+    panelBridge = PanelBridge(messenger: flutterViewController.engine.binaryMessenger)
+
+    // Two-finger double tap: the reader toggles fit and 100% at that point.
+    let readerChannel = FlutterMethodChannel(
+      name: "app.spinrack/reader", binaryMessenger: flutterViewController.engine.binaryMessenger)
+    smartMagnifyMonitor = NSEvent.addLocalMonitorForEvents(matching: .smartMagnify) {
+      [weak self, weak flutterViewController] event in
+      if let self, event.window === self, let view = flutterViewController?.view {
+        let p = view.convert(event.locationInWindow, from: nil)
+        let y = view.isFlipped ? p.y : view.bounds.height - p.y
+        readerChannel.invokeMethod("smartZoom", arguments: ["x": Double(p.x), "y": Double(y)])
+      }
+      return event
+    }
 
     super.awakeFromNib()
+  }
+
+  private var smartMagnifyMonitor: Any?
+
+  deinit {
+    if let smartMagnifyMonitor { NSEvent.removeMonitor(smartMagnifyMonitor) }
   }
 
   // Not released (releasedWhenClosed="NO"), so Flutter keeps running; without

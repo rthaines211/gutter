@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:comic_reader_app/config/app_theme.dart';
+import 'package:comic_reader_app/config/platform.dart';
 import 'package:comic_reader_app/config/scheme.dart';
 import 'package:comic_reader_app/widgets/liquid_glass.dart';
 import 'package:comic_reader_app/widgets/tap_zone_onboarding.dart';
@@ -47,6 +48,15 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await _pump(tester, onDismiss: () {});
     expect(find.text('Swipe up for controls'), findsOneWidget);
+  });
+
+  testWidgets('Mac: the hint points to the pointer, not a swipe', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    isMac = true;
+    addTearDown(() => isMac = false);
+    await _pump(tester, onDismiss: () {});
+    expect(find.text('Move the pointer for controls'), findsOneWidget);
+    expect(find.text('Swipe up for controls'), findsNothing);
   });
 
   testWidgets('disabled layout shows only the swipe-up line, no zones', (tester) async {

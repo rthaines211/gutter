@@ -12,6 +12,7 @@ import '../providers/rail_side_provider.dart';
 import '../providers/zone_peek_provider.dart';
 import '../config/layout_breakpoint.dart';
 import '../config/platform.dart';
+import '../services/page_transform_calculator.dart' show macFit;
 import 'reader_settings_form.dart';
 
 /// The one "Aa" reader settings panel, hosted in a popover on iPad and a
@@ -168,9 +169,13 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
           gap,
           seg(
             'FIT',
-            const ['Screen', 'Width', 'Height'],
-            const ['fitScreen', 'fitWidth', 'fitHeight'],
-            _s.pageFit,
+            isMac ? const ['Height', 'Width', 'Original'] : const ['Screen', 'Width', 'Height'],
+            isMac
+                ? const ['fitHeight', 'fitWidth', 'original']
+                : const ['fitScreen', 'fitWidth', 'fitHeight'],
+            // The fit in force: the Mac reads fitScreen as Height; elsewhere
+            // a synced 'original' reads as Screen.
+            macFit(_s.pageFit),
             (v) => _s.copyWith(pageFit: v),
           ),
           gap,
@@ -233,6 +238,17 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
             ],
           ),
           gap,
+          // Two pages side by side: the Mac only (its window is wide).
+          if (isMac && _s.readingMode == 'page') ...[
+            seg(
+              'PAGES',
+              const ['Single', 'Two Pages'],
+              const ['single', 'double'],
+              _s.pageLayout,
+              (v) => _s.copyWith(pageLayout: v),
+            ),
+            gap,
+          ],
           _MoreRow(open: _more, onTap: () => setState(() => _more = !_more)),
           if (_more) ...[
             ControlsGroup(settings: _s, onChanged: _update, accent: accent),
