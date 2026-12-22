@@ -41,7 +41,7 @@ void main() {
   group('NextUpCard', () {
     testWidgets('in-progress issue shows page progress and Resume', (t) async {
       // currentPage=11 (0-indexed) -> "Page 12 of 28". Pages left = 28-11-1
-      // = 16 -> formatMinutesLeft(16) = ceil(16*0.5) = 8 min.
+      // = 16 -> formatMinutesLeft(16) = ceil(16*0.5) = 8 min left.
       await _pump(
         t,
         NextUpCard(
@@ -67,7 +67,7 @@ void main() {
       );
 
       expect(find.text('Up next'), findsOneWidget);
-      expect(find.text('28 pages · ~14 min left'), findsOneWidget);
+      expect(find.text('28 pages · ~14 min'), findsOneWidget);
       expect(find.text('Read'), findsOneWidget);
     });
 
@@ -116,7 +116,22 @@ void main() {
       // has 24 - 5 - 1 = 18 pages left. Total = 42 pages -> ceil(42*0.5)=21 min.
       await _pump(t, SeriesStatTiles(detail: detail(issueCount: 3, readCount: 1, issues: issues)));
       expect(find.text('To finish'), findsOneWidget);
-      expect(find.text('21 min left'), findsOneWidget);
+      expect(find.text('21 min'), findsOneWidget);
+    });
+
+    testWidgets('TO FINISH reads in hours and minutes past an hour', (t) async {
+      final issues = [
+        for (var i = 0; i < 12; i++) _issue(id: 'u$i', status: 'unread', totalPages: 24),
+      ];
+      // 288 pages -> 144 min -> "2h 24m".
+      await _pump(t, SeriesStatTiles(detail: detail(issueCount: 12, readCount: 0, issues: issues)));
+      expect(find.text('2h 24m'), findsOneWidget);
+    });
+
+    testWidgets('TO FINISH reads Done when every issue is read', (t) async {
+      final issues = [_issue(id: 'a', status: 'completed', totalPages: 20)];
+      await _pump(t, SeriesStatTiles(detail: detail(issueCount: 1, readCount: 1, issues: issues)));
+      expect(find.text('Done'), findsOneWidget);
     });
 
     testWidgets('does not show unbacked TIME READ or LAST READ tiles', (t) async {

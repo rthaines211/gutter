@@ -9,6 +9,7 @@ import 'config/platform.dart';
 import 'widgets/mac_menus.dart';
 import 'providers/app_breadcrumbs.dart';
 import 'providers/free_shelf_provider.dart';
+import 'providers/reading_pace_provider.dart';
 import 'providers/mac_first_run_provider.dart';
 import 'screens/mac_first_run_screen.dart';
 import 'providers/scheme_provider.dart';
@@ -30,6 +31,7 @@ class ComicReaderApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(sourceAuthSyncProvider);
+    ref.watch(readingPaceLearnerProvider);
     final breadcrumbs = ref.read(appBreadcrumbsProvider.notifier);
     final scheme = ref.watch(schemeProvider).scheme;
     final needsServer =

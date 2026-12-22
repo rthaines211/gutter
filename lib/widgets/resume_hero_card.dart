@@ -14,6 +14,7 @@ import '../config/string_utils.dart';
 import '../models/comic_info.dart';
 import '../models/reading_progress.dart';
 import '../providers/providers.dart';
+import '../providers/reading_pace_provider.dart';
 import 'halftone_overlay.dart';
 import 'cover_flight_route.dart';
 
@@ -78,10 +79,9 @@ List<TrustedChapter> trustedChapters(List<ComicInfoChapter> chapters) {
 }
 
 @visibleForTesting
-String timeLeftLabel(int pagesLeft) {
-  final minutes = (pagesLeft * kMinutesPerPage).ceil();
-  return minutes < 90 ? '$minutes MIN' : '${(minutes / 60).round()} HR';
-}
+String timeLeftLabel(int pagesLeft,
+        {double secondsPerPage = kDefaultSecondsPerPage}) =>
+    formatReadingTime(pagesLeft, secondsPerPage: secondsPerPage).toUpperCase();
 
 String _thousands(int n) =>
     n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
@@ -187,16 +187,17 @@ class ResumeHeroCard extends ConsumerWidget {
       lead = 'MEANWHILE, ON PAGE ${page + 1}…';
     }
 
-    final left = timeLeftLabel((total - page - 1).clamp(0, total));
+    final left = timeLeftLabel((total - page - 1).clamp(0, total),
+        secondsPerPage: ref.watch(readingPaceProvider));
     final (String lblMain, String lblSide) = chapter != null
         ? (tablet
               ? (
                   'CH ${chIdx! + 1} OF ${chapters.length}',
-                  'P.${page + 1} · $left LEFT',
+                  left.isEmpty ? 'P.${page + 1}' : 'P.${page + 1} · $left LEFT',
                 )
               : ('CH ${chIdx! + 1}/${chapters.length}', left))
         : (tablet
-              ? ('PAGE ${page + 1} OF ${_thousands(total)}', '$left LEFT')
+              ? ('PAGE ${page + 1} OF ${_thousands(total)}', left.isEmpty ? '' : '$left LEFT')
               : ('${page + 1}/${_thousands(total)}', left));
 
     final (cellCount, cellCur) = progressCells(
