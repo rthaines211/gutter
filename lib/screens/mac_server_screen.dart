@@ -28,9 +28,13 @@ List<ServerProblem> serverProblems(MacServerStatus s, int reviewCount) {
     for (final f in s.folders)
       if (!f.online)
         ServerProblem(ServerProblemKind.offline, '${f.path} is offline',
-            line: s.state == 'offline'
-                ? "Connect it, then retry. No comics are served until it's back."
-                : 'Connect it, then retry.'),
+            line: switch (s.state) {
+              'offline' =>
+                'Connect it, then retry. No comics are being served.',
+              'stopped' => 'Connect it, then retry.',
+              _ => "Its series stay listed, but their issues don't open until "
+                  "it's back. Your other folders are still being served.",
+            }),
   ];
   final stopped = s.state == 'stopped' && s.folders.isNotEmpty;
   return [
@@ -40,7 +44,7 @@ List<ServerProblem> serverProblems(MacServerStatus s, int reviewCount) {
     else if (s.problem == 'crash')
       ServerProblem(ServerProblemKind.crash, 'The server stopped unexpectedly',
           line: s.detail)
-    else if (stopped && s.detail.isNotEmpty && offline.isEmpty)
+    else if (stopped && s.detail.isNotEmpty)
       ServerProblem(ServerProblemKind.other, s.detail),
     if (reviewCount > 0)
       ServerProblem(
@@ -178,7 +182,7 @@ class _StatusCard extends ConsumerWidget {
           ? '${s.scanned} of ${s.total} scanned. You can read while it works.'
           : 'Looking through your comics folders.',
       'starting' => 'Starting the server…',
-      'offline' => "Stopped until every comics folder is back.",
+      'offline' => 'Stopped until a comics folder is back.',
       _ => s.folders.isEmpty
           ? 'Add a comics folder to start the server.'
           : 'Your devices can\'t read from this Mac right now.',

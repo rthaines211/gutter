@@ -67,20 +67,35 @@ final class ServerSupervisor {
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
         password = readPassword(keychainService).password
         _ = resolveFolders()
-        // A share unmounting under a running helper: restart, which holds it offline.
+        // A share unmounting under a running helper: restart, which passes it as offline.
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didUnmountNotification, object: nil, queue: .main
         ) { [weak self] n in
             let vol = (n.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL)?.resolvingSymlinksInPath().path
             MainActor.assumeIsolated { self?.volumeUnmounted(vol) }
         }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didMountNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.volumeMounted() } }
     }
 
     private func volumeUnmounted(_ vol: String?) {
-        guard let vol, proc != nil,
-              folders.contains(where: { $0.path == vol || $0.path.hasPrefix(vol.hasSuffix("/") ? vol : vol + "/") })
+        guard let vol, wantRunning,
+              folders.contains(where: { $0.online && ($0.path == vol || $0.path.hasPrefix(vol.hasSuffix("/") ? vol : vol + "/")) })
         else { return }
         note("volume unmounted: \(vol)")
+        restart()
+    }
+
+    /// Restarts only if a folder came back: the helper keeps an `-offline` folder offline
+    /// until it restarts. The volume's own path isn't compared, since a share can come
+    /// back under another name (Comics-1).
+    private func volumeMounted() {
+        guard wantRunning, folders.contains(where: { !$0.online }) else { return }
+        let before = folders
+        _ = resolveFolders()
+        guard !folders.elementsEqual(before, by: ==) else { return }
+        note("a comics folder is back")
         restart()
     }
 
@@ -345,16 +360,20 @@ final class ServerSupervisor {
         guard !resolved.isEmpty else {
             state = .stopped; detail = "Add a comics folder to start the server."; problem = nil; return
         }
-        // Offline folders hold the start, so the helper never prunes a share that isn't mounted.
+        // The helper keeps an offline folder's series only if it is told the folder's path;
+        // one it isn't told about counts as removed and its series are deleted. So a folder
+        // whose path isn't known holds the start, as does having nothing to serve.
         let offline = folders.filter { !$0.online }.map(\.path)
-        guard offline.isEmpty else {
+        let unknown = offline.filter { !$0.hasPrefix("/") }
+        let folderURLs = resolved.compactMap { $0 }
+        guard unknown.isEmpty, !folderURLs.isEmpty else {
+            let waiting = (unknown.isEmpty ? offline : unknown).joined(separator: ", ")
             state = .offline
             problem = .offline
-            detail = "Waiting for \(offline.joined(separator: ", ")). Connect it, then retry."
-            note("not starting: offline \(offline.joined(separator: " "))")
+            detail = "Waiting for \(waiting). Connect it, then retry."
+            note("not starting: offline \(waiting)")
             return
         }
-        let folderURLs = resolved.compactMap { $0 }
         let p = port
         if Self.portInUse(p) {
             state = .stopped
@@ -403,7 +422,7 @@ final class ServerSupervisor {
 
             let pr = Process()
             pr.executableURL = exe
-            pr.arguments = Self.helperArguments(config: cfg, bookmarkFiles: files)
+            pr.arguments = Self.helperArguments(config: cfg, bookmarkFiles: files, offline: offline)
             pr.currentDirectoryURL = support
             pr.environment = helperEnvironment()
             rotateLog()
@@ -418,7 +437,9 @@ final class ServerSupervisor {
             urls = Self.lanURLs(port: p)
             scanned = 0; total = 0
             note("helper pid \(pr.processIdentifier) on port \(p); addresses: \(urls.joined(separator: " "))")
+            if !offline.isEmpty { note("serving without offline \(offline.joined(separator: ", "))") }
             state = .starting
+            if problem == nil { problem = folderProblem } // a crash stays until it answers
             detail = ""
             startPolling()
         } catch {
@@ -428,6 +449,9 @@ final class ServerSupervisor {
             problem = .other
         }
     }
+
+    /// What stays wrong while the server is up.
+    private var folderProblem: Problem? { folders.contains { !$0.online } ? .offline : nil }
 
     /// No inherited GUTTER_* (auth, writeback): only the app's settings apply.
     func helperEnvironment() -> [String: String] {
@@ -571,8 +595,9 @@ final class ServerSupervisor {
 
     static func backoff(failures: Int) -> TimeInterval { min(pow(2, Double(failures)), 60) }
 
-    static func helperArguments(config: URL, bookmarkFiles: [URL]) -> [String] {
+    static func helperArguments(config: URL, bookmarkFiles: [URL], offline: [String]) -> [String] {
         ["-config", config.path] + bookmarkFiles.flatMap { ["-bookmark", $0.path] }
+            + offline.flatMap { ["-offline", $0] }
     }
 
     /// The first port above `after` that binds on 127.0.0.1.
@@ -628,8 +653,8 @@ final class ServerSupervisor {
               (resp as? HTTPURLResponse)?.statusCode == 200,
               let s = try? JSONDecoder().decode(ScanStatus.self, from: data), proc != nil else { return }
         let next: State = s.is_scanning ? .scanning : .running
-        let recovered = problem != nil
-        problem = nil // it answers
+        let recovered = problem != folderProblem
+        problem = folderProblem // it answers
         guard recovered || next != state || s.scanned != scanned || s.total != total else { return }
         state = next
         scanned = s.scanned
