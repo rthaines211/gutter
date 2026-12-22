@@ -109,3 +109,20 @@ The script resumes when Ryan runs it again, or, for a PR, when he replies on it.
 - The wait interval and the notification command.
 - How screenshots are taken and uploaded to a PR.
 - Wording of the step prompts, within the rules above.
+
+<!-- flow-decisions:start -->
+## Decisions
+
+| Who | Stage | Decision | Why | Confirmed |
+|---|---|---|---|---|
+| You | Brainstorm | The build loop stops at the end of each plan: opens a PR, Ryan tests and merges, then it starts the next plan | Ryan wants to test and merge each plan himself before the next one builds on it | ✓ |
+| You | Brainstorm | The build loop is a local script driving headless Claude Code (`claude -p`) on this Mac, not the Agent SDK or the raw API | Uses the existing Claude login with no extra billing, and reuses the same skills and process that produced PR #16 | ✓ |
+| Claude | Brainstorm | Retire gutter-server/macapp as its own final roadmap entry; Sparkle and appcast go in a separate ship entry | SpinRack's supervisor and menu bar item replace macapp's whole job, and separate entries keep one PR in one repo per entry | pending |
+| You | Brainstorm | The loop signs, notarizes and staples the v1 build itself, using a notary profile and Developer ID certificate Ryan sets up once in the keychain | Ryan wants a notarized, installable download from the loop, not just a script he runs | ✓ |
+| You | Plan | Execute the build-loop plan subagent-driven | Ryan picked it; per-task review covers the merge-refusal and resume logic | ✓ |
+| Claude | Build · Task 5 | After a gutter-server split, entry a keeps X's worktree and branch claude/X (stored in state); b gets a fresh claude/b | The plan commit lives on claude/X; a fresh claude/a from origin/main would lose it | pending |
+| Claude | Build · Task 5 | A guard trip deletes that step's result file, so the step re-runs on the next start instead of resuming | A step that ran while main moved must not be trusted on resume | pending |
+| Claude | Build · Task 7 | Item 6: no exact duplicate existed; dropped the near-duplicate 'rm -rf ~/Mounts/Media/x' (same path as the kept ~/mounts case test) and added an exact-duplicate guard test | The Mounts rule lowercases, so both cases exercised the same branch | pending |
+| Claude | Review · Final fix wave | Fix-round cap: on the 4th comment after 3 fixes, stop needs-ryan with the comment kept; a rerun resets the count and fixes that comment | A rerun means Ryan reviewed; losing the pending comment or halting forever would both be wrong | pending |
+| Claude | Review · Final fix wave | Bad gutter-server split ids halt as stuck (notification text is the question); a rerun re-runs plan | Nothing is saved, so the existing stuck-rerun path already recovers without hand-editing state.json | pending |
+<!-- flow-decisions:end -->

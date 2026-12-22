@@ -210,3 +210,17 @@ Riskiest parts, hardest first: the JSON admin API (size, plus keeping the guards
 - Whether the direct-download build is sandboxed.
 - Which SpinRack screens need desktop-specific layouts and which work as they are at a wide breakpoint.
 - What happens to `gutter-server/macapp` once SpinRack for Mac replaces it (retire or keep as a minimal server-only app).
+
+<!-- flow-decisions:start -->
+## Decisions
+
+| Who | Stage | Decision | Why | Confirmed |
+|---|---|---|---|---|
+| You | Brainstorm | SpinRack (Flutter, ~/Projects/gutter) gains a macOS target and becomes the Mac app, with the LCS server supervisor built in (Approach B) | Reuses ~56k lines of reader/library code; one product on Mac and iPad | ✓ |
+| You | Brainstorm | On the user's own Macs the app runs its own server; remote-server mode is not v1 | User answered "own server" | ✓ |
+| You | Brainstorm | First Mac release is a direct download (Developer ID); Mac App Store build follows in v1.x | Faster, fewer sandbox limits on SMB and multiple folders | ✓ |
+| You | Brainstorm | Scanner recurses: any folder holding comic files becomes a series at any depth | Fixes the ~530 missed issues and the first-run trap for new users | ✓ |
+| Claude | Build · Task 2 | adoptFolderCase also builds root-relative ids (via store.RootOf, falling back to the parent dir) | Otherwise a case-only rename of a nested series would migrate its issues to Base(dir)-relative ids that don't resolve | pending |
+| You | Build | Same-named folders under different parents stay separate series; twins merge only when they share a parent | Base-name merging hid real issues (Variant Covers); user confirmed keep separate | ✓ |
+| Claude | Build · Task 6 | Nested series id = per-segment slugs of the root-relative path joined by "--"; top-level ids stay slugify(name) | Makes twins require a shared parent, can't collide with a plain slug, and leaves existing ids alone | pending |
+<!-- flow-decisions:end -->
