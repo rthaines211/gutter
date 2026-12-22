@@ -214,8 +214,13 @@ void main() {
     await tapUntil(700, 1); // page 0 shown and ready
     final firstStepTop = pageRect(1).top;
     await tapAt(tester, 40); // first step of page 1: back curl to page 0
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
-    await tester.pump(const Duration(milliseconds: 100));
+    // Wait for the curl itself, not a fixed 40 ms: under a loaded machine the
+    // snapshot can take longer, and the resize then lands before the curl.
+    for (var i = 0; i < 20 && overlay.evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(overlay, findsOneWidget, reason: 'resize must land mid-curl');
     // Same orientation, new size: cancels the curl, no step rebuild.
     tester.view.physicalSize = const Size(900, 600);
     tester.view.devicePixelRatio = 1;
