@@ -19,12 +19,17 @@ class PageJumpPill extends StatefulWidget {
   /// Field border and Go button fill; matches the scrubber's slider accent.
   final Color accent;
 
+  /// Whether the field is open, shared with the owner: setting it opens or
+  /// closes the field (the Mac's ⌘G and Esc); the pill keeps it current.
+  final ValueNotifier<bool>? editing;
+
   const PageJumpPill({
     super.key,
     required this.currentPage,
     required this.totalPages,
     required this.onJump,
     this.accent = AppTheme.accent,
+    this.editing,
   });
 
   @override
@@ -40,10 +45,20 @@ class _PageJumpPillState extends State<PageJumpPill> {
   void initState() {
     super.initState();
     _focusNode.addListener(_onFocusChange);
+    _editing = widget.editing?.value ?? false;
+    widget.editing?.addListener(_onEditingChange);
+  }
+
+  void _onEditingChange() {
+    final open = widget.editing!.value;
+    if (open && !_editing) _startEditing();
+    if (!open && _editing) _stopEditing();
   }
 
   @override
   void dispose() {
+    widget.editing?.removeListener(_onEditingChange);
+    if (_editing) widget.editing?.value = false;
     _focusNode.removeListener(_onFocusChange);
     _focusNode.dispose();
     _controller.dispose();
@@ -55,12 +70,20 @@ class _PageJumpPillState extends State<PageJumpPill> {
     // without submitting — only Go/submit commits a jump.
     if (!_focusNode.hasFocus && _editing) {
       setState(() => _editing = false);
+      widget.editing?.value = false;
     }
   }
 
   void _startEditing() {
     _controller.clear();
     setState(() => _editing = true);
+    widget.editing?.value = true;
+  }
+
+  void _stopEditing() {
+    _focusNode.unfocus();
+    setState(() => _editing = false);
+    widget.editing?.value = false;
   }
 
   void _submit() {
@@ -68,8 +91,7 @@ class _PageJumpPillState extends State<PageJumpPill> {
     if (n != null) {
       widget.onJump(n.clamp(1, widget.totalPages) - 1);
     }
-    _focusNode.unfocus();
-    setState(() => _editing = false);
+    _stopEditing();
   }
 
   @override

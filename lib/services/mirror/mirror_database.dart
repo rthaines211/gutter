@@ -545,6 +545,21 @@ class MirrorDatabase extends _$MirrorDatabase {
             : Value(jsonEncode(chapters)),
       ));
 
+  /// The progress row for [comicId] as it changes (null while there is none).
+  Stream<ReadingProgress?> watchComicProgress(String comicId) =>
+      (select(progressRows)..where((t) => t.comicId.equals(comicId)))
+          .watchSingleOrNull()
+          // Drift re-emits on any write to the table, other comics too.
+          .distinct((x, y) => x?.currentPage == y?.currentPage)
+          .map((r) => r == null
+              ? null
+              : ReadingProgress(
+                  comicId: r.comicId,
+                  currentPage: r.currentPage,
+                  totalPages: r.totalPages,
+                  updatedAt: DateTime.tryParse(r.updatedAt),
+                ));
+
   /// Local-first "unread": drop the issue's progress row. The next pull
   /// restores it if the server delete never landed.
   Future<void> deleteProgressLocal(String comicId) =>

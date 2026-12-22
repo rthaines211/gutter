@@ -31,6 +31,20 @@ void main() {
     expect(s.imageHeaders, {'X-API-Key': 'k'});
   });
 
+  test('gutter thumbnail url', () {
+    expect(source(SourceType.custom).pageThumbnail('a', 3),
+        'http://h/comics/a/pages/3/thumbnail');
+  });
+
+  test('local and komga fall back to the page url', () {
+    for (final t in [SourceType.komga, SourceType.local, SourceType.opds]) {
+      final s = source(t);
+      expect(s.pageThumbnail('a', 2), s.page('a', 2));
+    }
+    const local = ServerSource.local(id: 'l');
+    expect(local.pageThumbnail('a', 2), local.page('a', 2));
+  });
+
   test('image headers carry auth', () {
     const s = ServerSource(
         id: 's', name: 'S', type: SourceType.komga, baseUrl: 'http://h',

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show Size;
 
 import 'package:image/image.dart' as img;
 
@@ -35,6 +36,8 @@ class FakeComicServer {
   final List<RecordedRequest> requests = [];
   final Map<String, List<PageSpec>> comics = {};
   Map<String, dynamic> settings = {};
+  /// Served at /comics/{id}/manifest.
+  List<Size> manifest = const [];
   /// comicId -> page -> sidecar JSON for GET /comics/{id}/pages/{n}/bubbles.
   final Map<String, Map<int, Map<String, dynamic>>> bubbles = {};
 
@@ -121,6 +124,12 @@ class FakeComicServer {
         await Future<void>.delayed(settingsDelay);
       }
       _json(req, req.method == 'GET' ? settings : <String, dynamic>{});
+    } else if (RegExp(r'^/comics/[^/]+/manifest$').hasMatch(path)) {
+      _json(req, {
+        'pages': [
+          for (final s in manifest) {'width': s.width, 'height': s.height}
+        ]
+      });
     } else if (infoMatch != null) {
       final pages =
           comics[Uri.decodeComponent(infoMatch.group(1)!)] ?? const [];
