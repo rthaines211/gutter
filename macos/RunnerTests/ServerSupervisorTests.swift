@@ -381,6 +381,36 @@ final class ServerSupervisorTests: XCTestCase {
         XCTAssertFalse(d.contains("line 100."), "only the last 200 lines")
     }
 
+    // MARK: menu bar
+
+    func testMenuBarWarnsOnlyWhenComicsCantBeServed() {
+        for p in ["offline", "port", "crash", "other"] { XCTAssertTrue(StatusMenu.warns(p), p) }
+        XCTAssertFalse(StatusMenu.warns(nil))
+    }
+
+    func testMenuBarDimsOnlyWhenStoppedWithoutAProblem() {
+        XCTAssertTrue(StatusMenu.dims(.stopped, problem: nil))
+        XCTAssertFalse(StatusMenu.dims(.stopped, problem: "port"))
+        XCTAssertFalse(StatusMenu.dims(.running, problem: nil))
+    }
+
+    func testMenuBarLabelNamesTheProblem() {
+        XCTAssertEqual(StatusMenu.accessibilityLabel(nil), "LCS: Local Comic Server")
+        XCTAssertEqual(StatusMenu.accessibilityLabel("offline"), "LCS: a comics folder is offline")
+        XCTAssertEqual(StatusMenu.accessibilityLabel("port"), "LCS: the port is in use by another app")
+        XCTAssertEqual(StatusMenu.accessibilityLabel("crash"), "LCS: the server stopped unexpectedly")
+        XCTAssertEqual(StatusMenu.accessibilityLabel("other"), "LCS: the server can't start")
+    }
+
+    func testMenuBarWarningSitsBesideTheMark() throws {
+        let plain = try XCTUnwrap(StatusMenu.icon(warning: false))
+        let warning = try XCTUnwrap(StatusMenu.icon(warning: true))
+        XCTAssertTrue(plain.isTemplate && warning.isTemplate)
+        XCTAssertGreaterThan(warning.size.width, plain.size.width)
+        XCTAssertEqual(warning.size.height, plain.size.height)
+        add(XCTAttachment(image: warning))
+    }
+
     func testQRCodeIsPNG() throws {
         let png = try XCTUnwrap(ServerChannel.qrPNG("http://192.168.1.20:18081"))
         XCTAssertEqual(Array(png.prefix(4)), [0x89, 0x50, 0x4E, 0x47])

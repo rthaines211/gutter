@@ -3,7 +3,7 @@ import AppKit
 /// The menu bar item: server state and controls, there while the window is closed.
 @MainActor
 final class StatusMenu: NSObject {
-    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let supervisor: ServerSupervisor
     private let openApp: () -> Void
 
@@ -15,6 +15,43 @@ final class StatusMenu: NSObject {
         rebuild()
     }
 
+    /// Only when comics can't be served; series to review never warn.
+    static func warns(_ problem: String?) -> Bool { problem != nil }
+
+    /// Dimmed = the user stopped it. A server that failed to run warns instead.
+    static func dims(_ state: ServerSupervisor.State, problem: String?) -> Bool {
+        state == .stopped && !warns(problem)
+    }
+
+    static func accessibilityLabel(_ problem: String?) -> String {
+        switch problem {
+        case nil: return "LCS: Local Comic Server"
+        case "offline": return "LCS: a comics folder is offline"
+        case "port": return "LCS: the port is in use by another app"
+        case "crash": return "LCS: the server stopped unexpectedly"
+        default: return "LCS: the server can't start"
+        }
+    }
+
+    /// LCS's own mark (tools/make_lcs_icons.py), with a warning triangle beside it when
+    /// asked. One template image, so the menu bar tints both.
+    static func icon(warning: Bool) -> NSImage? {
+        guard let mark = NSImage(named: "MenuBarIcon") else { return nil }
+        mark.isTemplate = true
+        guard warning, let sign = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 11, weight: .semibold)) else { return mark }
+        let gap: CGFloat = 3
+        let size = NSSize(width: mark.size.width + gap + sign.size.width, height: mark.size.height)
+        let both = NSImage(size: size, flipped: false) { _ in
+            mark.draw(in: NSRect(origin: .zero, size: mark.size))
+            sign.draw(in: NSRect(x: mark.size.width + gap, y: (size.height - sign.size.height) / 2,
+                                 width: sign.size.width, height: sign.size.height))
+            return true
+        }
+        both.isTemplate = true
+        return both
+    }
+
     private func rebuild() {
         let s = supervisor.status()
         let state = ServerSupervisor.State(rawValue: s["state"] as? String ?? "") ?? .stopped
@@ -22,13 +59,10 @@ final class StatusMenu: NSObject {
         let urls = s["urls"] as? [String] ?? []
         let hasFolders = !(s["folders"] as? [Any] ?? []).isEmpty
 
-        // LCS's own mark (tools/make_lcs_icons.py), a template image so the
-        // menu bar tints it; dimmed while the server is stopped.
-        let image = NSImage(named: "MenuBarIcon")
-        image?.isTemplate = true
-        image?.accessibilityDescription = "LCS: Local Comic Server"
-        item.button?.image = image
-        item.button?.appearsDisabled = state == .stopped
+        let problem = s["problem"] as? String
+        item.button?.image = Self.icon(warning: Self.warns(problem))
+        item.button?.setAccessibilityLabel(Self.accessibilityLabel(problem))
+        item.button?.appearsDisabled = Self.dims(state, problem: problem)
 
         let menu = NSMenu()
         menu.autoenablesItems = false
