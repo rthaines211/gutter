@@ -14,8 +14,21 @@ import '../providers/navigation_provider.dart';
 import '../providers/providers.dart';
 import '../providers/review_provider.dart';
 import '../providers/smart_filter_provider.dart';
-import '../screens/servers_screen.dart';
+import '../services/mac_server.dart';
 import 'spinrack_mark.dart';
+
+/// The state dot's colour, in the sidebar and on the Server page: green while
+/// serving, amber when something needs fixing, grey when stopped.
+Color macServerColor(BuildContext context, MacServerStatus s) {
+  final needsFixing = s.problem != null ||
+      s.folders.any((f) => !f.online) ||
+      (!s.isUp && s.detail.isNotEmpty);
+  return needsFixing
+      ? AppTheme.amber
+      : s.isUp
+          ? AppTheme.green
+          : context.scheme.t3;
+}
 
 /// Whether the desktop sidebar shows. Not persisted.
 class SidebarVisibleNotifier extends Notifier<bool> {
@@ -28,18 +41,15 @@ class SidebarVisibleNotifier extends Notifier<bool> {
 final sidebarVisibleProvider =
     NotifierProvider<SidebarVisibleNotifier, bool>(SidebarVisibleNotifier.new);
 
-/// The Mac window's 232pt sidebar: destinations, collections, smart lists and
-/// the bundled server's status.
+/// The Mac window's 232pt sidebar: the server (with its state), the Inbox,
+/// Series, collections and smart lists.
 class DesktopSidebar extends ConsumerWidget {
   const DesktopSidebar({super.key});
 
   static const _rows = [
-    (dest: NavDestination.read, icon: Icons.home_rounded, label: 'Home'),
+    (dest: NavDestination.server, icon: Icons.dns_rounded, label: 'Server'),
     (dest: NavDestination.review, icon: Icons.inbox_rounded, label: 'Inbox'),
     (dest: NavDestination.library, icon: Icons.auto_stories_rounded, label: 'Series'),
-    (dest: NavDestination.arcs, icon: Icons.account_tree_rounded, label: 'Arcs'),
-    (dest: NavDestination.creators, icon: Icons.people_alt_outlined, label: 'Creators'),
-    (dest: NavDestination.queues, icon: Icons.playlist_play_rounded, label: 'Queues'),
   ];
 
   @override
@@ -59,7 +69,6 @@ class DesktopSidebar extends ConsumerWidget {
         ? ref.watch(smartFilterListProvider).value ?? const []
         : const [];
     final mac = ref.watch(macServerProvider);
-    final seriesCount = ref.watch(libraryProvider).value?.length ?? 0;
 
     void go(NavDestination d) {
       HapticFeedback.selectionClick();
@@ -73,6 +82,7 @@ class DesktopSidebar extends ConsumerWidget {
           active: current == r.dest,
           accent: accent,
           badge: r.dest == NavDestination.review ? reviewCount : 0,
+          status: r.dest == NavDestination.server ? mac : null,
           onTap: () => go(r.dest),
         );
 
@@ -148,47 +158,6 @@ class DesktopSidebar extends ConsumerWidget {
               ],
             ),
           ),
-          if (mac != null)
-            InkWell(
-              onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const ServersScreen())),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                decoration: BoxDecoration(
-                  border: Border(
-                      top: BorderSide(color: context.scheme.hair, width: 0.5)),
-                ),
-                child: Row(children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: switch (mac.state) {
-                        'running' || 'scanning' => AppTheme.green,
-                        'offline' => const Color(0xFFFFB020),
-                        _ => context.scheme.t3,
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('This Mac',
-                            style: TextStyle(
-                                fontSize: 11, fontWeight: FontWeight.w500)),
-                        Text(
-                            '${mac.state.isEmpty ? '' : mac.state[0].toUpperCase() + mac.state.substring(1)} · $seriesCount series',
-                            style: TextStyle(
-                                fontSize: 10, color: context.scheme.t3)),
-                      ],
-                    ),
-                  ),
-                ]),
-              ),
-            ),
         ],
       ),
     );
@@ -208,6 +177,9 @@ class _NavRow extends StatelessWidget {
   final bool active;
   final Color accent;
   final int badge;
+
+  /// The Server row's dot; null shows none.
+  final MacServerStatus? status;
   final VoidCallback onTap;
   const _NavRow({
     required this.icon,
@@ -215,6 +187,7 @@ class _NavRow extends StatelessWidget {
     required this.active,
     required this.accent,
     required this.badge,
+    this.status,
     required this.onTap,
   });
 
@@ -244,6 +217,18 @@ class _NavRow extends StatelessWidget {
                     fontWeight: active ? FontWeight.w600 : FontWeight.w500,
                     color: color)),
           ),
+          if (status case final st?)
+            Semantics(
+              label: st.state,
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: macServerColor(context, st),
+                ),
+              ),
+            ),
           if (badge > 0)
             Text('$badge',
                 style: TextStyle(

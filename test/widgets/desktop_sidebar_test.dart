@@ -23,7 +23,6 @@ import 'package:comic_reader_app/providers/navigation_provider.dart';
 import 'package:comic_reader_app/providers/providers.dart';
 import 'package:comic_reader_app/providers/review_provider.dart';
 import 'package:comic_reader_app/providers/smart_filter_provider.dart';
-import 'package:comic_reader_app/screens/servers_screen.dart';
 import 'package:comic_reader_app/services/mac_server.dart';
 import 'package:comic_reader_app/widgets/desktop_sidebar.dart';
 import 'package:comic_reader_app/widgets/icon_rail.dart';
@@ -63,7 +62,7 @@ final _now = DateTime(2026);
 Widget _host(SharedPreferences prefs,
     {bool custom = true,
     bool online = true,
-    NavDestination nav = NavDestination.read}) {
+    NavDestination nav = NavDestination.server}) {
   return ProviderScope(
     overrides: [
       connectivityProvider.overrideWith(() => _Online(online)),
@@ -126,7 +125,7 @@ void main() {
   Future<void> pump(WidgetTester t,
       {bool custom = true,
       bool online = true,
-      NavDestination nav = NavDestination.read}) async {
+      NavDestination nav = NavDestination.server}) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     await AppLogger.init(logDirFactory: () async => null);
@@ -161,24 +160,27 @@ void main() {
   shellTest('shows sidebar rows', (t) async {
     await pump(t);
     for (final s in [
-      'Home',
+      'Server',
       'Inbox',
       'Series',
-      'Arcs',
-      'Creators',
-      'Queues',
       'Favourites',
       'Unread Marvel',
       '12',
-      'Running · 3 series',
     ]) {
-      expect(find.text(s), findsOneWidget, reason: s);
+      expect(
+          find.descendant(
+              of: find.byType(DesktopSidebar), matching: find.text(s)),
+          findsOneWidget,
+          reason: s);
+    }
+    for (final s in ['Home', 'Arcs', 'Creators', 'Queues', 'This Mac']) {
+      expect(find.text(s), findsNothing, reason: s);
     }
   });
 
   shellTest('komga source hides LCS rows', (t) async {
     await pump(t, custom: false);
-    for (final s in ['Inbox', 'Arcs', 'Creators']) {
+    for (final s in ['Inbox']) {
       expect(find.text(s), findsNothing, reason: s);
     }
     expect(find.text('Series'), findsOneWidget);
@@ -195,37 +197,36 @@ void main() {
     expect(c.read(librarySmartFilterProvider), 'all');
   });
 
-  shellTest('footer opens Servers', (t) async {
+  shellTest('the Server row names its state and is selected at start', (t) async {
+    final h = t.ensureSemantics();
     await pump(t);
-    await t.tap(find.text('This Mac'));
-    await t.pump();
-    await t.pump(const Duration(seconds: 1));
-    expect(find.byType(ServersScreen), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'Server\s+running')), findsOneWidget);
+    h.dispose();
   });
 
   shellTest('resizing keeps destination', (t) async {
-    await pump(t, nav: NavDestination.arcs);
+    await pump(t, nav: NavDestination.library);
     expect(find.byType(DesktopSidebar), findsOneWidget);
     t.view.physicalSize = const Size(800, 800);
     await t.pump();
     expect(find.byType(IconRail), findsOneWidget);
     expect(find.byType(DesktopSidebar), findsNothing);
     final c = ProviderScope.containerOf(t.element(find.byType(IconRail)));
-    expect(c.read(navigationProvider), NavDestination.arcs);
+    expect(c.read(navigationProvider), NavDestination.library);
     t.view.physicalSize = const Size(1280, 800);
     await t.pump();
     expect(find.byType(DesktopSidebar), findsOneWidget);
-    expect(c.read(navigationProvider), NavDestination.arcs);
+    expect(c.read(navigationProvider), NavDestination.library);
   });
 
   shellTest('toggle hides the sidebar and keeps the destination', (t) async {
-    await pump(t, nav: NavDestination.arcs);
+    await pump(t, nav: NavDestination.library);
     final c = ProviderScope.containerOf(t.element(find.byType(DesktopSidebar)));
     expect(c.read(sidebarVisibleProvider), isTrue);
     c.read(sidebarVisibleProvider.notifier).toggle();
     await t.pump();
     expect(find.byType(DesktopSidebar), findsNothing);
-    expect(c.read(navigationProvider), NavDestination.arcs);
+    expect(c.read(navigationProvider), NavDestination.library);
   });
 
   shellTest('screens keep their state across a resize with the sidebar hidden',
@@ -249,7 +250,7 @@ void main() {
 
   shellTest('offline hides the online-only rows', (t) async {
     await pump(t, online: false);
-    for (final s in ['Inbox', 'Creators']) {
+    for (final s in ['Inbox']) {
       expect(find.text(s), findsNothing, reason: s);
     }
     expect(find.text('Series'), findsOneWidget);

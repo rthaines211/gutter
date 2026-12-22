@@ -46,21 +46,22 @@ void main() {
     expect(await _isDesktopAt(tester, 800), isFalse);
   });
 
-  test('store Mac build with a custom source shows review, arcs, creators', () {
+  test('store Mac build with a custom source shows Inbox', () {
     isStore = true;
     isMac = true;
-    expect(_hidden(custom: true), isEmpty);
+    expect(_hidden(custom: true), macHiddenDestinations);
   });
 
-  test('store Mac build with Komga hides them', () {
+  test('store Mac build with Komga hides it', () {
     isStore = true;
     isMac = true;
-    expect(_hidden(custom: false), storeHiddenDestinations);
+    expect(_hidden(custom: false), contains(NavDestination.review));
   });
 
   test('store iPad build unchanged', () {
     isStore = true;
     isMac = false;
-    expect(_hidden(custom: true), storeHiddenDestinations);
+    expect(_hidden(custom: true),
+        {...storeHiddenDestinations, NavDestination.server});
   });
 }

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../config/platform.dart';
 import 'providers.dart';
 
 /// Represents which screen is showing in the app shell.
@@ -13,8 +14,13 @@ enum NavDestination {
   stats,      // (phone: under More; iPad: sidebar row)
   settings,   // (phone: under More; iPad: sidebar gear)
   review,     // appended after settings so existing indices don't shift (phone: tab 3)
-  creators,   // appended last so existing indices don't shift (phone: tab 2)
+  creators,   // appended after review so existing indices don't shift (phone: tab 2)
+  server,     // appended last; Mac only: the server this app runs
 }
+
+/// Where the app opens, and where a hidden destination lands.
+NavDestination get homeDestination =>
+    isMac ? NavDestination.server : NavDestination.read;
 
 /// Personal-only destinations: hidden in the store app (backend-only Creators,
 /// the match Review deck, Arcs synced from Mylar).
@@ -24,10 +30,25 @@ const storeHiddenDestinations = {
   NavDestination.arcs,
 };
 
+/// LCS is server-first (docs/adr/0001): the Mac window has only Server, Inbox
+/// and Series. Its Settings opens from the menu bar.
+const macHiddenDestinations = {
+  NavDestination.read,
+  NavDestination.downloads,
+  NavDestination.queues,
+  NavDestination.arcs,
+  NavDestination.stats,
+  NavDestination.settings,
+  NavDestination.creators,
+};
+
 /// Destinations hidden right now: the personal-only ones, in the store app or
-/// on a source that isn't a Gutter server ([libraryFeaturesProvider]).
-final hiddenDestinationsProvider = Provider<Set<NavDestination>>((ref) =>
-    ref.watch(libraryFeaturesProvider) ? const {} : storeHiddenDestinations);
+/// on a source that isn't a Gutter server ([libraryFeaturesProvider]), and
+/// the ones this platform doesn't have.
+final hiddenDestinationsProvider = Provider<Set<NavDestination>>((ref) => {
+      if (isMac) ...macHiddenDestinations else NavDestination.server,
+      if (!ref.watch(libraryFeaturesProvider)) ...storeHiddenDestinations,
+    });
 
 /// Destinations that need the server; hidden while offline.
 const onlineOnlyDestinations = {
@@ -38,13 +59,13 @@ const onlineOnlyDestinations = {
 
 class NavigationNotifier extends Notifier<NavDestination> {
   @override
-  NavDestination build() => NavDestination.read;
+  NavDestination build() => homeDestination;
 
   /// Every navigation goes through here (rail, tabs, scan banner, push taps),
   /// so this is the one guard: a hidden destination (store app, or not a
-  /// Gutter server) lands on Read instead of an empty screen.
+  /// Gutter server) lands on [homeDestination] instead of an empty screen.
   void go(NavDestination dest) => state =
-      ref.read(hiddenDestinationsProvider).contains(dest) ? NavDestination.read : dest;
+      ref.read(hiddenDestinationsProvider).contains(dest) ? homeDestination : dest;
 
   /// Map NavDestination to the phone tab bar index (0-4).
   int get tabIndex {
