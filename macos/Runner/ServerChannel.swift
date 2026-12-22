@@ -78,6 +78,7 @@ final class ServerChannel {
             result(ReadingServer.standard.remove()
                 ? nil
                 : FlutterError(code: "keychain", message: "could not remove the reading server", details: nil))
+        case "connectClaude": connectClaude(result)
         case "closeWindow": NSApp.mainWindow?.performClose(nil); result(nil)
         case "openUrl":
             if let s = args["url"] as? String, let u = URL(string: s), u.scheme == "https" {
@@ -85,6 +86,26 @@ final class ServerChannel {
             }
             result(nil)
         default: result(FlutterMethodNotImplemented)
+        }
+    }
+
+    /// Writes the extension file and has Claude open it (its install window). The answer
+    /// comes from the open's completion. A FlutterError carries the reason.
+    private func connectClaude(_ result: @escaping FlutterResult) {
+        func fail(_ code: String, _ message: String) { result(FlutterError(code: code, message: message, details: nil)) }
+        guard ClaudeExtension.claudeApp != nil else { return fail("noClaude", "Claude isn't installed.") }
+        let app = Bundle.main.bundleURL
+        guard !ClaudeExtension.mustMove(app) else { return fail("moveLCS", "Move LCS to your Applications folder first.") }
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        do {
+            let file = try ClaudeExtension.write(app: app, version: version, to: ReadingServer.standard.dir)
+            try ClaudeExtension.open(file) { error in
+                if let error { fail("extension", error.localizedDescription) } else { result(nil) }
+            }
+        } catch ClaudeExtension.Failure.noClaude {
+            fail("noClaude", "Claude isn't installed.")
+        } catch {
+            fail("extension", "Couldn't make the Claude extension file.")
         }
     }
 
