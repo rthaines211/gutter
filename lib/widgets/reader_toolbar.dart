@@ -11,6 +11,7 @@ import '../providers/reading_pace_provider.dart';
 import '../config/scheme.dart';
 import '../services/sleep_timer.dart';
 import 'claude_panel.dart';
+import 'icon_swap.dart';
 import 'liquid_glass.dart';
 import 'reader_more_menu.dart' show MoreItem;
 
@@ -94,7 +95,7 @@ class ReaderTopBar extends ConsumerWidget {
       // Empty at 0 pages.
       formatMinutesLeft(pagesLeft, secondsPerPage: secondsPerPage),
     ].where((p) => p.isNotEmpty);
-    return parts.join(' · ').toUpperCase();
+    return parts.join(' · ');
   }
 
   @override
@@ -134,7 +135,7 @@ class ReaderTopBar extends ConsumerWidget {
             style: context.monoCaption.copyWith(
               fontSize: 11,
               fontWeight: FontWeight.w500,
-              letterSpacing: 0.66,
+              letterSpacing: 0.2,
               color: scheme.t2,
             ),
             maxLines: 1,
@@ -191,7 +192,6 @@ class ReaderTopBar extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w600,
-                    letterSpacing: -0.34,
                     color: isSettingsOpen ? Scheme.onAccent(accent) : scheme.tx,
                   ),
                 ),
@@ -383,7 +383,12 @@ class _ActionButton extends StatelessWidget {
             color: fill ?? Colors.transparent,
             shape: BoxShape.circle,
           ),
-          child: Icon(icon, size: 22, color: iconColor ?? context.scheme.tx),
+          child: IconSwap(
+            child: Icon(icon,
+                key: ValueKey(icon),
+                size: 22,
+                color: iconColor ?? context.scheme.tx),
+          ),
         ),
       ),
     );

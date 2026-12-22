@@ -8,16 +8,8 @@ import '../providers/navigation_provider.dart';
 import '../providers/review_provider.dart';
 import 'spinrack_mark.dart';
 
-/// 76pt-wide iPad navigation rail — the tablet shell's default navigation.
-///
-/// It replaced the 236pt `SidebarV2`, which still exists in
-/// `lib/widgets/sidebar_v2.dart` as a supported-but-unreachable nav mode:
-/// the design specifies three (rail / sidebar / bottom tabs) and there is no
-/// picker yet. To switch back, import it in `app_shell.dart` and swap the
-/// `IconRail(...)` call in `_buildTablet`.
-/// nav surface — see `app_shell.dart`. `SidebarV2` stays in the tree as a
-/// supported (currently unpicked) nav mode; this is a sibling, not a
-/// deletion of it.
+/// 76pt-wide iPad navigation rail — the tablet shell's navigation (the Mac
+/// window uses `DesktopSidebar` once it is wide enough).
 class IconRail extends ConsumerWidget {
   final Color accent;
 
@@ -145,7 +137,7 @@ class _RailTile extends StatelessWidget {
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 9.5,
+                  fontSize: 10,
                   fontWeight: active ? FontWeight.w600 : FontWeight.w500,
                   color: color,
                 ),

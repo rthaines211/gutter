@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config/platform.dart';
+
 /// The Shortcut the sleep timer runs when it fires. iOS gives apps no way
 /// to turn on Focus / Do Not Disturb; a user-built Shortcut can.
 const kSleepShortcutName = 'Comic Sleep';
@@ -33,6 +35,7 @@ const _openUrl = MethodChannel('app.comic_reader/open_url');
 
 /// Opens the Shortcut's Add page in the Shortcuts app.
 Future<void> addSleepShortcut() async {
+  if (isMac) return; // the open_url channel is iOS only
   try {
     await _openUrl.invokeMethod('open', kSleepShortcutLink);
   } catch (_) {}
@@ -42,6 +45,7 @@ Future<void> addSleepShortcut() async {
 /// the app has no URL scheme for an x-success return, and at bedtime that
 /// does not matter.
 Future<void> runSleepShortcut() async {
+  if (isMac) return;
   try {
     await _openUrl.invokeMethod('open',
         'shortcuts://run-shortcut?name=${Uri.encodeComponent(kSleepShortcutName)}');

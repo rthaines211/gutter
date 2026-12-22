@@ -187,4 +187,13 @@ void main() {
       expect(ReaderSettings.fromJson({'volume_keys': true}).volumeKeys, isTrue);
     });
   });
+
+  test('pageSound defaults to true and round-trips', () {
+    expect(const ReaderSettings().pageSound, isTrue);
+    final s = ReaderSettings.fromJson({'page_animation': 'curl', 'page_sound': false});
+    expect(s.pageAnimation, 'curl');
+    expect(s.pageSound, isFalse);
+    expect(s.toJson()['page_sound'], false);
+    expect(ReaderSettings.fromJson({}).pageSound, isTrue);
+  });
 }

@@ -88,6 +88,57 @@ bool takeZoomTrialOffer(SharedPreferences prefs) {
   return true;
 }
 
+/// Page curl without Pro works in this many issues.
+const curlTrialIssues = 1;
+const curlTrialKey = 'curl_trial_comics';
+
+List<String> _curlTrialComics(SharedPreferences prefs) =>
+    prefs.getStringList(curlTrialKey) ?? const [];
+
+/// True if [comicId] is one of the free curl issues. Claims nothing.
+bool inCurlTrial(SharedPreferences prefs, String comicId) =>
+    _curlTrialComics(prefs).contains(comicId);
+
+/// Page curl without Pro: true for a free issue, and claims one if there is room.
+bool curlTrialCovers(SharedPreferences prefs, String comicId) {
+  final trial = _curlTrialComics(prefs);
+  if (trial.contains(comicId)) return true;
+  if (trial.length >= curlTrialIssues) return false;
+  prefs.setStringList(curlTrialKey, [...trial, comicId]);
+  return true;
+}
+
+bool isLastCurlTrialIssue(SharedPreferences prefs, String comicId) {
+  final trial = _curlTrialComics(prefs);
+  return trial.length >= curlTrialIssues && trial.last == comicId;
+}
+
+const curlTrialNote = 'Page curl is free for this issue. It is part of Pro.';
+const curlTrialOver = 'Page curl was free for one issue. It is part of Pro.';
+const curlTrialLast =
+    'That was your free issue of page curl. Pro keeps it in every comic.';
+
+/// True once: the first time the curl trial ends.
+bool takeCurlTrialOffer(SharedPreferences prefs) {
+  const key = 'curl_trial_offer_shown';
+  if (prefs.getBool(key) ?? false) return false;
+  prefs.setBool(key, true);
+  return true;
+}
+
+/// The trial offer for leaving finished issue [comicId], or null. One per
+/// exit: the zoom offer first, then curl; the one not shown waits.
+String? trialExitOffer(SharedPreferences prefs, String comicId,
+    {required bool zoomOn, required bool curlOn}) {
+  if (zoomOn && isLastZoomTrialIssue(prefs, comicId) && takeZoomTrialOffer(prefs)) {
+    return zoomTrialLast;
+  }
+  if (curlOn && isLastCurlTrialIssue(prefs, comicId) && takeCurlTrialOffer(prefs)) {
+    return curlTrialLast;
+  }
+  return null;
+}
+
 /// How many server downloads work without Pro.
 const freeDownloads = 3;
 
@@ -133,7 +184,8 @@ final proStoreProvider = Provider<ProStore>((ref) => InAppPurchaseProStore());
 class ProNotifier extends Notifier<bool> {
   @override
   bool build() {
-    if (!isStore) return true;
+    // The Mac app has no IAP: it is always Pro.
+    if (!isStore || isMac) return true;
     final store = ref.read(proStoreProvider);
     final sub = store.purchases.listen(_onPurchases);
     ref.onDispose(sub.cancel);
@@ -154,8 +206,11 @@ class ProNotifier extends Notifier<bool> {
         await ref.read(sharedPrefsProvider).setBool(_unlockedKey, true);
       }
       // StoreKit re-delivers every uncompleted transaction on launch; on
-      // Play, completing acknowledges.
-      if (p.pendingCompletePurchase) await store.complete(p);
+      // Play, completing acknowledges. Play can't acknowledge a pending
+      // (cash, slow card) purchase: it comes again as purchased.
+      if (p.pendingCompletePurchase && p.status != PurchaseStatus.pending) {
+        await store.complete(p);
+      }
     }
   }
 

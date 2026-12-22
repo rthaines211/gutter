@@ -61,7 +61,7 @@ class CaptionBox extends StatelessWidget {
                   style: TextStyle(
                     color: fg,
                     fontSize: 10,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],

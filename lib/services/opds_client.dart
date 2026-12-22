@@ -11,12 +11,27 @@ import '../models/series.dart';
 import '../models/sync_response.dart';
 import 'api_client.dart';
 import 'app_logger.dart';
+import 'download_manager.dart' show wholeFileMarker;
 import 'komga_client.dart' show LocalReaderData;
+import 'local_import.dart' show compareNatural, parseComicFileName;
 import 'local_session_store.dart';
 
 const _atomNs = 'http://www.w3.org/2005/Atom';
 const _pseNs = 'http://vaemendis.net/opds-pse/ns';
 const _pseStream = 'http://vaemendis.net/opds-pse/stream';
+const _acquisition = 'http://opds-spec.org/acquisition';
+
+/// Comic files SpinRack can open from a download link: CBZ only (the app
+/// unpacks zips; CBR, CB7, PDF and EPUB need decoders it doesn't have).
+const _cbzTypes = {'application/vnd.comicbook+zip', 'application/x-cbz'};
+const _otherComicTypes = {
+  'application/vnd.comicbook-rar',
+  'application/x-cbr',
+  'application/x-cb7',
+  'application/x-cbt',
+  'application/pdf',
+  'application/epub+zip',
+};
 
 /// One `<link>` of an OPDS feed or entry. [count] is OPDS-PSE's `pse:count`
 /// (any prefix: Kavita writes `p5:count`).
@@ -25,7 +40,35 @@ class OpdsLink {
   final String href;
   final String type;
   final int? count;
-  const OpdsLink(this.rel, this.href, this.type, this.count);
+
+  /// The link's `title`: the format name on Calibre-Web and BookOrbit
+  /// ("CBZ"), the series name and number on BookOrbit's series link.
+  final String title;
+  const OpdsLink(this.rel, this.href, this.type, this.count, [this.title = '']);
+
+  String get _ext {
+    final path = href.split('?').first.split('#').first.toLowerCase();
+    final dot = path.lastIndexOf('.');
+    return dot < 0 || dot < path.lastIndexOf('/') ? '' : path.substring(dot + 1);
+  }
+
+  /// A download link to a CBZ: by type, or (for servers that send a generic
+  /// type) by the file's extension or the link's format title.
+  bool get isCbz {
+    final t = type.split(';').first.trim().toLowerCase();
+    if (_cbzTypes.contains(t)) return true;
+    if (t.isNotEmpty && t != 'application/zip' && t != 'application/octet-stream') {
+      return false;
+    }
+    return _ext == 'cbz' || title.trim().toLowerCase() == 'cbz';
+  }
+
+  /// A comic or book file SpinRack can't open (CBR, CB7, PDF, EPUB).
+  bool get isOtherBookFile {
+    final t = type.split(';').first.trim().toLowerCase();
+    return _otherComicTypes.contains(t) ||
+        const {'cbr', 'cb7', 'cbt', 'pdf', 'epub'}.contains(_ext);
+  }
 }
 
 class OpdsEntry {
@@ -35,7 +78,11 @@ class OpdsEntry {
   /// `<updated>` as written.
   final String? updated;
   final List<OpdsLink> links;
-  const OpdsEntry(this.id, this.title, this.updated, this.links);
+
+  /// `<content>`'s text (Calibre-Web writes the series there).
+  final String content;
+  const OpdsEntry(this.id, this.title, this.updated, this.links,
+      [this.content = '']);
 
   String? _href(String rel) =>
       links.where((l) => l.rel == rel).firstOrNull?.href;
@@ -44,8 +91,36 @@ class OpdsEntry {
   OpdsLink? get stream => links.where((l) => l.rel == _pseStream).firstOrNull;
   String? get thumbnail => _href('http://opds-spec.org/image/thumbnail');
   String? get image => _href('http://opds-spec.org/image');
-  bool get downloadable =>
-      links.any((l) => l.rel.startsWith('http://opds-spec.org/acquisition'));
+  bool get downloadable => links.any((l) => l.rel.startsWith(_acquisition));
+
+  /// The download link of the book's CBZ, if it has one (Calibre-Web,
+  /// BookOrbit, COPS: catalogs that serve whole files, not pages).
+  OpdsLink? get cbz => links
+      .where((l) => l.rel.startsWith(_acquisition) && l.isCbz)
+      .firstOrNull;
+
+  /// The series this book belongs to, by what the server says: BookOrbit's
+  /// `sort/series` link ("Saga #3"), or Calibre-Web's "SERIES: Saga [3.00]"
+  /// in the content. Null when it says nothing.
+  ({String name, String? number})? get seriesHint {
+    final link = links
+        .where((l) => l.rel == 'http://opds-spec.org/sort/series')
+        .firstOrNull;
+    if (link != null && link.title.trim().isNotEmpty) {
+      final m = RegExp(r'^(.*?)\s+#\s*(\S+)$').firstMatch(link.title.trim());
+      return m == null
+          ? (name: link.title.trim(), number: null)
+          : (name: m[1]!, number: m[2]);
+    }
+    final m = RegExp(r'SERIES:\s*(.+?)\s*\[\s*(\d+(?:\.\d+)?)\s*\]')
+        .firstMatch(content);
+    if (m == null) return null;
+    // Calibre writes 3.00 and 2.50: drop the zeros.
+    final n = m[2]!.contains('.')
+        ? m[2]!.replaceFirst(RegExp(r'\.?0+$'), '')
+        : m[2]!;
+    return (name: m[1]!.trim(), number: n.isEmpty ? '0' : n);
+  }
 
   /// The catalog feed this entry opens, for navigation entries.
   String? get navigation => links
@@ -88,6 +163,7 @@ List<OpdsLink> _links(XmlElement parent) => [
             href,
             l.getAttribute('type') ?? '',
             int.tryParse(l.getAttribute('count', namespace: _pseNs) ?? ''),
+            l.getAttribute('title') ?? '',
           ),
     ];
 
@@ -113,6 +189,7 @@ OpdsFeed parseOpdsFeed(String xml) {
           (_text(e, 'title') ?? '').replaceFirst(_readGlyph, ''),
           _text(e, 'updated'),
           _links(e),
+          _text(e, 'content') ?? '',
         ),
     ],
     _links(feed),
@@ -167,9 +244,36 @@ String opdsPageUrl(String baseUrl, String catalogPath, String comicId, int page)
       .replaceAll('{maxWidth}', '2048');
 }
 
+// A comic the catalog only offers as a whole file (no page streaming):
+// base64url of "file|<download path>", relative to the catalog like a
+// stream template. The page count is known once the file is on the device.
+
+const _filePrefix = 'file|';
+
+/// The app's id for a comic downloaded whole from [downloadPath].
+String opdsFileComicId(String downloadPath, String catalogPath) =>
+    _b64('$_filePrefix${_rel(downloadPath, catalogPath)}');
+
+String? _filePath(String id, String catalogPath) {
+  try {
+    final s = _unb64(id);
+    return s.startsWith(_filePrefix)
+        ? _abs(s.substring(_filePrefix.length), catalogPath)
+        : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Whether [comicId] is an OPDS comic that is read by downloading its file.
+bool isOpdsFileComic(String comicId) => _filePath(comicId, '') != null;
+
 /// Where [DownloadManager] fetches an OPDS comic: the page template, then
-/// `#` and the page count.
+/// `#` and the page count; or, for a download-only comic, the file's URL
+/// and [wholeFileMarker].
 String opdsDownloadUrl(String baseUrl, String catalogPath, String comicId) {
+  final file = _filePath(comicId, catalogPath);
+  if (file != null) return '$baseUrl$file$wholeFileMarker';
   final c = _comic(comicId, catalogPath);
   return c == null ? '' : '$baseUrl${c.path}#${c.count}';
 }
@@ -177,6 +281,10 @@ String opdsDownloadUrl(String baseUrl, String catalogPath, String comicId) {
 /// A series id: the series feed's path, relative to the catalog.
 String opdsFeedId(String path, String catalogPath) =>
     _b64(_rel(path, catalogPath));
+
+/// The id of a series of download-only books, named by the books
+/// themselves: `~` and the name, which no feed path starts with.
+String opdsNamedSeriesId(String name) => _b64('~${name.toLowerCase()}');
 
 class _Visit {
   final String path;
@@ -233,7 +341,11 @@ class OpdsClient extends ApiClient with LocalReaderData {
   /// Unread"), which would take the books from their series.
   static final _views = RegExp(
       'deck|keep|latest|recent|want|reading-?list|readlist|collection|all-?books|'
-      'publisher|search|favou?rite|history|unread',
+      'publisher|search|favou?rite|history|unread|'
+      // Calibre-Web and BookOrbit: random picks, popularity, and lists by
+      // author, tag, language, rating, format or shelf.
+      'random|surprise|discover|\\bhot\\b|\\brated\\b|ratings|author|categor|language|'
+      'formats|shelf|shelves|smart-?scope|readbooks',
       caseSensitive: false);
 
   Future<OpdsFeed> _feed(String path) async =>
@@ -267,6 +379,9 @@ class OpdsClient extends ApiClient with LocalReaderData {
     final seenFeeds = {start};
     final seenBooks = <String>{};
     final series = <String, _Series>{};
+    // Download-only books, by the series they name (not the feed they're
+    // in: such catalogs list each book under All Books, authors, series…).
+    final named = <String, _Series>{};
     var read = 0, unstreamable = 0;
     while (queue.isNotEmpty && read < maxFeeds) {
       final batch = queue.take(min(6, maxFeeds - read)).toList();
@@ -304,7 +419,37 @@ class OpdsClient extends ApiClient with LocalReaderData {
           }
           final count = stream?.count ?? 0;
           if (stream == null || count <= 0) {
-            if (e.downloadable) unstreamable++;
+            final cbz = stream == null ? e.cbz : null;
+            final file = cbz == null ? null : _local(cbz.href, v.path);
+            if (file == null) {
+              if (e.downloadable) unstreamable++;
+              continue;
+            }
+            final id = opdsFileComicId(file, catalogPath);
+            if (!seenBooks.add(id)) continue;
+            final hint = e.seriesHint;
+            final parsed = parseComicFileName(e.title);
+            final name = hint?.name ?? parsed.series;
+            final key = name.toLowerCase();
+            final thumb = _local(e.thumbnail ?? e.image, v.path);
+            final fs = named.putIfAbsent(
+                key, () => _Series('~$key', name, null));
+            fs.image ??= _local(e.image, v.path) ?? thumb;
+            fs.issues.add({
+              'id': id,
+              'name': e.title,
+              'number': hint?.number ??
+                  RegExp(r'#\s*(\d[\w.]*)').firstMatch(e.title)?[1] ??
+                  parsed.number,
+              'cover_url': thumb ?? '',
+              // No total_pages: the count is known once the file is here.
+            });
+            final at = e.updated == feed.updated
+                ? null
+                : DateTime.tryParse(e.updated ?? '');
+            if (at != null && (fs.stamp == null || at.isAfter(fs.stamp!))) {
+              fs.stamp = at;
+            }
             continue;
           }
           // Kavita repeats the book in progress at the top of its series.
@@ -341,20 +486,45 @@ class OpdsClient extends ApiClient with LocalReaderData {
         level: LogLevel.warn,
         message: 'OPDS crawl incomplete',
         context: {
-          // Books with only a download link: Gutter reads OPDS through page
-          // streaming (OPDS-PSE), so these are left out.
-          'withoutPageStreaming': unstreamable,
+          // Books with neither page streaming (OPDS-PSE) nor a CBZ to
+          // download (CBR, PDF, EPUB…): left out.
+          'unreadableBooks': unstreamable,
           if (queue.isNotEmpty) 'feedsNotRead': queue.length,
         },
       );
     }
-    return (series: series.values.toList(), complete: queue.isEmpty);
+    // A catalog lists download-only books in whatever order it sorts them
+    // (newest first, by title): issue order is by number, then name.
+    for (final fs in named.values) {
+      fs.issues.sort((a, b) {
+        final x = a['number'] as String?, y = b['number'] as String?;
+        final byNumber = x == null || y == null
+            ? (x == null ? (y == null ? 0 : 1) : -1)
+            : compareNatural(x, y);
+        return byNumber != 0
+            ? byNumber
+            : compareNatural(a['name'] as String, b['name'] as String);
+      });
+    }
+    final all = [...series.values, ...named.values];
+    if (start == catalogPath) {
+      _lastNamed = {
+        for (final fs in named.values) opdsNamedSeriesId(fs.name): fs
+      };
+    }
+    return (series: all, complete: queue.isEmpty);
   }
+
+  /// Download-only series from the last full crawl, by id: a named series
+  /// has no feed of its own to re-read.
+  Map<String, _Series> _lastNamed = const {};
 
   Map<String, dynamic> _toSync(_Series s) {
     final stamp = s.stamp?.toUtc().toIso8601String();
     return {
-      'id': opdsFeedId(s.path, catalogPath),
+      'id': s.path.startsWith('~')
+          ? opdsNamedSeriesId(s.name)
+          : opdsFeedId(s.path, catalogPath),
       'name': s.name,
       'updated_at': stamp,
       'created_at': stamp,
@@ -398,6 +568,14 @@ class OpdsClient extends ApiClient with LocalReaderData {
     } catch (_) {
       throw ApiException(404, 'No such series');
     }
+    if (_unb64(seriesId).startsWith('~')) {
+      // ponytail: a named series is only known from a whole-catalog crawl;
+      // re-crawl only when this client hasn't done one yet.
+      if (!_lastNamed.containsKey(seriesId)) await _crawl(catalogPath);
+      final s = _lastNamed[seriesId];
+      if (s == null) throw ApiException(404, 'No such series');
+      return _toSync(s);
+    }
     final found = (await _crawl(path)).series.where((s) => s.path == path);
     if (found.isEmpty) throw ApiException(404, 'No such series');
     return _toSync(found.first);
@@ -407,9 +585,12 @@ class OpdsClient extends ApiClient with LocalReaderData {
   Future<SeriesDetail> fetchSeriesDetail(String seriesId) async =>
       SeriesDetail.fromJson(await fetchSeriesRaw(seriesId));
 
-  /// The page count is in the id; the name comes from the mirror.
+  /// The page count is in the id; the name comes from the mirror. A
+  /// download-only comic has no count until its file is on the device: 404,
+  /// so the reader counts the pages on disk.
   @override
   Future<ComicInfo> getComicInfo(String comicId) async {
+    if (isOpdsFileComic(comicId)) throw ApiException(404, 'Read from the file');
     final c = _comic(comicId, catalogPath);
     if (c == null) throw ApiException(404, 'No such comic');
     return ComicInfo(title: '', pageCount: c.count);

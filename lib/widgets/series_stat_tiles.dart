@@ -96,13 +96,13 @@ class NextUpCard extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    _inProgress ? 'CONTINUE' : 'UP NEXT',
+                    _inProgress ? 'Continue' : 'Up next',
                     style: context.monoCaption.copyWith(color: accent, fontSize: 11),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     issue.displayName,
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: context.scheme.tx),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: context.scheme.tx),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -124,7 +124,7 @@ class NextUpCard extends ConsumerWidget {
               child: Center(
                 child: Text(
                   _inProgress ? 'Resume' : 'Read',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ink),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ink),
                 ),
               ),
             ),
@@ -181,11 +181,11 @@ class SeriesStatTiles extends ConsumerWidget {
     final unfinished = detail.readCount < detail.issueCount;
     return Row(
       children: [
-        Expanded(child: _Tile(label: 'ISSUES', value: '${detail.readCount}/${detail.issueCount}')),
+        Expanded(child: _Tile(label: 'Issues', value: '${detail.readCount}/${detail.issueCount}')),
         const SizedBox(width: 10),
         // `formatReadingTime` returns empty at zero precisely to avoid
         // "0 min"; a finished series reads "Done", not a zero countdown.
-        Expanded(child: _Tile(label: 'TO FINISH', value: toFinish.isNotEmpty ? toFinish : unfinished ? '—' : 'Done')),
+        Expanded(child: _Tile(label: 'To finish', value: toFinish.isNotEmpty ? toFinish : unfinished ? '—' : 'Done')),
       ],
     );
   }
@@ -214,7 +214,7 @@ class _Tile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             value,
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: context.scheme.tx),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: context.scheme.tx),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

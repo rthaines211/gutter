@@ -104,9 +104,9 @@ final reviewQueueProvider =
       retry: (_, _) => null,
     );
 
-/// 0 without fetching where Review is hidden (store app, not a Gutter server).
+/// 0 without fetching where Review is hidden (no [libraryFeaturesProvider]).
 final reviewCountProvider = Provider<int>(
-  (ref) => !ref.watch(gutterFeaturesProvider)
+  (ref) => !ref.watch(libraryFeaturesProvider)
       ? 0
       : ref.watch(reviewQueueProvider).value?.items.length ?? 0,
 );

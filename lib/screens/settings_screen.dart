@@ -109,29 +109,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       backgroundColor: context.scheme.bg,
       body: Stack(
         children: [
-          // Ambient accent gradient
-          Positioned(
-            top: 0, left: 0, right: 0, height: 200,
-            child: IgnorePointer(
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(0, -1),
-                    radius: 1.2,
-                    colors: [accent.withValues(alpha: 0.15), Colors.transparent],
-                  ),
-                ),
-              ),
-            ),
-          ),
           SafeArea(
             bottom: false,
             child: ListView(
               padding: const EdgeInsets.only(bottom: 120),
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 4, 20, 20),
-                  child: Text('Settings', style: AppTheme.titleLarge),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                  child: Row(
+                    children: [
+                      // Pushed from More on phone; a rail tab on iPad has
+                      // nothing to go back to.
+                      if (Navigator.canPop(context))
+                        IconButton(
+                          tooltip: 'Back',
+                          onPressed: () => Navigator.pop(context),
+                          padding: EdgeInsets.zero,
+                          alignment: Alignment.centerLeft,
+                          constraints: const BoxConstraints(
+                              minWidth: 44, minHeight: 44),
+                          icon: Icon(Icons.arrow_back_ios_rounded,
+                              size: 20, color: context.scheme.t2),
+                        ),
+                      const Expanded(
+                        child: Text('Settings', style: AppTheme.titleLarge),
+                      ),
+                    ],
+                  ),
                 ),
 
                 // Appearance
@@ -384,7 +388,7 @@ class _Section extends StatelessWidget {
                   child: Icon(icon, size: 11, color: iconColor),
                 ),
                 const SizedBox(width: 8),
-                Text(title.toUpperCase(), style: context.sectionHeader.copyWith(
+                Text(title, style: context.sectionHeader.copyWith(
                   color: context.scheme.t3)),
               ],
             ),
@@ -432,12 +436,12 @@ class _NavRow extends StatelessWidget {
         child: Row(
           children: [
             Expanded(child: Text(label, style: const TextStyle(
-              fontSize: 14.5, fontWeight: FontWeight.w500, letterSpacing: -0.1))),
+              fontSize: 15, fontWeight: FontWeight.w500))),
             if (value != null)
               // Tight so the right-aligned value hugs the chevron instead of
               // sitting at the start of its half of the row.
               Flexible(fit: FlexFit.tight, child: Text(value!, style: TextStyle(
-                fontSize: 13.5, color: context.scheme.t3),
+                fontSize: 14, color: context.scheme.t3),
                 maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right)),
             const SizedBox(width: 4),
             Icon(Icons.chevron_right, size: 12, color: context.scheme.t4),
@@ -467,7 +471,7 @@ class _ToggleRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(label, style: const TextStyle(
-                  fontSize: 14.5, fontWeight: FontWeight.w500, letterSpacing: -0.1)),
+                  fontSize: 15, fontWeight: FontWeight.w500)),
                 if (sub != null)
                   Text(sub!, style: TextStyle(
                     fontSize: 12, color: context.scheme.t3, height: 1.4)),
@@ -495,12 +499,11 @@ class _StatusRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(label, style: const TextStyle(
-            fontSize: 14.5, fontWeight: FontWeight.w500, letterSpacing: -0.1))),
+            fontSize: 15, fontWeight: FontWeight.w500))),
           Container(
             width: 6, height: 6,
             decoration: BoxDecoration(
               color: color, shape: BoxShape.circle,
-              boxShadow: [BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 6)],
             ),
           ),
           const SizedBox(width: 6),
@@ -528,7 +531,7 @@ class _ActionRow extends StatelessWidget {
         child: Row(
           children: [
             Expanded(child: Text(label, style: TextStyle(
-              fontSize: 14.5, fontWeight: FontWeight.w500, color: color, letterSpacing: -0.1))),
+              fontSize: 15, fontWeight: FontWeight.w500, color: color))),
           ],
         ),
       ),
@@ -556,12 +559,16 @@ class _AccentRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(label, style: const TextStyle(
-            fontSize: 14.5, fontWeight: FontWeight.w500, letterSpacing: -0.1))),
+            fontSize: 15, fontWeight: FontWeight.w500))),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: AppTheme.accentPresets.entries.map((e) {
               final isActive = e.key == currentPreset;
-              return GestureDetector(
+              return Semantics(
+                button: true,
+                selected: isActive,
+                label: '${e.key.replaceAll('-', ' ')} accent',
+                child: GestureDetector(
                 onTap: () {
                   HapticFeedback.selectionClick();
                   onSelect(e.key);
@@ -572,10 +579,8 @@ class _AccentRow extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: e.value, shape: BoxShape.circle,
                     border: isActive ? Border.all(color: Scheme.onAccent(e.value), width: 2) : null,
-                    boxShadow: isActive
-                        ? [BoxShadow(color: e.value.withValues(alpha: 0.4), blurRadius: 6)]
-                        : null,
                   ),
+                ),
                 ),
               );
             }).toList(),

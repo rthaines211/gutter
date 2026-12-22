@@ -53,7 +53,7 @@ Future<void> openCreator(
 }) async {
   // Creators is personal-only (ComicVine data, Gutter-server endpoints). One
   // guard for every credit link: search rows, series header, enrichment.
-  if (!ref.read(gutterFeaturesProvider)) return;
+  if (!ref.read(libraryFeaturesProvider)) return;
   if (id > 0) {
     await Navigator.push(
       context,
@@ -586,7 +586,7 @@ class _BadgeWidget extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: fg),
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: fg),
       ),
     );
   }
@@ -705,7 +705,7 @@ class _Stat extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(value, style: TextStyle(
-                color: context.scheme.tx, fontSize: 18, fontWeight: FontWeight.w800)),
+                color: context.scheme.tx, fontSize: 18, fontWeight: FontWeight.w600)),
             Text(label, style: TextStyle(color: context.scheme.t3, fontSize: 10)),
           ],
         ),

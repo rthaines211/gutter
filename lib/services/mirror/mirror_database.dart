@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import '../../config/platform.dart';
+
 import '../../models/arc.dart';
 import '../../models/bookmark.dart';
 import '../../models/reading_progress.dart';
@@ -165,7 +167,10 @@ class MirrorDatabase extends _$MirrorDatabase {
   MirrorDatabase(super.e);
 
   factory MirrorDatabase.open(String sourceId) =>
-      MirrorDatabase(driftDatabase(name: 'mirror_$sourceId'));
+      MirrorDatabase(driftDatabase(
+          name: 'mirror_$sourceId',
+          // drift_flutter defaults to the documents directory (~/Documents on the Mac).
+          native: const DriftNativeOptions(databaseDirectory: appDataDirectory)));
 
   @override
   int get schemaVersion => 9;

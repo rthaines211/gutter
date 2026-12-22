@@ -54,32 +54,32 @@ BoxDecoration _aaFill(WidgetTester t) => t
     .decoration as BoxDecoration;
 
 void main() {
-  testWidgets('sub-line is the uppercased lead then minutes left', (t) async {
+  testWidgets('sub-line is the lead then minutes left', (t) async {
     await _pump(t, lead: 'City of Bane Part 6');
     expect(find.text('Batman #80'), findsOneWidget);
-    expect(find.text('CITY OF BANE PART 6 · 12 MIN LEFT'), findsOneWidget);
+    expect(find.text('City of Bane Part 6 · 12 min left'), findsOneWidget);
   });
 
   testWidgets('sub-line without a lead is just minutes left', (t) async {
     await _pump(t);
-    expect(find.text('12 MIN LEFT'), findsOneWidget);
+    expect(find.text('12 min left'), findsOneWidget);
   });
 
   testWidgets('long reads use the shared hours format', (t) async {
     await _pump(t, pagesLeft: 288); // 144 min
-    expect(find.text('2H 24M LEFT'), findsOneWidget);
+    expect(find.text('2h 24m left'), findsOneWidget);
   });
 
   testWidgets('no pages left drops the minutes part', (t) async {
     await _pump(t, lead: 'City of Bane Part 6', pagesLeft: 0);
-    expect(find.text('CITY OF BANE PART 6'), findsOneWidget);
-    expect(find.textContaining('MIN LEFT'), findsNothing);
+    expect(find.text('City of Bane Part 6'), findsOneWidget);
+    expect(find.textContaining('min left'), findsNothing);
   });
 
   testWidgets('sub-line ellipsizes on a single line', (t) async {
     await _pump(t, lead: 'City of Bane Part 6');
     final subtitle = t.widget<Text>(
-      find.text('CITY OF BANE PART 6 · 12 MIN LEFT'),
+      find.text('City of Bane Part 6 · 12 min left'),
     );
     expect(subtitle.maxLines, 1);
     expect(subtitle.overflow, TextOverflow.ellipsis);

@@ -114,6 +114,19 @@ void main() {
       expect(store.completed, hasLength(1), reason: 'Play refunds unacknowledged purchases');
     });
 
+    test('a pending purchase is not acknowledged or unlocked until it goes through', () async {
+      final (c, store) = await container();
+      c.read(proProvider);
+      store.controller.add([purchase(PurchaseStatus.pending, pending: true)]);
+      await pumpEventQueue();
+      expect(c.read(proProvider), isFalse);
+      expect(store.completed, isEmpty, reason: 'Play rejects acknowledging a pending purchase');
+      store.controller.add([purchase(PurchaseStatus.purchased, pending: true)]);
+      await pumpEventQueue();
+      expect(c.read(proProvider), isTrue);
+      expect(store.completed, hasLength(1));
+    });
+
     test('buy asks the store for the Pro product', () async {
       final (c, store) = await container();
       await c.read(proProvider.notifier).buy();
@@ -186,6 +199,49 @@ void main() {
       expect(useFreeDownloads(p, ['s/2', 's/3', 's/4']), FreeDownload.over);
       expect(freeDownloadsLeft(p), 2);
       expect(useFreeDownloads(p, ['s/1', 's/2', 's/3']), FreeDownload.last);
+    });
+  });
+
+  group('curl trial', () {
+    test('first issue is covered and claimed; a second is not', () async {
+      SharedPreferences.setMockInitialValues({});
+      final p = await SharedPreferences.getInstance();
+      expect(inCurlTrial(p, 'a'), isFalse);
+      expect(curlTrialCovers(p, 'a'), isTrue);
+      expect(p.getStringList(curlTrialKey), ['a']);
+      expect(curlTrialCovers(p, 'a'), isTrue);
+      expect(curlTrialCovers(p, 'b'), isFalse);
+      expect(isLastCurlTrialIssue(p, 'a'), isTrue);
+    });
+    test('independent of the zoom trial', () async {
+      SharedPreferences.setMockInitialValues({zoomTrialKey: ['x', 'y', 'z']});
+      final p = await SharedPreferences.getInstance();
+      expect(curlTrialCovers(p, 'a'), isTrue);
+    });
+    test('offer is taken once', () async {
+      SharedPreferences.setMockInitialValues({});
+      final p = await SharedPreferences.getInstance();
+      expect(takeCurlTrialOffer(p), isTrue);
+      expect(takeCurlTrialOffer(p), isFalse);
+    });
+    test('one offer per exit: zoom first, then curl', () async {
+      SharedPreferences.setMockInitialValues({
+        zoomTrialKey: ['x', 'y', 'c'],
+        curlTrialKey: ['c'],
+      });
+      final p = await SharedPreferences.getInstance();
+      expect(trialExitOffer(p, 'c', zoomOn: true, curlOn: true), zoomTrialLast);
+      expect(p.getBool('curl_trial_offer_shown'), isNull);
+      // The curl offer waits for a later exit.
+      expect(trialExitOffer(p, 'c', zoomOn: true, curlOn: true), curlTrialLast);
+      expect(trialExitOffer(p, 'c', zoomOn: true, curlOn: true), isNull);
+    });
+    test('curl off or not the free issue: no curl offer', () async {
+      SharedPreferences.setMockInitialValues({curlTrialKey: ['c']});
+      final p = await SharedPreferences.getInstance();
+      expect(trialExitOffer(p, 'c', zoomOn: false, curlOn: false), isNull);
+      expect(trialExitOffer(p, 'd', zoomOn: false, curlOn: true), isNull);
+      expect(p.getBool('curl_trial_offer_shown'), isNull);
     });
   });
 }

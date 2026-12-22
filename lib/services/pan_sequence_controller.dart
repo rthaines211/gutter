@@ -23,6 +23,10 @@ class PanSequenceController extends ChangeNotifier {
 
   bool get hasMultipleSteps => _transforms.length > 1;
 
+  /// Both true with no steps or one.
+  bool get atFirstStep => _index == 0;
+  bool get atLastStep => _index >= _transforms.length - 1;
+
   PanResult advance() {
     if (_transforms.isEmpty || _index >= _transforms.length - 1) {
       return PanResult.sequenceEnd;

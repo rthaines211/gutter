@@ -51,7 +51,7 @@ void main() {
         ),
       );
 
-      expect(find.text('CONTINUE'), findsOneWidget);
+      expect(find.text('Continue'), findsOneWidget);
       expect(find.text('Page 12 of 28 · 8 min left'), findsOneWidget);
       expect(find.text('Resume'), findsOneWidget);
     });
@@ -66,7 +66,7 @@ void main() {
         ),
       );
 
-      expect(find.text('UP NEXT'), findsOneWidget);
+      expect(find.text('Up next'), findsOneWidget);
       expect(find.text('28 pages · ~14 min'), findsOneWidget);
       expect(find.text('Read'), findsOneWidget);
     });
@@ -102,7 +102,7 @@ void main() {
 
     testWidgets('shows ISSUES tile with read/total counts', (t) async {
       await _pump(t, SeriesStatTiles(detail: detail(issueCount: 72, readCount: 60)));
-      expect(find.text('ISSUES'), findsOneWidget);
+      expect(find.text('Issues'), findsOneWidget);
       expect(find.text('60/72'), findsOneWidget);
     });
 
@@ -115,7 +115,7 @@ void main() {
       // Remaining pages: unread issue b = 24 full pages, in_progress issue c
       // has 24 - 5 - 1 = 18 pages left. Total = 42 pages -> ceil(42*0.5)=21 min.
       await _pump(t, SeriesStatTiles(detail: detail(issueCount: 3, readCount: 1, issues: issues)));
-      expect(find.text('TO FINISH'), findsOneWidget);
+      expect(find.text('To finish'), findsOneWidget);
       expect(find.text('21 min'), findsOneWidget);
     });
 

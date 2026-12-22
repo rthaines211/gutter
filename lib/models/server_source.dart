@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 enum SourceType {
-  custom('Gutter'),
+  custom('LCS'),
   opds('OPDS'),
   komga('Komga'),
   kavita('Kavita'),

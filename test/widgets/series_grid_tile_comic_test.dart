@@ -56,6 +56,19 @@ void main() {
     });
   }
 
+  testWidgets('tile is one VoiceOver button with name and read count',
+      (tester) async {
+    await _pumpTile(tester, ComicStyle.values.first);
+    expect(
+      tester.getSemantics(find.byType(SeriesGridTile)),
+      matchesSemantics(
+        label: 'Test Series, 0 of 10 read',
+        isButton: true,
+        hasTapAction: true,
+      ),
+    );
+  });
+
   testWidgets('off style still yields a blurred (not hard) shadow on PanelFrame',
       (tester) async {
     await _pumpTile(tester, ComicStyle.off);

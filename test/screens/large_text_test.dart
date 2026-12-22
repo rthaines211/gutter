@@ -77,7 +77,7 @@ void main() {
       isStore = true;
       await _pump(t, OnboardingScreen(probe: (_) async => null), scale: scale);
       expect(t.takeException(), isNull);
-      await t.tap(find.text('Gutter server'));
+      await t.tap(find.text('LCS'));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
     });

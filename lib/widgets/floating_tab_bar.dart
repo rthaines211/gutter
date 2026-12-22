@@ -92,7 +92,6 @@ class FloatingTabBar extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
-                              letterSpacing: -0.1,
                               color: active ? accent : context.scheme.t2,
                             ),
                           ),
