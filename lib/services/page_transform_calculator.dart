@@ -1,10 +1,20 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../config/platform.dart';
+
+/// The fit this device uses for the synced [pageFit]: 'original' is Mac only
+/// (fit screen elsewhere), and the Mac has no fit screen (it zooms a portrait
+/// page to a landscape window's width), so there it is fit height.
+String macFit(String pageFit) => isMac
+    ? (pageFit == 'fitScreen' ? 'fitHeight' : pageFit)
+    : (pageFit == 'original' ? 'fitScreen' : pageFit);
 
 /// Computes Matrix4 transforms for navigating through a page.
 ///
 /// [containRect] is where the image actually renders on screen (BoxFit.contain).
-/// [fitMode] determines the target zoom: 'fitScreen', 'fitWidth', 'fitHeight'.
+/// [fitMode] determines the target zoom: 'fitScreen', 'fitWidth', 'fitHeight',
+/// 'original' (100%: one image pixel per device pixel, from [imageSize] and
+/// [devicePixelRatio]; identity when [imageSize] is unknown).
 /// Transforms are relative to the contain-rendered image position.
 List<Matrix4> calculatePageTransforms({
   required Rect containRect,
@@ -13,6 +23,8 @@ List<Matrix4> calculatePageTransforms({
   required bool isPortrait,
   required bool isRtl,
   required String fitMode,
+  Size? imageSize,
+  double devicePixelRatio = 1,
 }) {
   // Spreads always use spread navigation regardless of fit mode
   if (isSpread) {
@@ -23,7 +35,9 @@ List<Matrix4> calculatePageTransforms({
   }
 
   // Determine target scale based on fit mode (non-spread pages only)
-  final targetScale = _targetScale(containRect, viewportSize, fitMode, isPortrait, isSpread);
+  final targetScale = fitMode == 'original'
+      ? (imageSize == null ? 1.0 : originalScale(imageSize, devicePixelRatio, containRect))
+      : _targetScale(containRect, viewportSize, fitMode, isPortrait, isSpread);
 
   if (targetScale <= 1.001) {
     return [Matrix4.identity()];
@@ -60,6 +74,10 @@ List<Matrix4> calculatePageTransforms({
   final ty = (viewportSize.height - scaledHeight) / 2;
   return [_makeTransform(targetScale, tx, ty)];
 }
+
+/// The scale that shows a contain-fit image at [containRect] at 100%.
+double originalScale(Size imageSize, double devicePixelRatio, Rect containRect) =>
+    (imageSize.width / devicePixelRatio) / containRect.width;
 
 /// Determine the target scale based on fit mode.
 double _targetScale(Rect containRect, Size viewportSize, String fitMode, bool isPortrait, bool isSpread) {

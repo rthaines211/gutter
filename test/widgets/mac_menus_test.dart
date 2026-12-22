@@ -7,6 +7,7 @@ import 'package:comic_reader_app/config/platform.dart';
 import 'package:comic_reader_app/providers/library_provider.dart';
 import 'package:comic_reader_app/providers/navigation_provider.dart';
 import 'package:comic_reader_app/providers/providers.dart';
+import 'package:comic_reader_app/services/reader_intents.dart';
 import 'package:comic_reader_app/widgets/mac_menus.dart';
 
 List<NavDestination> _went = [];
@@ -84,6 +85,23 @@ void main() {
   test('toggle sidebar is ctrl-cmd-S', () {
     expect(_item('Toggle Sidebar').shortcut,
         const SingleActivator(LogicalKeyboardKey.keyS, meta: true, control: true));
+  });
+
+  test('view menu has the reader items as intents', () {
+    final layout = _item('Two Pages');
+    expect(layout.shortcut,
+        const SingleActivator(LogicalKeyboardKey.digit2, meta: true));
+    expect((layout.onSelectedIntent! as ReaderLayoutIntent).layout, 'double');
+    expect((_item('Single Page').onSelectedIntent! as ReaderLayoutIntent).layout,
+        'single');
+    expect((_item('Continuous').onSelectedIntent! as ReaderLayoutIntent).layout,
+        'scroll');
+    final go = _item('Go to Page…');
+    expect(go.shortcut, const SingleActivator(LogicalKeyboardKey.keyG, meta: true));
+    expect(go.onSelectedIntent, isA<GoToPageIntent>());
+    final view = macMenus(_actions()).firstWhere((m) => m.label == 'View');
+    expect(_all([view]).map((i) => i.label),
+        containsAll(['Single Page', 'Two Pages', 'Continuous', 'Go to Page…']));
   });
 
   group('desktop', () {

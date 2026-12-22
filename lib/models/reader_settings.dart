@@ -9,6 +9,8 @@ class ReaderSettings {
   /// 'right' | 'left': the hand holding the device in the one-handed
   /// 'thumb' layout; its zones and long-press menu sit on that side.
   final String thumbHand;
+  /// 'single' | 'double' (Mac). Kept on the device, not in toJson.
+  final String pageLayout;
   bool get leftHand => thumbHand == 'left';
   /// 'off' | 'panels' | 'bubbles'.
   final String zoomMode;
@@ -30,6 +32,7 @@ class ReaderSettings {
     this.theme = 'black',
     this.tapZoneLayout = 'standard',
     this.thumbHand = 'right',
+    this.pageLayout = 'single',
     this.zoomMode = 'off',
     this.panelDim = false,
     this.sleepTimerMin = 15,
@@ -106,6 +109,7 @@ class ReaderSettings {
     String? theme,
     String? tapZoneLayout,
     String? thumbHand,
+    String? pageLayout,
     String? zoomMode,
     bool? panelDim,
     int? sleepTimerMin,
@@ -123,6 +127,7 @@ class ReaderSettings {
       theme: theme ?? this.theme,
       tapZoneLayout: tapZoneLayout ?? this.tapZoneLayout,
       thumbHand: thumbHand ?? this.thumbHand,
+      pageLayout: pageLayout ?? this.pageLayout,
       zoomMode: zoomMode ?? this.zoomMode,
       panelDim: panelDim ?? this.panelDim,
       sleepTimerMin: sleepTimerMin ?? this.sleepTimerMin,

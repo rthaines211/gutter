@@ -213,4 +213,51 @@ void main() {
     expect(data.thumbColor, accent);
     expect(data.activeTrackColor, accent);
   });
+
+  Widget variant({
+    bool rtl = false,
+    Set<int> highlight = const {},
+    int current = 5,
+    ValueChanged<int>? onSelected,
+  }) =>
+      FilmstripScrubber(
+        currentPage: current,
+        totalPages: 30,
+        pageUrlBuilder: (p) => 'https://example.com/$p.jpg',
+        thumbUrlBuilder: (p) => 'https://example.com/t$p.jpg',
+        onPageSelected: onSelected ?? (_) {},
+        rtl: rtl,
+        highlightPages: highlight,
+      );
+
+  testWidgets('thumbUrlBuilder supplies the thumbnails', (tester) async {
+    await tester.pumpWidget(_wrap(variant(), const Size(1024, 1366)));
+    await tester.pump();
+    final urls = tester
+        .widgetList<CachedNetworkImage>(find.byType(CachedNetworkImage))
+        .map((i) => i.imageUrl);
+    expect(urls, everyElement(startsWith('https://example.com/t')));
+  });
+
+  testWidgets('rtl scrubber starts at the right', (tester) async {
+    int? picked;
+    await tester.pumpWidget(_wrap(
+        variant(rtl: true, current: 0, onSelected: (p) => picked = p),
+        const Size(1024, 1366)));
+    await tester.pump();
+    expect(tester.getCenter(thumb(0)).dx,
+        greaterThan(tester.getCenter(thumb(1)).dx));
+    await tester.drag(find.byType(Slider), const Offset(-200, 0));
+    await tester.pump();
+    expect(picked, greaterThan(0));
+  });
+
+  testWidgets('double highlights both pages', (tester) async {
+    await tester
+        .pumpWidget(_wrap(variant(highlight: {4, 5}), const Size(1024, 1366)));
+    await tester.pump();
+    double h(int p) => tester.getSize(thumb(p)).height;
+    expect(h(4), h(5));
+    expect(h(4), greaterThan(h(7)));
+  });
 }

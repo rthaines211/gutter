@@ -31,6 +31,12 @@ extension SourceUrls on ServerSource {
         _ => '$baseUrl/comics/${_id(id)}/pages/$zeroBasedPage',
       };
 
+  /// A 300 px JPEG of a page (Gutter server only; the rest use the page).
+  String pageThumbnail(String id, int zeroBasedPage) =>
+      type == SourceType.custom && baseUrl != localBaseUrl
+          ? '$baseUrl/comics/${_id(id)}/pages/$zeroBasedPage/thumbnail'
+          : page(id, zeroBasedPage);
+
   /// Where [DownloadManager] fetches a comic from: the Gutter server's
   /// `/comics/<id>` (it appends `/info` and `/pages/<n>`), the Komga book,
   /// the Kavita chapter, or the OPDS page template and count.

@@ -19,10 +19,10 @@ Future<Directory> appDataDirectory() =>
     isMac ? getApplicationSupportDirectory() : getApplicationDocumentsDirectory();
 
 /// Whether panels can be found on the device (the Core ML model behind the
-/// `app.comic_reader/panels` channel, iOS only). Off on Android until the
-/// model is ported, and on the Mac until `mac-reader` ports the bridge;
-/// sources without server sidecars then offer no Panels zoom.
-bool get onDevicePanels => !isAndroid && !isMac;
+/// `app.comic_reader/panels` channel: iOS, and the Mac, which compiles the
+/// same `ios/Runner/PanelBridge.swift` and model). Off on Android until the
+/// model is ported; sources without server sidecars then offer no Panels zoom.
+bool get onDevicePanels => !isAndroid;
 
 /// The store the Pro unlock is bought from, for user-facing copy.
 String get storeName => isAndroid ? 'Google Play' : 'the App Store';

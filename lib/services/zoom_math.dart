@@ -18,16 +18,20 @@ const double _isScaledEpsilon = 1.01;
 /// the same screen coordinate. [imagePoint] is in viewport coordinates (where
 /// the image actually renders inside [displayRect]). The result translation
 /// is clamped so the scaled image edges don't cross viewport edges.
+/// [screenPoint], when given, is where [imagePoint] lands instead (the page
+/// is already zoomed, so the two differ).
 Matrix4 zoomAroundPoint({
   required Offset imagePoint,
   required double targetScale,
   required Size viewport,
   required Rect displayRect,
+  Offset? screenPoint,
 }) {
   if (targetScale <= _isScaledEpsilon) return Matrix4.identity();
 
-  final tx = -imagePoint.dx * (targetScale - 1);
-  final ty = -imagePoint.dy * (targetScale - 1);
+  final at = screenPoint ?? imagePoint;
+  final tx = at.dx - imagePoint.dx * targetScale;
+  final ty = at.dy - imagePoint.dy * targetScale;
 
   final scaledW = displayRect.width * targetScale;
   final scaledH = displayRect.height * targetScale;
