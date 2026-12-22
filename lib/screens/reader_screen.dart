@@ -242,6 +242,10 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   /// The Aa menu is open (it may still be on screen, closing, when false).
   bool _quickSettingsOpen = false;
   final _aaKey = GlobalKey();
+
+  /// Switching Pages/Scroll rewraps the reader's stack; the open menu it was
+  /// switched from must survive that.
+  final _menuKey = GlobalKey();
   Offset? _settingsFrom;
 
   /// One-handed controls are open; where the thumb pressed for them.
@@ -2824,11 +2828,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       onSettings: () => _quickSettingsOpen ? _closeSettings() : _openSettings(),
       onMore: _showMoreMenu,
       // A short menu isn't worth a tap: its items go straight on the rail.
-      // The phone's bar has room for one, in the More button's place; more
-      // would push the title off it.
+      // On the phone's bar they would push the title off it.
       inlineMore: switch (_moreMenu().items) {
-        final items when items.length <= (isTablet ? ReaderMoreMenu.inlineMax : 1) =>
-          items,
+        final items when isTablet && items.length <= ReaderMoreMenu.inlineMax => items,
         _ => null,
       },
       sleepRemaining: () => SleepTimer.instance.remaining,
@@ -2852,7 +2854,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         if (settings.readingMode == 'scroll')
           NotificationListener<ScrollUpdateNotification>(
             onNotification: (notification) {
-              hideChrome();
+              // Under the open Aa menu only the reader itself scrolls (to its
+              // page, after a switch to Scroll): that isn't reading on.
+              if (!_quickSettingsOpen) hideChrome();
               return false;
             },
             child: ScrollReader(
@@ -3230,6 +3234,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         // The Aa menu, popping out of the Aa button.
         Positioned.fill(
           child: MenuPop(
+            key: _menuKey,
             open: _quickSettingsOpen,
             anchor: _settingsAnchor,
             onDismiss: _closeSettings,
@@ -3371,8 +3376,8 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       if (e is KeyDownEvent) _onEscape();
       return KeyEventResult.handled;
     }
-    // The jump field is typing: its keys are its own.
-    if (_jumpEditing.value) return KeyEventResult.ignored;
+    // The jump field is typing, the Aa menu is open: the keys are theirs.
+    if (_jumpEditing.value || _quickSettingsOpen) return KeyEventResult.ignored;
     final settings = ref.read(settingsProvider).value ?? const ReaderSettings();
     final back = k == LogicalKeyboardKey.space && keys.isShiftPressed;
     if (settings.readingMode == 'scroll') {

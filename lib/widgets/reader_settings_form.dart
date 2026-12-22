@@ -367,7 +367,12 @@ class SettingsSliderRow extends StatelessWidget {
                 trackHeight: 4,
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
               ),
-              child: Slider(value: value.clamp(0.0, 1.0), onChanged: onChanged),
+              // Left and Right set it; Up and Down stay free to move on.
+              child: MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(navigationMode: NavigationMode.directional),
+                child: Slider(value: value.clamp(0.0, 1.0), onChanged: onChanged),
+              ),
             ),
           ),
         ),

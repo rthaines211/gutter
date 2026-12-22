@@ -247,6 +247,40 @@ void main() {
     await disposeReader(tester);
   });
 
+  testWidgets('Aa by mouse: Space and the arrows stay in the menu, Esc gives them back',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 900);
+    addTearDown(tester.view.reset);
+    server.settings = {'page_fit': 'fitHeight'};
+    final h = await pumpReader(tester, server: server, tempDir: env);
+    await settle(tester);
+    tester.state<ReaderScreenState>(find.byType(ReaderScreen)).showChrome();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.byKey(const Key('reader.aa')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Nothing in the menu has focus yet; a held Space repeats.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pump(const Duration(milliseconds: 400));
+    await settle(tester);
+    expect(h.stateOf(tester).currentPage, 0);
+    expect(find.byType(ReaderAaPanel), findsOneWidget);
+
+    // The page has the keys at once, while the menu is still sinking.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(pageOnScreen(tester), 1);
+    await disposeReader(tester);
+  });
+
   testWidgets('Aa direction writes the series override, not the global',
       (tester) async {
     tester.view.devicePixelRatio = 1;

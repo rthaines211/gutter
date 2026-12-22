@@ -17,6 +17,7 @@ import 'package:comic_reader_app/widgets/page_reader.dart';
 import 'package:comic_reader_app/widgets/reader_aa_panel.dart';
 import 'package:comic_reader_app/widgets/reader_more_menu.dart';
 import 'package:comic_reader_app/widgets/reader_toolbar.dart';
+import 'package:comic_reader_app/widgets/scroll_reader.dart';
 
 import 'fake_comic_server.dart';
 import 'harness.dart';
@@ -508,6 +509,27 @@ void main() {
       expect(h.stateOf(tester).currentPage, 0, reason: 'the page never saw the tap');
       await disposeReader(tester);
     }
+  });
+
+  testWidgets('phone: switching to Scroll mid-comic keeps the Aa menu open',
+      (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(600, 1100);
+    await pumpReader(tester, server: server, tempDir: env, initialPage: 2);
+    await settleImages(tester);
+    screen(tester).showChrome();
+    await settleTap(tester);
+    await tester.tap(find.byKey(const Key('reader.aa')));
+    await tester.pump();
+    await frames(tester, 12);
+    await tester.tap(find.descendant(
+        of: find.byType(ReaderAaPanel), matching: find.text('Scroll')));
+    await settleImages(tester);
+    await frames(tester, 12);
+    expect(find.byType(ScrollReader), findsOneWidget);
+    expect(find.byType(ReaderAaPanel), findsOneWidget);
+    await disposeReader(tester);
   });
 
   testWidgets('More → All pages opens page grid', (tester) async {

@@ -118,7 +118,8 @@ class _MenuPopState extends State<MenuPop> with SingleTickerProviderStateMixin {
     final before = _focusBefore;
     _focusBefore = null;
     if (!_scope.hasFocus) return;
-    if (before?.context != null) {
+    // A scope would hand focus to its last child: this menu.
+    if (before?.context != null && before is! FocusScopeNode) {
       before!.requestFocus();
     } else {
       _scope.unfocus();
@@ -193,6 +194,7 @@ class _MenuPopState extends State<MenuPop> with SingleTickerProviderStateMixin {
                       },
                       child: FocusScope(
                         node: _scope,
+                        canRequestFocus: widget.open,
                         child: Material(
                           type: MaterialType.transparency,
                           child: SingleChildScrollView(
