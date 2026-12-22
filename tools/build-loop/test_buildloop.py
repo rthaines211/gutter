@@ -147,7 +147,7 @@ class RunStepTests(RunStepBase):
         with mock.patch.object(buildloop.subprocess, "run") as run:
             run.return_value = mock.Mock(returncode=0, stdout="abc123\n", stderr="")
             self.assertEqual(remote_head("gutter"), "abc123")
-        self.assertEqual(run.call_args.args[0][:3], ["gh", "api", "repos/rthaines211/gutter/git/ref/heads/main"])
+        self.assertEqual(run.call_args.args[0][:3], ["gh", "api", "repos/rthaines211/spinrack/git/ref/heads/main"])
         self.assertEqual(run.call_args.kwargs["cwd"], "/")
 
     def test_remote_head_retries_then_raises(self):

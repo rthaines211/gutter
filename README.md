@@ -5,10 +5,11 @@ Flutter. An Android build is in preparation. The same code builds the Mac app,
 LCS: Local Comic Server, which serves your comics and reads them on the Mac.
 
 [SpinRack on the App Store](https://apps.apple.com/app/id6831270255). SpinRack was
-called Gutter before version 1.0.9; the repository keeps the old name.
+called Gutter before version 1.0.9. The bundle id, Pro purchase and storage
+keys keep the old name, so installs and purchases carry over.
 
 - Connects to [Komga](https://komga.org), [Kavita](https://www.kavitareader.com)
-  (0.9+) or [LCS: Local Comic Server](https://github.com/rthaines211/gutter-server)
+  (0.9+) or [LCS: Local Comic Server](https://github.com/rthaines211/local-comic-server)
   (formerly Gutter Server),
   with two-way progress sync
 - Local-first library mirror, so the library and reading progress work offline
@@ -27,7 +28,7 @@ flutter run
 On a Mac, `make mac` builds the Mac app, LCS: Local Comic Server, as
 `build/macos/Build/Products/Release/LCS.app`, which bundles and runs its own
 server. The build needs Go and a clone of
-[gutter-server](https://github.com/rthaines211/gutter-server) at
+[gutter-server](https://github.com/rthaines211/local-comic-server) at
 `~/Projects/gutter-server` (or set `GUTTER_SERVER_DIR`); it builds that repo's
 last-fetched `origin/main` (or `GUTTER_SERVER_REF`) and never fetches, so run
 `git -C ~/Projects/gutter-server fetch` first for the latest. With Xcode 27, use
