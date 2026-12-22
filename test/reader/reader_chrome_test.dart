@@ -511,24 +511,35 @@ void main() {
     }
   });
 
-  testWidgets('phone: switching to Scroll mid-comic keeps the Aa menu open',
+  testWidgets('phone: switching to Scroll and back mid-comic keeps the Aa menu open',
       (tester) async {
     addTearDown(tester.view.reset);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(600, 1100);
-    await pumpReader(tester, server: server, tempDir: env, initialPage: 2);
+    final h = await pumpReader(tester, server: server, tempDir: env, initialPage: 2);
     await settleImages(tester);
     screen(tester).showChrome();
     await settleTap(tester);
     await tester.tap(find.byKey(const Key('reader.aa')));
     await tester.pump();
     await frames(tester, 12);
-    await tester.tap(find.descendant(
-        of: find.byType(ReaderAaPanel), matching: find.text('Scroll')));
-    await settleImages(tester);
-    await frames(tester, 12);
+    Future<void> pick(String mode) async {
+      await tester.tap(find.descendant(
+          of: find.byType(ReaderAaPanel), matching: find.text(mode)));
+      await settleImages(tester);
+      await frames(tester, 30);
+      expect(find.byType(ReaderAaPanel), findsOneWidget, reason: mode);
+    }
+
+    await pick('Scroll');
     expect(find.byType(ScrollReader), findsOneWidget);
-    expect(find.byType(ReaderAaPanel), findsOneWidget);
+    // Read on in Scroll: the page view it goes back to is still at page 2.
+    tester.state<ScrollReaderState>(find.byType(ScrollReader)).jumpToPage(0);
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 0);
+    await pick('Pages');
+    expect(find.byType(PageReader), findsOneWidget);
+    expect(h.stateOf(tester).currentPage, 0);
     await disposeReader(tester);
   });
 

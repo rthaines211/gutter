@@ -30,6 +30,11 @@ class FocusTap extends StatefulWidget {
     SingleActivator(LogicalKeyboardKey.space, includeRepeats: false): ActivateIntent(),
     SingleActivator(LogicalKeyboardKey.enter, includeRepeats: false): ActivateIntent(),
     SingleActivator(LogicalKeyboardKey.numpadEnter, includeRepeats: false): ActivateIntent(),
+    // A held key presses once: its repeats end here, or the app's own
+    // bindings would press again.
+    SingleActivator(LogicalKeyboardKey.space): DoNothingIntent(),
+    SingleActivator(LogicalKeyboardKey.enter): DoNothingIntent(),
+    SingleActivator(LogicalKeyboardKey.numpadEnter): DoNothingIntent(),
   };
 
   @override

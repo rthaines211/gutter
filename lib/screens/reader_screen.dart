@@ -185,6 +185,11 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   List<List<int>> _units = const [];
   final Map<int, Size> _spreadSizes = {};
   bool _spreadJumping = false;
+
+  /// The page view last put on the current page, and whether one is being put
+  /// there now: a move that isn't a page turn.
+  PageReaderState? _placedReader;
+  bool _placing = false;
   late AnimationController _overlayAnim;
 
   final PanSequenceController _panController = PanSequenceController();
@@ -2759,8 +2764,16 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
             return;
           }
         }
+        final reader = _pageReaderKey.currentState;
+        final fresh = reader != _placedReader;
+        _placedReader = reader;
         if (current != readerState.currentPage) {
-          if (settings.pageAnimation == 'fade') {
+          if (fresh) {
+            // Back from Scroll or two pages, still where it was left.
+            _placing = true;
+            _pageController.jumpToPage(readerState.currentPage);
+            _placing = false;
+          } else if (settings.pageAnimation == 'fade') {
             // Only trigger fade if not already mid-fade
             final pageReaderState = _pageReaderKey.currentState;
             if (pageReaderState != null && !pageReaderState.isFading) {
@@ -2905,7 +2918,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
               if (pageCount > 0 && page == pageCount) {
                 _markCurrentCompletedAndFlushSession();
               }
-              hideChrome();
+              if (!_placing) hideChrome();
               _panController.reset();
               _evictBubbleMasks(page);
               _loadBubbles(page);

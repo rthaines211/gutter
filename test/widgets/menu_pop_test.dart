@@ -183,6 +183,21 @@ void main() {
     expect(FocusManager.instance.primaryFocus, button);
   });
 
+  testWidgets('a held key presses once', (t) async {
+    final host = await pump(t);
+    host.set(true);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    for (final k in [LogicalKeyboardKey.space, LogicalKeyboardKey.enter]) {
+      taps.clear();
+      await t.sendKeyDownEvent(k);
+      await t.sendKeyRepeatEvent(k);
+      await t.sendKeyRepeatEvent(k);
+      await t.sendKeyUpEvent(k);
+      expect(taps, ['one']);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   testWidgets('Reduce Motion fades in place, all cards together', (t) async {
     final host = await pump(t, reduceMotion: true);
     host.set(true);
