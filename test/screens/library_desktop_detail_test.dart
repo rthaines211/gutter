@@ -76,6 +76,24 @@ void main() {
     });
   }
 
+  for (final state in ['stopped', 'offline']) {
+    testWidgets('$state: the one banner stays with a series open', (t) async {
+      await pumpLibrary(t, state: state);
+      await t.tap(find.byType(SeriesGridTile));
+      await t.pump();
+      await t.pump();
+      expect(find.byType(DesktopSeriesDetail), findsOneWidget);
+      expect(find.text('The server is stopped.').hitTestable(), findsOneWidget);
+      expect(find.text('The server is stopped.', skipOffstage: false),
+          findsOneWidget);
+      final c = ProviderScope.containerOf(t.element(find.byType(LibraryScreen)));
+      c.read(navigationProvider.notifier).go(NavDestination.library);
+      await t.tap(find.text('Server'));
+      expect(c.read(navigationProvider), NavDestination.server);
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+
   testWidgets('desktop tap opens full detail, not split', (t) async {
     await pumpLibrary(t);
     expect(find.text('The server is stopped.'), findsNothing);

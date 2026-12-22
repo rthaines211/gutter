@@ -272,7 +272,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
     return Scaffold(
       backgroundColor: context.scheme.bg,
-      body: SafeArea(
+      body: _underServerBanner(SafeArea(
         bottom: false,
         child: Stack(
           children: [
@@ -418,9 +418,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               ),
           ],
         ),
-      ),
+      )),
     );
   }
+
+  /// On the Mac, the stopped-server banner sits above the grid and an open
+  /// series alike.
+  Widget _underServerBanner(Widget body) => isMac
+      ? Column(children: [
+          const _ServerStoppedBanner(),
+          Expanded(child: body),
+        ])
+      : body;
 
   Widget _buildScrollView(
     bool tablet,
@@ -459,7 +468,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-        if (isMac) const _ServerStoppedBanner(),
         // Header — minimal: title + count + sort
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
