@@ -1,5 +1,7 @@
 Nouveau : la page qui se courbe. La page se plie sous votre doigt quand vous la tournez, avec un son en option. Dans le lecteur, ouvrez Aa > More reader settings > Page turn et choisissez Curl. Cela fait partie de SpinRack Pro, et c'est gratuit dans votre premier comic où vous l'activez.
 
+Nouveau : lisez les bandes dessinées CBZ de votre bibliothèque BookOrbit ou Calibre-Web. Ajoutez-la comme serveur OPDS avec simplement son adresse. SpinRack télécharge chaque BD à l'ouverture, gratuitement.
+
 Le zoom guidé sur les doubles pages s'arrête aussi au milieu, pour voir le dessin qui passe par la pliure.
 
 Corrections et finitions :
