@@ -17,6 +17,8 @@ import '../models/series.dart';
 import '../providers/free_shelf_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/grid_density_provider.dart';
+import '../providers/mac_server_provider.dart';
+import '../providers/navigation_provider.dart';
 import '../providers/mirror_provider.dart';
 import '../providers/providers.dart';
 import '../providers/source_provider.dart';
@@ -457,6 +459,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+        if (isMac) const _ServerStoppedBanner(),
         // Header — minimal: title + count + sort
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
@@ -1117,4 +1120,40 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     await setSeriesReadState(ref.read, detail, read: read);
   }
 
+}
+
+/// On the Mac, Series still lists what's in the mirror while the server is
+/// down; this says why nothing opens, and where to fix it.
+class _ServerStoppedBanner extends ConsumerWidget {
+  const _ServerStoppedBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final down = ref.watch(macServerProvider
+        .select((s) => s?.state == 'stopped' || s?.state == 'offline'));
+    if (!down) return const SizedBox.shrink();
+    final s = context.scheme;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: s.s1,
+        borderRadius: BorderRadius.circular(AppTheme.r12),
+        border: Border.all(color: s.borderFaint, width: 0.5),
+      ),
+      child: Row(children: [
+        const Icon(Icons.warning_amber_rounded, size: 16, color: AppTheme.amber),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text('The server is stopped.',
+              style: TextStyle(fontSize: 13, color: s.tx)),
+        ),
+        TextButton(
+          onPressed: () =>
+              ref.read(navigationProvider.notifier).go(NavDestination.server),
+          child: const Text('Server'),
+        ),
+      ]),
+    );
+  }
 }
