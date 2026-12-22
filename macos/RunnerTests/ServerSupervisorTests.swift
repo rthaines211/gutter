@@ -1,3 +1,4 @@
+import AppKit
 import Darwin
 import XCTest
 @testable import SpinRack
@@ -91,8 +92,10 @@ final class ServerSupervisorTests: XCTestCase {
     func testHelperArgumentsOneBookmarkPerFolder() {
         let cfg = URL(fileURLWithPath: "/s/config.yaml")
         let f0 = URL(fileURLWithPath: "/s/folder-0.bookmark"), f1 = URL(fileURLWithPath: "/s/folder-1.bookmark")
-        XCTAssertEqual(ServerSupervisor.helperArguments(config: cfg, bookmarkFiles: [f0, f1]),
+        XCTAssertEqual(ServerSupervisor.helperArguments(config: cfg, bookmarkFiles: [f0, f1], offline: []),
                        ["-config", cfg.path, "-bookmark", f0.path, "-bookmark", f1.path])
+        XCTAssertEqual(ServerSupervisor.helperArguments(config: cfg, bookmarkFiles: [f0], offline: ["/Volumes/A", "/Volumes/B"]),
+                       ["-config", cfg.path, "-bookmark", f0.path, "-offline", "/Volumes/A", "-offline", "/Volumes/B"])
     }
 
     func testBackoffCapsAtSixty() {
@@ -278,6 +281,179 @@ final class ServerSupervisorTests: XCTestCase {
         let s = make()
         s.boot()
         XCTAssertNil(problem(s))
+    }
+
+    // MARK: serving while a folder is offline
+
+    private var argsFile: URL { tmp.appendingPathComponent("args") }
+
+    /// The arguments the newest helper got, once it has written them.
+    private func helperArgs() async throws -> [String] {
+        for _ in 0..<100 {
+            if let t = try? String(contentsOf: argsFile, encoding: .utf8), t.hasSuffix("END\n") {
+                return t.split(separator: "\n").dropLast().map(String.init)
+            }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTFail("the helper never ran")
+        return []
+    }
+
+    private func recordArguments() throws {
+        try "#!/bin/sh\nprintf '%s\\n' \"$@\" END > '\(argsFile.path)'\nexec sleep 600\n"
+            .write(to: helper, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: helper.path)
+    }
+
+    /// A supervisor with "local" online and "share" gone, not started yet.
+    private func makeWithOfflineShare() throws -> (ServerSupervisor, share: URL) {
+        try recordArguments()
+        let share = try folder("share")
+        let s = make()
+        try s.addFolder(try folder("local"))
+        try s.addFolder(share)
+        try FileManager.default.removeItem(at: share)
+        return (s, share)
+    }
+
+    private func values(_ flag: String, _ args: [String]) -> [String] {
+        zip(args, args.dropFirst()).filter { $0.0 == flag }.map(\.1)
+    }
+
+    private func volume(_ name: Notification.Name, _ url: URL) {
+        NSWorkspace.shared.notificationCenter.post(
+            name: name, object: NSWorkspace.shared, userInfo: [NSWorkspace.volumeURLUserInfoKey: url])
+    }
+
+    func testServesTheOtherFoldersWhileOneIsOffline() async throws {
+        let (s, share) = try makeWithOfflineShare()
+        s.boot()
+        XCTAssertNotNil(s.helperPID)
+        XCTAssertEqual(problem(s), "offline")
+        let args = try await helperArgs()
+        XCTAssertEqual(values("-bookmark", args).count, 1)
+        let offline = values("-offline", args)
+        XCTAssertEqual(offline.count, 1)
+        XCTAssertTrue(offline.first?.hasPrefix("/") == true && offline.first?.hasSuffix(share.path) == true, "\(offline)")
+
+        // Once it answers it is running, and the folder is still a problem.
+        let running = expectation(description: "running")
+        running.assertForOverFulfill = false
+        s.observe { [weak s] in if s?.status()["state"] as? String == "running" { running.fulfill() } }
+        listener = try listen(try XCTUnwrap(s.status()["port"] as? Int))
+        answerStatus(listener)
+        await fulfillment(of: [running], timeout: 12)
+        XCTAssertEqual(problem(s), "offline")
+    }
+
+    func testEveryFolderOfflineHoldsTheStart() throws {
+        let a = try folder("a"), b = try folder("b")
+        let s = make()
+        try s.addFolder(a)
+        try s.addFolder(b)
+        try FileManager.default.removeItem(at: a)
+        try FileManager.default.removeItem(at: b)
+        s.boot()
+        XCTAssertEqual(s.status()["state"] as? String, "offline")
+        XCTAssertEqual(problem(s), "offline")
+        XCTAssertNil(s.helperPID)
+    }
+
+    /// The server can't protect a folder nobody can name: leaving it out would delete its series.
+    func testFolderWithAnUnknownPathHoldsTheStart() throws {
+        let s = make()
+        try s.addFolder(try folder("local"))
+        var bms = try XCTUnwrap(defaults.array(forKey: "folderBookmarks") as? [Data])
+        bms.append(Data("not a bookmark".utf8))
+        defaults.set(bms, forKey: "folderBookmarks")
+        s.boot()
+        XCTAssertNil(s.helperPID)
+        XCTAssertEqual(s.status()["state"] as? String, "offline")
+        XCTAssertEqual(problem(s), "offline")
+    }
+
+    func testMountBringsAFolderBack() async throws {
+        let (s, share) = try makeWithOfflineShare()
+        s.boot()
+        _ = try await helperArgs()
+        let first = try XCTUnwrap(s.helperPID)
+
+        volume(NSWorkspace.didMountNotification, URL(fileURLWithPath: "/Volumes/Unrelated"))
+        XCTAssertEqual(s.helperPID, first, "another drive must not interrupt the server")
+
+        try FileManager.default.createDirectory(at: share, withIntermediateDirectories: true)
+        try FileManager.default.removeItem(at: argsFile)
+        volume(NSWorkspace.didMountNotification, share)
+        XCTAssertNotEqual(s.helperPID, first)
+        XCTAssertNil(problem(s))
+        let args = try await helperArgs()
+        XCTAssertEqual(values("-bookmark", args).count, 2)
+        XCTAssertEqual(values("-offline", args), [])
+    }
+
+    func testMountStartsAServerWaitingForItsOnlyFolder() throws {
+        let share = try folder("share")
+        let s = make()
+        try s.addFolder(share)
+        try FileManager.default.removeItem(at: share)
+        s.boot()
+        XCTAssertNil(s.helperPID)
+        try FileManager.default.createDirectory(at: share, withIntermediateDirectories: true)
+        volume(NSWorkspace.didMountNotification, share)
+        XCTAssertNotNil(s.helperPID)
+    }
+
+    func testMountNeverStartsAServerTheUserStopped() throws {
+        let (s, share) = try makeWithOfflineShare()
+        s.boot()
+        s.stop()
+        try FileManager.default.createDirectory(at: share, withIntermediateDirectories: true)
+        volume(NSWorkspace.didMountNotification, share)
+        XCTAssertNil(s.helperPID)
+    }
+
+    func testUnmountRestartsWithTheFolderOffline() async throws {
+        try recordArguments()
+        let vol = try folder("vol"), share = try folder("vol/share")
+        let s = make()
+        try s.addFolder(try folder("local"))
+        try s.addFolder(share)
+        s.boot()
+        _ = try await helperArgs()
+        let first = try XCTUnwrap(s.helperPID)
+        let path = try XCTUnwrap(folders(s).last?["path"] as? String)
+        try FileManager.default.removeItem(at: vol)
+        try FileManager.default.removeItem(at: argsFile)
+        volume(NSWorkspace.didUnmountNotification, URL(fileURLWithPath: path).deletingLastPathComponent())
+        XCTAssertNotEqual(try XCTUnwrap(s.helperPID), first)
+        XCTAssertEqual(problem(s), "offline")
+        let args = try await helperArgs()
+        XCTAssertEqual(values("-bookmark", args).count, 1)
+        XCTAssertEqual(values("-offline", args), [path], "the path it was last opened under")
+    }
+
+    func testMenuNamesOfflineFoldersWhileServing() {
+        let folders: [[String: Any]] = [["path": "/a", "online": true], ["path": "/b", "online": false]]
+        XCTAssertEqual(StatusMenu.offlineLine(.running, folders: folders), "Offline: /b")
+        XCTAssertNil(StatusMenu.offlineLine(.offline, folders: folders), "the detail already names them")
+        XCTAssertNil(StatusMenu.offlineLine(.stopped, folders: folders))
+        XCTAssertNil(StatusMenu.offlineLine(.running, folders: [folders[0]]))
+    }
+
+    /// Answers every request on `fd` as an idle server until the socket closes.
+    private func answerStatus(_ fd: Int32) {
+        Thread.detachNewThread {
+            while true {
+                let c = accept(fd, nil, nil)
+                guard c >= 0 else { return }
+                var buf = [UInt8](repeating: 0, count: 4096)
+                _ = read(c, &buf, buf.count)
+                let body = #"{"is_scanning":false,"scanned":0,"total":0}"#
+                let r = "HTTP/1.1 200 OK\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
+                _ = r.withCString { write(c, $0, strlen($0)) }
+                close(c)
+            }
+        }
     }
 
     // MARK: matching data

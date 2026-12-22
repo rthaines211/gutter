@@ -135,6 +135,25 @@ void main() {
       expect(p.first.title, contains('/Volumes/NAS/Comics'));
     });
 
+    test('an offline folder says the others are still served', () {
+      final p = serverProblems(
+          _status(problem: 'offline', folders: const [_on, _off]), 0);
+      expect(p.single.kind, ServerProblemKind.offline);
+      expect(p.single.line, contains('other folders are still being served'));
+    });
+
+    test('an offline folder never hides why the server is stopped', () {
+      final p = serverProblems(
+          _status(
+              state: 'stopped',
+              detail: 'Helper missing from the app bundle.',
+              problem: 'other',
+              folders: const [_on, _off]),
+          0);
+      expect([for (final x in p) x.kind],
+          [ServerProblemKind.offline, ServerProblemKind.other]);
+    });
+
     test('port in use', () {
       final p = serverProblems(
           _status(
@@ -228,12 +247,12 @@ void main() {
   });
 
   group('needs attention', () {
-    testWidgets('offline folder: Retry, and the server is stopped until then',
+    testWidgets('no folder online: Retry, and nothing is served',
         (t) async {
       final (mac, _) =
-          await _pump(t, _status(state: 'offline', folders: const [_on, _off]));
+          await _pump(t, _status(state: 'offline', folders: const [_off]));
       expect(find.text('Needs attention'), findsOneWidget);
-      expect(find.textContaining('No comics are served until'), findsOneWidget);
+      expect(find.textContaining('No comics are being served'), findsOneWidget);
       await t.tap(find.text('Retry'));
       expect(mac.calls, contains('retry'));
     });
