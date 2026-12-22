@@ -44,13 +44,14 @@ void main() {
               alignment: Alignment.topCenter,
               child: SizedBox(
                 width: 360,
-                child: ReaderAaPanel(
+                child: SingleChildScrollView(
+                    child: ReaderAaPanel(
                   comicId: comicId,
                   settings: settings,
                   onChanged: (s) => changed = s,
                   setBrightness: (v) async => brightnessSet.add(v),
                   readBrightness: () async => 0.5,
-                ),
+                )),
               ),
             ),
           ),

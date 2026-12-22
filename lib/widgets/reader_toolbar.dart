@@ -11,6 +11,7 @@ import '../providers/reading_pace_provider.dart';
 import '../config/scheme.dart';
 import '../services/sleep_timer.dart';
 import 'claude_panel.dart';
+import 'focus_tap.dart';
 import 'icon_swap.dart';
 import 'liquid_glass.dart';
 import 'reader_more_menu.dart' show MoreItem;
@@ -36,6 +37,9 @@ class ReaderTopBar extends ConsumerWidget {
   final VoidCallback onClose;
   final VoidCallback onBookmark;
   final VoidCallback onSettings;
+
+  /// On the Aa button, so the reader can find where its menu pops from.
+  final Key? settingsKey;
   final VoidCallback onMore;
 
   /// When set, these replace the More button, one bar button each.
@@ -68,6 +72,7 @@ class ReaderTopBar extends ConsumerWidget {
     required this.onClose,
     required this.onBookmark,
     required this.onSettings,
+    this.settingsKey,
     required this.onMore,
     this.inlineMore,
     this.onTitleTap,
@@ -163,13 +168,16 @@ class ReaderTopBar extends ConsumerWidget {
         },
       ),
       Semantics(
+        key: settingsKey,
         label: 'Reader settings',
         button: true,
         selected: isSettingsOpen,
         excludeSemantics: true,
-        child: GestureDetector(
+        child: FocusTap(
           key: const Key('reader.aa'),
-          behavior: HitTestBehavior.opaque,
+          ring: scheme.tx,
+          radius: 22,
+          pressedScale: 0.9,
           onTap: () {
             HapticFeedback.selectionClick();
             onSettings();

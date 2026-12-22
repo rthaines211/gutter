@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:comic_reader_app/config/flavor.dart';
 import 'package:comic_reader_app/providers/pro_provider.dart';
@@ -65,6 +66,20 @@ void main() {
     }
     expect(find.byType(IssueCreditsSheet), findsOneWidget);
     await settleImages(tester); // the credits fetch is real HTTP
+    await disposeReader(tester);
+  });
+
+  testWidgets('store Komga on a phone: the items stay in More, the bar fits',
+      (tester) async {
+    isStore = true;
+    addTearDown(() => isStore = false);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await open(tester, gutter: false);
+    await openMore(tester); // an overflowing bar fails the test by itself
+    expect(find.text('All pages'), findsOneWidget);
+    expect(find.text('Credits'), findsOneWidget);
     await disposeReader(tester);
   });
 

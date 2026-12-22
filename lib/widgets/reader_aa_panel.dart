@@ -13,10 +13,12 @@ import '../providers/zone_peek_provider.dart';
 import '../config/layout_breakpoint.dart';
 import '../config/platform.dart';
 import '../services/page_transform_calculator.dart' show macFit;
+import 'focus_tap.dart';
+import 'menu_pop.dart';
 import 'reader_settings_form.dart';
 
-/// The one "Aa" reader settings panel, hosted in a popover on iPad and a
-/// bottom sheet on phone. Content only — the host supplies the glass.
+/// The "Aa" reader settings: a column of cards that the reader's [MenuPop]
+/// pops out of the Aa button. The host supplies placement and scrolling.
 class ReaderAaPanel extends ConsumerStatefulWidget {
   const ReaderAaPanel({
     super.key,
@@ -42,7 +44,7 @@ class ReaderAaPanel extends ConsumerStatefulWidget {
 }
 
 class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
-  // Local copy: a modal sheet host never rebuilds us with new settings.
+  // Local copy, so an edit shows before the save comes back.
   late ReaderSettings _s = widget.settings;
 
   /// Pro, or this is the free issue; otherwise opens the paywall.
@@ -88,9 +90,8 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
   @override
   void didUpdateWidget(ReaderAaPanel old) {
     super.didUpdateWidget(old);
-    // Only a new object is news: the phone sheet re-passes its stale opening
-    // snapshot on route rebuilds, which must not wipe edits made since.
-    // ReaderSettings has no ==, hence identical.
+    // Only a new object is news: a rebuild before the save lands must not
+    // wipe edits made since. ReaderSettings has no ==, hence identical.
     if (!identical(widget.settings, old.settings)) _s = widget.settings;
   }
 
@@ -152,12 +153,20 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
 
     const gap = SizedBox(height: 18);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+    Widget card(List<Widget> children) => MenuPopCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
-        children: [
+        children: children,
+      ),
+    );
+    const between = SizedBox(height: 8);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        card([
           Text(
             'Reading',
             style: TextStyle(
@@ -166,7 +175,7 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
               color: context.scheme.tx,
             ),
           ),
-          gap,
+          const SizedBox(height: 12),
           seg(
             'FIT',
             isMac ? const ['Height', 'Width', 'Original'] : const ['Screen', 'Width', 'Height'],
@@ -178,10 +187,10 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
             macFit(_s.pageFit),
             (v) => _s.copyWith(pageFit: v),
           ),
-          gap,
           // Balloon data comes only from a Gutter server; panels are found on
           // the device for other sources (not on Android yet: no row there).
           if (gutter || onDevicePanels) ...[
+            gap,
             seg(
               'ZOOM',
               ['Off', 'Panels', if (gutter) 'Bubbles'],
@@ -191,8 +200,10 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
                   ? _s.copyWith(zoomMode: v)
                   : null,
             ),
-            gap,
           ],
+        ]),
+        between,
+        card([
           section(
             'BACKGROUND',
             SettingsSwatchRow(
@@ -213,7 +224,9 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
               onChanged: _setBrightness,
             ),
           ),
-          gap,
+        ]),
+        between,
+        card([
           Row(
             children: [
               Expanded(
@@ -237,9 +250,9 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
               ),
             ],
           ),
-          gap,
           // Two pages side by side: the Mac only (its window is wide).
           if (isMac && _s.readingMode == 'page') ...[
+            gap,
             seg(
               'PAGES',
               const ['Single', 'Two Pages'],
@@ -247,8 +260,10 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
               _s.pageLayout,
               (v) => _s.copyWith(pageLayout: v),
             ),
-            gap,
           ],
+        ]),
+        between,
+        card([
           _MoreRow(open: _more, onTap: () => setState(() => _more = !_more)),
           if (_more) ...[
             ControlsGroup(settings: _s, onChanged: _update, accent: accent),
@@ -308,8 +323,8 @@ class _ReaderAaPanelState extends ConsumerState<ReaderAaPanel> {
               ],
             ),
           ],
-        ],
-      ),
+        ]),
+      ],
     );
   }
 }
@@ -322,17 +337,11 @@ class _MoreRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return FocusTap(
+      ring: context.scheme.tx,
       onTap: onTap,
-      child: Container(
+      child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),
-        padding: const EdgeInsets.only(top: 12),
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(color: context.scheme.hair, width: 0.5),
-          ),
-        ),
         child: Row(
           children: [
             Flexible(

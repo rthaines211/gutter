@@ -477,6 +477,39 @@ void main() {
     }
   });
 
+  testWidgets('Aa pops out of its button and a tap outside sends it back',
+      (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    server.settings = {'page_fit': 'fitHeight'};
+    for (final size in const [Size(1024, 1366), Size(390, 844)]) {
+      tester.view.physicalSize = size;
+      final h = await pumpReader(tester, server: server, tempDir: env);
+      await settleImages(tester);
+      screen(tester).showChrome();
+      await settleTap(tester);
+      final button = tester.getCenter(find.byKey(const Key('reader.aa')));
+      await tester.tapAt(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 80));
+      final mode = find.text('MODE');
+      final early = (tester.getCenter(mode) - button).distance;
+      await frames(tester, 12);
+      expect((tester.getCenter(mode) - button).distance, greaterThan(early),
+          reason: '$size: grows away from the button');
+      expect(tester.getRect(find.byType(ReaderAaPanel)).right,
+          lessThanOrEqualTo(size.width));
+
+      await tester.tapAt(Offset(size.width / 4, size.height - 24));
+      await frames(tester, 12);
+      expect(find.byType(ReaderAaPanel), findsNothing, reason: '$size');
+      expect(find.byType(ReaderTopBar), findsOneWidget);
+      expect(h.stateOf(tester).currentPage, 0, reason: 'the page never saw the tap');
+      await disposeReader(tester);
+    }
+  });
+
   testWidgets('More → All pages opens page grid', (tester) async {
     await open(tester);
     screen(tester).showChrome();

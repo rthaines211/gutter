@@ -2,6 +2,7 @@ import 'package:clock/clock.dart';
 import '../providers/pro_provider.dart';
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -70,6 +71,7 @@ import 'label_screen.dart';
 import '../config/scheme.dart';
 import '../models/comic_info.dart';
 import '../widgets/liquid_glass.dart';
+import '../widgets/menu_pop.dart';
 import '../config/layout_breakpoint.dart';
 import '../services/sleep_timer.dart';
 import '../services/sleep_shortcut.dart';
@@ -237,10 +239,10 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
   int? _currentIssueIndex;
   String? _seriesId;
   String? _seriesName;
-  /// True while the quick-settings UI is open, in EITHER presentation: the
-  /// iPad popover or the phone bottom sheet. One flag rather than two so the
-  /// tune button's highlight cannot disagree with what is on screen.
+  /// The Aa menu is open (it may still be on screen, closing, when false).
   bool _quickSettingsOpen = false;
+  final _aaKey = GlobalKey();
+  Offset? _settingsFrom;
 
   /// One-handed controls are open; where the thumb pressed for them.
   Offset? _oneHandAt;
@@ -737,11 +739,9 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
 
   void hideChrome() {
     _noteReaderActivity();
-    // The iPad Aa popover and the more menu hang off the bar; close them too
-    // (a volume-key or remote page turn hides the bar under them).
-    if (_quickSettingsOpen && LayoutBreakpoint.isTablet(context)) {
-      setState(() => _quickSettingsOpen = false);
-    }
+    // The Aa and more menus hang off the bar; close them too (a volume-key
+    // or remote page turn hides the bar under them).
+    _closeSettings();
     if (_moreRoute case final r? when r.isActive) {
       Navigator.of(context).removeRoute(r);
     }
@@ -1346,13 +1346,10 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     _saveSettings(settings.copyWith(zoomMode: 'panels'), settings);
   }
 
-  void _openSettingsFromMenu(ReaderSettings settings) {
+  void _openSettingsFromMenu() {
+    final from = _oneHandAt;
     _closeOneHandMenu();
-    if (LayoutBreakpoint.isTablet(context)) {
-      setState(() => _quickSettingsOpen = true);
-    } else {
-      _showQuickSettings(context, settings);
-    }
+    _openSettings(from: from);
   }
 
   bool _handleBubbleLongPress(ReaderSettings settings) {
@@ -2259,41 +2256,24 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     }
   }
 
-  /// Phone host for the Aa panel: a glass sheet rounded only on top.
-  void _showQuickSettings(BuildContext context, ReaderSettings settings) {
-    setState(() => _quickSettingsOpen = true);
-    // The sheet never rebuilds with fresh settings, so track the last edit
-    // here: the sleep timer / keep-on re-arm only when they actually change.
-    var prev = settings;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      barrierColor: context.scheme.scrim,
-      isScrollControlled: true,
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.85,
-      ),
-      builder: (_) => LiquidGlass(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-        padding: const EdgeInsets.only(top: 10),
-        child: SafeArea(
-          top: false,
-          child: ReaderAaPanel(
-            comicId: _comicId,
-            settings: effectiveReaderSettings(
-                settings, _seriesId, ref.read(seriesDirectionProvider)),
-            onChanged: (next) {
-              _saveSettings(next, prev);
-              prev = next;
-            },
-          ),
-        ),
-      ),
-    ).whenComplete(() {
-      // Clear on dismissal, however the sheet closed (tap-out or drag) —
-      // otherwise the Aa pill stays lit for the session.
-      if (mounted) setState(() => _quickSettingsOpen = false);
-    });
+  /// The Aa menu, from the Aa button or (chrome hidden) the one-hand menu's
+  /// press point [from].
+  void _openSettings({Offset? from}) => setState(() {
+        _settingsFrom = from;
+        _quickSettingsOpen = true;
+      });
+
+  void _closeSettings() {
+    if (_quickSettingsOpen) setState(() => _quickSettingsOpen = false);
+  }
+
+  /// Where the Aa menu pops from and sinks back to, on screen.
+  Offset? _settingsAnchor() {
+    if (_settingsFrom case final from?) return from;
+    final box = _aaKey.currentContext?.findRenderObject() as RenderBox?;
+    return box == null || !box.hasSize
+        ? null
+        : box.localToGlobal(box.size.center(Offset.zero));
   }
 
   /// Series name + issue number, e.g. "Batman #80".
@@ -2543,7 +2523,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
 
   /// Reader "..." menu entry: the issue's credits, server-sourced when
   /// ComicVine enrichment has them, else from the raw ComicInfo fields.
-  /// Styling mirrors `_showQuickSettings`; tapping a row leaves the reader
+  /// Tapping a row leaves the reader
   /// the same way `_openIssueDetails` does, via [_openCreatorFromSheet].
   void _showCredits() {
     final reader = ref.read(readerProvider(_readerKey)).value;
@@ -2840,17 +2820,15 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
             .toggleBookmark(readerState.currentPage);
         setState(() {});
       },
-      onSettings: () {
-        if (LayoutBreakpoint.isTablet(context)) {
-          setState(() => _quickSettingsOpen = !_quickSettingsOpen);
-        } else {
-          _showQuickSettings(context, settings);
-        }
-      },
+      settingsKey: _aaKey,
+      onSettings: () => _quickSettingsOpen ? _closeSettings() : _openSettings(),
       onMore: _showMoreMenu,
-      // A short menu isn't worth a tap: its items go straight on the bar.
+      // A short menu isn't worth a tap: its items go straight on the rail.
+      // The phone's bar has room for one, in the More button's place; more
+      // would push the title off it.
       inlineMore: switch (_moreMenu().items) {
-        final items when items.length <= ReaderMoreMenu.inlineMax => items,
+        final items when items.length <= (isTablet ? ReaderMoreMenu.inlineMax : 1) =>
+          items,
         _ => null,
       },
       sleepRemaining: () => SleepTimer.instance.remaining,
@@ -3242,41 +3220,31 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
           ),
 
         // Claude panel: over the chrome so the filmstrip can't cover its reply
-        // box; it starts below the title tag, under the Aa popover.
+        // box; it starts below the title tag, under the Aa menu.
         if (_claudeOpened && isTablet && ref.watch(connectivityProvider))
           ClaudePanel(
             mode: _claudeMode,
             railOnLeft: railOnLeft,
           ),
 
-        // iPad Aa popover, hanging under the Aa pill; tapping outside closes.
-        if (_quickSettingsOpen && LayoutBreakpoint.isTablet(context)) ...[
-          Positioned.fill(
-            child: GestureDetector(
-              onTap: () => setState(() => _quickSettingsOpen = false),
-              child: ColoredBox(color: context.scheme.scrim),
-            ),
-          ),
-          Positioned(
+        // The Aa menu, popping out of the Aa button.
+        Positioned.fill(
+          child: MenuPop(
+            open: _quickSettingsOpen,
+            anchor: _settingsAnchor,
+            onDismiss: _closeSettings,
             top: _popoverTop,
             left: _popoverLeft,
-            right: _popoverRight,
-            width: 360,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height - _popoverTop - 20,
-              ),
-              child: LiquidGlass(
-                child: ReaderAaPanel(
-                  comicId: _comicId,
-                  settings: effectiveReaderSettings(
-                      settings, _seriesId, ref.read(seriesDirectionProvider)),
-                  onChanged: (next) => _saveSettings(next, settings),
-                ),
-              ),
+            right: isTablet ? _popoverRight : 12,
+            width: math.min(360, MediaQuery.sizeOf(context).width - 24),
+            child: ReaderAaPanel(
+              comicId: _comicId,
+              settings: effectiveReaderSettings(
+                  settings, _seriesId, ref.read(seriesDirectionProvider)),
+              onChanged: (next) => _saveSettings(next, settings),
             ),
           ),
-        ],
+        ),
 
         // One-handed controls, over everything: they own the screen until a
         // button or the dimmed page is tapped.
@@ -3297,7 +3265,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
                 _closeOneHandMenu();
                 _handleVolumeDown();
               },
-              onSettings: () => _openSettingsFromMenu(settings),
+              onSettings: _openSettingsFromMenu,
               onClose: () {
                 _closeOneHandMenu();
                 _exitReader();
@@ -3448,7 +3416,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     if (_jumpEditing.value) {
       _jumpEditing.value = false;
     } else if (_quickSettingsOpen) {
-      setState(() => _quickSettingsOpen = false);
+      _closeSettings();
     } else {
       _exitReader();
     }
