@@ -1,6 +1,6 @@
 # Claude suggests what to read next
 
-Status: waiting for Ryan's approval. Nothing is built.
+Status: approved by Ryan on December 22, 2026. Nothing is built.
 
 ## Intent
 
@@ -118,6 +118,7 @@ A full sync can take over a minute on a large library, so the helper starts it a
 | The library is still loading | Your library is still loading. Try again in a minute |
 | macOS won't let LCS read the saved password | LCS can't read the saved password. Open LCS Settings and save the reading server again |
 | Can't connect within 10 seconds | Can't reach your reading server at (address). Is the Mac on your home network or Tailscale? |
+| The reading server was changed or removed while Claude was open | Your reading server changed in LCS. Quit Claude and open it again |
 | Wrong password | The reading server refused the password. Update it in LCS Settings |
 | An answer that isn't a comic server's | The address answered, but it isn't a comic server |
 
@@ -152,4 +153,4 @@ A full sync can take over a minute on a large library, so the helper starts it a
 
 ## Calls made after review
 
-A fresh reviewer read this against the code. These are Claude's calls, not Ryan's: the longer time limits and fetching only changes, taking read state from the progress list, and never showing a keychain prompt from Claude.
+A fresh reviewer read this against the code. These are Claude's calls, not Ryan's: the longer time limits and fetching only changes, taking read state from the progress list, never showing a keychain prompt from Claude, and stopping a running Claude from using a login that was changed or removed.
