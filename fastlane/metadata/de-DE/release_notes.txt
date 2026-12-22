@@ -1,6 +1,6 @@
 Neu: Seitenblättern wie auf Papier. Die Seite biegt sich beim Umblättern unter deinem Finger, auf Wunsch mit Blättergeräusch. Öffne im Reader Aa > More reader settings > Page turn und wähle Curl. Es gehört zu SpinRack Pro und ist im ersten Comic, in dem du es einschaltest, kostenlos.
 
-Neu: BookOrbit und Calibre-Web. Wähle OPDS als Servertyp, gib die Adresse deines Servers und deine Zugangsdaten ein, und deine CBZ-Comics erscheinen nach Serien gruppiert. Beim Öffnen wird ein Comic zuerst heruntergeladen, und diese Kopie verschwindet, wenn du ihn schließt. Tippe auf Download, um sie zu behalten; deine ersten 3 Downloads sind kostenlos. Bei BookOrbit meldest du dich mit einem OPDS-Benutzer aus den dortigen Einstellungen an.
+Neu: Lies die CBZ-Comics aus deiner BookOrbit- oder Calibre-Web-Bibliothek. Füge sie als OPDS-Server hinzu, die Adresse reicht. SpinRack lädt jeden Comic beim Öffnen herunter, kostenlos.
 
 Der geführte Zoom hält bei Doppelseiten jetzt auch in der Mitte, damit du die Zeichnung über den Falz siehst.
 

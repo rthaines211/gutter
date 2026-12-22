@@ -1,6 +1,6 @@
 New: page curl. The page bends under your finger as you turn it, with an optional page sound. In the reader, open Aa > More reader settings > Page turn and pick Curl. It's part of SpinRack Pro, and free in your first comic with it on.
 
-New: BookOrbit and Calibre-Web. Choose OPDS as the server type, enter your server's address and login, and your CBZ comics show up grouped by series. Opening a comic downloads it first, and that copy goes away when you close it. Tap Download to keep it; your first 3 downloads are free. For BookOrbit, sign in with an OPDS user from its settings.
+New: read the CBZ comics in your BookOrbit or Calibre-Web library. Add it as an OPDS server with just its address. SpinRack downloads each comic when you open it, free.
 
 Guided zoom on two-page spreads now stops in the middle too, so you see the art across the fold.
 

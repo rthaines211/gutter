@@ -1,6 +1,6 @@
 Nuevo: página que se curva. La página se dobla bajo tu dedo al pasarla, con un sonido opcional. En el lector, abre Aa > More reader settings > Page turn y elige Curl. Es parte de SpinRack Pro, y es gratis en tu primer cómic con la opción activada.
 
-Nuevo: BookOrbit y Calibre-Web. Elige OPDS como tipo de servidor, escribe la dirección de tu servidor y tus datos de acceso, y tus cómics CBZ aparecen agrupados por serie. Al abrir un cómic, primero se descarga, y esa copia se borra cuando lo cierras. Toca Download para conservarla; tus primeras 3 descargas son gratis. Para BookOrbit, inicia sesión con un usuario OPDS de su configuración.
+Nuevo: lee los cómics CBZ de tu biblioteca de BookOrbit o Calibre-Web. Agrégala como servidor OPDS solo con su dirección. SpinRack descarga cada cómic al abrirlo, gratis.
 
 El zoom guiado en páginas dobles ahora también se detiene en el centro, para que veas el dibujo que cruza el pliegue.
 
