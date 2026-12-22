@@ -39,6 +39,7 @@ MacServerStatus _status({
       launchAtLogin: false,
       suggestedPort: suggestedPort,
       problem: problem,
+      matchingData: '/cv.db',
     );
 
 /// Records calls instead of reaching Swift.
