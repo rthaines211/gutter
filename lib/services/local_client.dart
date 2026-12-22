@@ -132,6 +132,7 @@ class LocalClient extends ApiClient with LocalReaderData {
       title: c['comic_name'] as String? ?? '',
       series: c['series_name'] as String?,
       number: c['number'] as String?,
+      publisher: c['publisher'] as String?,
       pageCount: c['page_count'] as int? ?? 0,
     );
   }
@@ -152,8 +153,20 @@ class LocalClient extends ApiClient with LocalReaderData {
   @override
   Future<void> batchDeleteProgress(List<String> comicIds) async {}
 
+  /// The credits an import saved (the free shelf's scanner and source),
+  /// else null, so the Credits sheet falls back to ComicInfo.
   @override
-  Future<List<Creator>?> fetchIssueCredits(String comicId) async => null;
+  Future<List<Creator>?> fetchIssueCredits(String comicId) async {
+    final c = (await _comics()).firstWhere((c) => c['comic_id'] == comicId,
+        orElse: () => const {});
+    final credits = [
+      for (final e in c['credits'] as List<dynamic>? ?? const [])
+        if (e is Map<String, dynamic>)
+          Creator(
+              name: e['name'] as String? ?? '', role: e['role'] as String? ?? ''),
+    ].where((e) => e.name.isNotEmpty).toList();
+    return credits.isEmpty ? null : credits;
+  }
 
   /// Always reachable: there is no server to lose.
   @override

@@ -8,10 +8,12 @@ import 'config/flavor.dart';
 import 'config/platform.dart';
 import 'widgets/mac_menus.dart';
 import 'providers/app_breadcrumbs.dart';
+import 'providers/free_shelf_provider.dart';
 import 'providers/mac_first_run_provider.dart';
 import 'screens/mac_first_run_screen.dart';
 import 'providers/scheme_provider.dart';
 import 'providers/source_provider.dart';
+import 'screens/free_shelf_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'services/breadcrumb_route_observer.dart';
 import 'widgets/app_shell.dart';
@@ -55,11 +57,18 @@ class ComicReaderApp extends ConsumerWidget {
         // Above the Navigator, so the menus and ⌘F work on every route.
         return ReduceMotion(child: isMac ? MacMenus(child: app) : app);
       },
-      // Saving a URL in onboarding rebuilds this into the shell.
+      // A first launch on iOS opens on the free shelf, with server setup as
+      // one of its buttons (Android and the Mac, with no local source, keep
+      // the server form). Saving a server or adding a comic rebuilds this
+      // into the shell; anyone with a source set up lands there as before.
       home: switch (isMac ? ref.watch(macFirstRunProvider) : false) {
         null => const Scaffold(),
         true => const MacFirstRunScreen(),
-        false => needsServer ? const OnboardingScreen() : const AppShell(),
+        false => needsServer
+            ? (freeShelfAvailable
+                ? const FreeShelfScreen(welcome: true)
+                : const OnboardingScreen())
+            : const AppShell(),
       },
     );
   }
