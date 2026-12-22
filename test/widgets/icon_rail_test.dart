@@ -5,7 +5,9 @@ import 'package:comic_reader_app/providers/providers.dart';
 import 'package:comic_reader_app/config/flavor.dart';
 import 'package:comic_reader_app/config/platform.dart';
 import 'package:comic_reader_app/providers/connectivity_provider.dart';
+import 'package:comic_reader_app/providers/mac_server_provider.dart';
 import 'package:comic_reader_app/providers/navigation_provider.dart';
+import 'package:comic_reader_app/services/mac_server.dart';
 import 'package:comic_reader_app/widgets/icon_rail.dart';
 
 const _accent = Color(0xFF0A84FF);
@@ -16,11 +18,18 @@ Widget _host({NavDestination initial = NavDestination.read, bool online = true})
         gutterFeaturesProvider.overrideWith((ref) => !isStore),
         navigationProvider.overrideWith(() => _FakeNavigationNotifier(initial)),
         connectivityProvider.overrideWith(() => _FixedConnectivity(online)),
+        macServerProvider.overrideWith(_Matching.new),
       ],
       child: const MaterialApp(
         home: Scaffold(body: IconRail(accent: _accent)),
       ),
     );
+
+class _Matching extends MacServerNotifier {
+  @override
+  MacServerStatus? build() => MacServerStatus.fromMap(
+      {'state': 'running', 'matchingData': '/cv.db'});
+}
 
 class _FakeNavigationNotifier extends NavigationNotifier {
   final NavDestination initial;

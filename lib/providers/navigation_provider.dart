@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/platform.dart';
+import 'mac_server_provider.dart';
 import 'providers.dart';
 
 /// Represents which screen is showing in the app shell.
@@ -44,10 +45,14 @@ const macHiddenDestinations = {
 
 /// Destinations hidden right now: the personal-only ones, in the store app or
 /// on a source that isn't a Gutter server ([libraryFeaturesProvider]), and
-/// the ones this platform doesn't have.
+/// the ones this platform doesn't have. LCS shows Inbox only while matching is
+/// on, so also not before the server's first status.
 final hiddenDestinationsProvider = Provider<Set<NavDestination>>((ref) => {
       if (isMac) ...macHiddenDestinations else NavDestination.server,
       if (!ref.watch(libraryFeaturesProvider)) ...storeHiddenDestinations,
+      if (isMac &&
+          ref.watch(macServerProvider.select((s) => s?.matchingData == null)))
+        NavDestination.review,
     });
 
 /// Destinations that need the server; hidden while offline.

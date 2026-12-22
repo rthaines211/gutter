@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/review_item.dart';
 import '../services/api_client.dart';
+import 'navigation_provider.dart';
 import 'providers.dart';
 
 class ReviewQueueState {
@@ -104,9 +105,9 @@ final reviewQueueProvider =
       retry: (_, _) => null,
     );
 
-/// 0 without fetching where Review is hidden (no [libraryFeaturesProvider]).
+/// 0 without fetching where Review is hidden ([hiddenDestinationsProvider]).
 final reviewCountProvider = Provider<int>(
-  (ref) => !ref.watch(libraryFeaturesProvider)
+  (ref) => ref.watch(hiddenDestinationsProvider).contains(NavDestination.review)
       ? 0
       : ref.watch(reviewQueueProvider).value?.items.length ?? 0,
 );

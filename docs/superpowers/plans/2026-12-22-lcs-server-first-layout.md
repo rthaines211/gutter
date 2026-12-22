@@ -17,8 +17,8 @@
 | 1 Server page and sidebar | 1 | gutter | `lib/` except the files PRs 2 and 3 own; `CLAUDE.md` | now |
 | 3 Swift plumbing, menu bar, first run | 1 | gutter | `macos/`, `lib/screens/mac_first_run_screen.dart` and its tests | now |
 | 4 Keep offline series | 1 | gutter-server | that repo | now |
-| 2 Settings and Inbox | 2 | gutter | new `lib/screens/mac_settings_screen.dart`, `lib/widgets/mac_menus.dart`, the Inbox condition in `lib/providers/navigation_provider.dart`, `CLAUDE.md` | 1 and 3 are merged |
-| 5 Serve while a folder is offline | 2 | gutter | `macos/Runner/ServerSupervisor.swift`, `macos/Runner/StatusMenu.swift` and their tests | 3 and 4 are merged |
+| 2 Settings and Inbox | 2 | gutter | new `lib/screens/mac_settings_screen.dart`, `lib/widgets/mac_menus.dart`, the Inbox condition in `lib/providers/navigation_provider.dart`, the filter chips in `lib/screens/library_screen.dart`, `CLAUDE.md` | 1 and 3 are merged (done Dec 22) |
+| 5 Serve while a folder is offline | 2 | gutter | `macos/Runner/ServerSupervisor.swift`, `macos/Runner/StatusMenu.swift` and their tests, `macos/scripts/check-helper.sh`, `lib/screens/mac_server_screen.dart` and its tests | 3 and 4 are merged (done Dec 22) |
 
 A session that needs a change in a file it doesn't own stops and says so.
 
@@ -160,8 +160,12 @@ Work in a new worktree of `~/Projects/gutter-server` cut from `origin/main`. Tha
 - [ ] Failing tests: `review` is hidden on the Mac when `matchingData` is null and shown when it's set; off the Mac nothing changes; hiding it while it's open lands on Server; the review count isn't fetched while it's hidden.
 - [ ] Failing tests for Settings: exactly the sections General, Server, Metadata, Reader, Advanced; no Servers, Downloads, Sleep, Pro, offline or rename rows.
 - [ ] General: launch at login, theme, accent. Server: password and port, each confirming first that connected devices will need the new value; reject an empty password and a port outside 1–65535. Metadata: ComicVine key, matching data (choose, or remove), scan schedule through the server's `/admin/scan/schedule` (read its handler for the exact shape; disabled with a reason while the server is stopped). Reader: page layout and direction, through the existing settings notifiers. Advanced: Show Logs, Copy Diagnostics.
+- [ ] `chooseMatchingData()` and `clearMatchingData()` can fail with a readable message (for example, the file isn't a database). Settings shows it; cancelling the panel shows nothing.
+- [ ] While the first server status hasn't arrived, Inbox is hidden. The ⌥⌘2 menu item goes with it; Series keeps ⌥⌘3.
+- [ ] Series on the Mac has no "On iPad" filter chip (LCS has no downloads). Failing test first; the iPad keeps it.
 - [ ] Settings… (⌘,) opens this screen on the Mac. About, Privacy and Licenses go in the LCS menu.
-- [ ] Update `CLAUDE.md`. Full suite and `flutter analyze`; commit; open the PR.
+- [ ] Update `CLAUDE.md`: Settings and Inbox, plus the lines PR 3 left in its description (`gh pr view 151`). Also replace the dev-run recipe under Build & Run: `defaults write com.ryanhaines.spinrack …` changes the real LCS when it's installed. What works is a copy of the app with its own bundle id (`com.ryanhaines.spinrack.lcstest`), re-signed, `CFFIXED_USER_HOME` and `HOME` set to a scratch home that has its own default keychain, and the `port`, `migratedFromLCS` and `keychainService` defaults written to that bundle id. Preferences ignore `CFFIXED_USER_HOME`, so the bundle id is what separates them. A re-signed build blocks on a keychain prompt for an item an earlier build made: use a new scratch keychain per build.
+- [ ] Full suite and `flutter analyze`; commit; open the PR.
 
 ---
 
@@ -171,10 +175,11 @@ Work in a new worktree of `~/Projects/gutter-server` cut from `origin/main`. Tha
 
 - [ ] Failing tests: with one folder online and one offline the helper starts, with `-bookmark` for the first and `-offline <path>` for the second; the state is running and the problem is `offline`; with every folder offline it still doesn't start, as today.
 - [ ] Failing test: a folder whose path can't be read from its bookmark is never passed as `-offline`; the start is held instead, since the server couldn't protect it.
+- [ ] The helper's contract (server PR 20): `-offline` takes the absolute path the folder was last opened under; `-bookmark` and `-offline` together are the whole folder list, so leaving a folder out of both removes its series; a folder given as `-offline` stays offline until the helper restarts. Read `flags.go` in gutter-server's `origin/main` to confirm before relying on it.
 - [ ] A share unmounting restarts the helper with that folder offline. A share mounting restarts it with the folder back; add the mount observer.
 - [ ] The helper must support `-offline`: an older one would exit on the unknown flag. `check-helper.sh` checks for it, as it does for `-bookmark`.
 - [ ] Change the Server page's offline line to say the other folders are still being served.
-- [ ] Swift tests and the full Flutter suite; commit; open the PR.
+- [ ] Swift tests and the full Flutter suite; commit; open the PR. Don't edit `CLAUDE.md` (PR 2 has it): put the lines it needs in the PR description.
 
 ## After each wave (coordinating session)
 

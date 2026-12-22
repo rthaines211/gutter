@@ -139,6 +139,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   void _onConnectivity(bool online) {
+    if (isMac) return; // no downloads: that view would be empty
     final status = ref.read(libraryFilterProvider).status;
     final filters = ref.read(libraryFilterProvider.notifier);
     if (!online && status == 'all') {
