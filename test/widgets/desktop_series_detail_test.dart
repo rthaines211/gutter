@@ -13,6 +13,7 @@ import 'package:comic_reader_app/providers/navigation_provider.dart';
 import 'package:comic_reader_app/providers/providers.dart';
 import 'package:comic_reader_app/providers/review_provider.dart';
 import 'package:comic_reader_app/providers/source_provider.dart';
+import 'package:comic_reader_app/screens/reader_screen.dart';
 import 'package:comic_reader_app/widgets/desktop_series_detail.dart';
 
 SeriesIssue issue(String n,
@@ -137,23 +138,36 @@ void main() {
     expect(find.text('0 of 3 read'), findsOneWidget);
   });
 
-  testWidgets('continue names the in-progress issue', (t) async {
+  testWidgets('one small Read button, no Continue', (t) async {
     await pumpDetail(t, series(threeIssues));
-    expect(find.text('Continue #2'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Read'), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.textContaining('Continue'), findsNothing);
   });
 
-  testWidgets('start when unread', (t) async {
-    await pumpDetail(t, series([issue('1'), issue('2')]));
-    expect(find.text('Start #1'), findsOneWidget);
+  testWidgets('Read opens the in-progress issue', (t) async {
+    await pumpDetail(t, series(threeIssues));
+    await t.tap(find.widgetWithText(OutlinedButton, 'Read'));
+    await t.pump();
+    final route = t.widget<ReaderScreen>(
+        find.byType(ReaderScreen, skipOffstage: false));
+    expect((route.comicId, route.initialPage), ('c2', 4));
+    // The real reader leaves timers behind; let them lapse.
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 30));
   });
 
-  testWidgets('read again when all read', (t) async {
-    await pumpDetail(
-        t,
-        series([issue('1', status: 'completed'), issue('2', status: 'completed')],
-            read: 2));
-    expect(find.text('Read again'), findsOneWidget);
-    expect(find.text('2 of 2 read'), findsOneWidget);
+  test('Read falls back to the first unread, then the first issue', () {
+    expect(resumeIssueOf(series([issue('1', status: 'completed'), issue('2')]))!.id,
+        'c2');
+    expect(
+        resumeIssueOf(series([
+          issue('1', status: 'completed'),
+          issue('2', status: 'completed')
+        ]))!
+            .id,
+        'c1');
+    expect(resumeIssueOf(series([])), isNull);
   });
 
   testWidgets('banner when unmatched', (t) async {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/app_theme.dart';
 import '../config/layout_breakpoint.dart';
+import '../config/platform.dart';
 import '../config/scheme.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/connectivity_provider.dart';
@@ -13,6 +14,7 @@ import '../screens/arcs_screen.dart';
 import '../screens/creators_screen.dart';
 import '../screens/downloads_screen.dart';
 import '../screens/library_screen.dart';
+import '../screens/mac_server_screen.dart';
 import '../screens/more_screen.dart';
 import '../screens/queues_screen.dart';
 import '../screens/read_screen.dart';
@@ -86,21 +88,23 @@ class AppShell extends ConsumerWidget {
     ref.listen<bool>(connectivityProvider, (_, online) {
       if (!online &&
           onlineOnlyDestinations.contains(ref.read(navigationProvider))) {
-        ref.read(navigationProvider.notifier).go(NavDestination.read);
+        ref.read(navigationProvider.notifier).go(homeDestination);
       }
     });
 
     // Switching to a Komga/Kavita source hides the Gutter-only tabs.
     ref.listen<Set<NavDestination>>(hiddenDestinationsProvider, (_, hidden) {
       if (hidden.contains(ref.read(navigationProvider))) {
-        ref.read(navigationProvider.notifier).go(NavDestination.read);
+        ref.read(navigationProvider.notifier).go(homeDestination);
       }
     });
 
     if (LayoutBreakpoint.isDesktop(context)) {
       return _buildDesktop(context, ref);
     }
-    if (LayoutBreakpoint.isTablet(context)) {
+    // A narrow full-screen split on the Mac still gets the rail: the phone tabs
+    // have no Server.
+    if (LayoutBreakpoint.isTablet(context) || isMac) {
       return _buildTablet(context, ref);
     }
     return _buildPhone(context, ref);
@@ -228,5 +232,6 @@ class AppShell extends ConsumerWidget {
     SettingsScreen(),
     ReviewScreen(),
     CreatorsScreen(),
+    MacServerScreen(),
   ];
 }

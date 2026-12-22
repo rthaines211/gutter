@@ -3,10 +3,13 @@ import 'package:comic_reader_app/models/scan_status.dart';
 import 'package:comic_reader_app/models/series.dart';
 import 'package:comic_reader_app/providers/connectivity_provider.dart';
 import 'package:comic_reader_app/providers/library_provider.dart';
+import 'package:comic_reader_app/providers/mac_server_provider.dart';
 import 'package:comic_reader_app/providers/mirror_provider.dart';
+import 'package:comic_reader_app/providers/navigation_provider.dart';
 import 'package:comic_reader_app/providers/providers.dart';
 import 'package:comic_reader_app/screens/library_screen.dart';
 import 'package:comic_reader_app/services/api_client.dart';
+import 'package:comic_reader_app/services/mac_server.dart';
 import 'package:comic_reader_app/widgets/desktop_series_detail.dart';
 import 'package:comic_reader_app/widgets/series_detail_panel.dart';
 import 'package:comic_reader_app/widgets/series_grid_tile.dart';
@@ -21,6 +24,13 @@ class _Online extends ConnectivityNotifier {
   bool build() => true;
 }
 
+class _Mac extends MacServerNotifier {
+  _Mac(this.serverState);
+  final String serverState;
+  @override
+  MacServerStatus? build() => MacServerStatus.fromMap({'state': serverState});
+}
+
 class _FakeApi extends ApiClient {
   _FakeApi() : super(baseUrl: 'http://t', deviceId: 'd');
   @override
@@ -31,7 +41,7 @@ void main() {
   setUp(() => isMac = true);
   tearDown(() => isMac = false);
 
-  testWidgets('desktop tap opens full detail, not split', (t) async {
+  Future<void> pumpLibrary(WidgetTester t, {String state = 'running'}) async {
     t.view.physicalSize = const Size(1280, 800);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -39,6 +49,7 @@ void main() {
       connectivityProvider.overrideWith(_Online.new),
       isCustomSourceProvider.overrideWithValue(true),
       apiClientProvider.overrideWithValue(_FakeApi()),
+      macServerProvider.overrideWith(() => _Mac(state)),
       syncEngineProvider.overrideWithValue(null),
       libraryProvider.overrideWith((ref) => Stream.value([
             Series.fromJson({'id': 's1', 'name': 'Saga', 'cover_url': ''}),
@@ -50,7 +61,42 @@ void main() {
     ));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
+  }
 
+  for (final state in ['stopped', 'offline']) {
+    testWidgets('$state: series still list, under a banner to Server', (t) async {
+      await pumpLibrary(t, state: state);
+      expect(find.byType(SeriesGridTile), findsOneWidget);
+      expect(find.text('The server is stopped.'), findsOneWidget);
+      final c = ProviderScope.containerOf(t.element(find.byType(LibraryScreen)));
+      c.read(navigationProvider.notifier).go(NavDestination.library);
+      await t.tap(find.text('Server'));
+      expect(c.read(navigationProvider), NavDestination.server);
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+
+  for (final state in ['stopped', 'offline']) {
+    testWidgets('$state: the one banner stays with a series open', (t) async {
+      await pumpLibrary(t, state: state);
+      await t.tap(find.byType(SeriesGridTile));
+      await t.pump();
+      await t.pump();
+      expect(find.byType(DesktopSeriesDetail), findsOneWidget);
+      expect(find.text('The server is stopped.').hitTestable(), findsOneWidget);
+      expect(find.text('The server is stopped.', skipOffstage: false),
+          findsOneWidget);
+      final c = ProviderScope.containerOf(t.element(find.byType(LibraryScreen)));
+      c.read(navigationProvider.notifier).go(NavDestination.library);
+      await t.tap(find.text('Server'));
+      expect(c.read(navigationProvider), NavDestination.server);
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('desktop tap opens full detail, not split', (t) async {
+    await pumpLibrary(t);
+    expect(find.text('The server is stopped.'), findsNothing);
     await t.tap(find.byType(SeriesGridTile));
     await t.pump();
     await t.pump();

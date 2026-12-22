@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/app_theme.dart';
 import '../config/flavor.dart';
 import '../config/comic_style.dart';
+import '../config/platform.dart';
 import '../config/scheme.dart';
 import '../widgets/privacy_sheet.dart';
 import '../widgets/spinrack_mark.dart';
@@ -244,7 +245,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   iconColor: AppTheme.green,
                   title: 'Server',
                   children: [
-                    _NavRow(
+                    // LCS shows only the server it runs.
+                    if (!isMac) _NavRow(
                       label: 'Servers',
                       value: ref.watch(activeSourceProvider).name,
                       onTap: () => _push(const ServersScreen(), '/servers'),

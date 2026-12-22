@@ -8,7 +8,6 @@ import 'package:comic_reader_app/models/server_source.dart';
 import 'package:comic_reader_app/providers/mac_server_provider.dart';
 import 'package:comic_reader_app/providers/providers.dart';
 import 'package:comic_reader_app/providers/source_provider.dart';
-import 'package:comic_reader_app/services/mac_server.dart';
 
 const channel = MethodChannel('app.spinrack/server');
 
@@ -56,6 +55,14 @@ Future<void> _settle(ProviderContainer c) async {
   }
 }
 
+/// The Swift side pushing a status.
+Future<void> _push(ProviderContainer c, Map<String, Object?> status) async {
+  await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .handlePlatformMessage(channel.name,
+          channel.codec.encodeMethodCall(MethodCall('status', status)), (_) {});
+  await _settle(c);
+}
+
 ServerSource _local(int port, String password) => ServerSource(
       id: 'default',
       name: 'My Server',
@@ -88,13 +95,99 @@ void main() {
     expect(c.read(macServerProvider)?.state, 'running');
   });
 
-  test('keeps a user-typed default source', () async {
-    final typed = ServerSource.createDefault(url: 'https://komga.example');
-    expect(
-        adoptLocalServer(typed, MacServerStatus.fromMap(statusMap())), isNull);
-    final c = await _container(statusMap(), defaultSource: typed);
+  test('while the server is down its source carries no login', () async {
+    final c = await _container(statusMap());
     await _settle(c);
-    expect(c.read(activeSourceProvider).baseUrl, 'https://komga.example');
+    expect(c.read(activeSourceProvider).password, 'pw');
+    // Another app can take the port now; it must not be sent the password.
+    for (final state in ['stopped', 'offline', 'starting']) {
+      await _push(c, statusMap(state: state));
+      final s = c.read(activeSourceProvider);
+      expect(s.authHeaders, isEmpty, reason: state);
+      expect((s.username, s.password), (null, null), reason: state);
+      expect(s.baseUrl, 'http://127.0.0.1:18081', reason: state);
+      await _push(c, statusMap());
+      expect(c.read(activeSourceProvider).password, 'pw', reason: state);
+    }
+  });
+
+  test('a saved login is not used at launch before the first status', () async {
+    final first = await _container(statusMap());
+    await _settle(first);
+    final id = first.read(activeSourceProvider).id;
+    final relaunched = ProviderContainer(overrides: [
+      sharedPrefsProvider.overrideWithValue(first.read(sharedPrefsProvider)),
+      sourceCredentialsProvider.overrideWithValue(
+          {id: (password: 'pw', apiKey: null, catalogPath: null)}),
+    ]);
+    addTearDown(relaunched.dispose);
+    expect(relaunched.read(activeSourceProvider).id, id);
+    expect(relaunched.read(activeSourceProvider).authHeaders, isEmpty);
+    await _settle(relaunched);
+    expect(relaunched.read(activeSourceProvider).password, 'pw');
+  });
+
+  group('with another server saved', () {
+    const komga = ServerSource(
+      id: 'default',
+      name: 'Komga',
+      type: SourceType.komga,
+      baseUrl: 'https://komga.example',
+      authType: AuthType.basic,
+      username: 'me',
+      password: 'theirs',
+      isDefault: true,
+    );
+    ServerSource saved(ProviderContainer c) =>
+        c.read(sourceListProvider).singleWhere((s) => s.id == 'default');
+
+    test('LCS shows its own server and leaves the other one alone', () async {
+      final c = await _container(statusMap(), defaultSource: komga);
+      await _settle(c);
+      expect(c.read(activeSourceProvider).baseUrl, 'http://127.0.0.1:18081');
+      expect(c.read(activeSourceProvider).password, 'pw');
+      expect(saved(c).type, SourceType.komga);
+      expect(saved(c).baseUrl, 'https://komga.example');
+      expect((saved(c).username, saved(c).password), ('me', 'theirs'));
+    });
+
+    test('later statuses update that source in place', () async {
+      final c = await _container(statusMap(), defaultSource: komga);
+      await _settle(c);
+      final id = c.read(activeSourceProvider).id;
+      await _push(c, statusMap(port: 18083, password: 'later'));
+      expect(c.read(sourceListProvider), hasLength(2));
+      expect(c.read(activeSourceProvider).id, id);
+      expect(c.read(activeSourceProvider).baseUrl, 'http://127.0.0.1:18083');
+      expect(c.read(activeSourceProvider).password, 'later');
+      expect(saved(c).baseUrl, 'https://komga.example');
+    });
+
+    test('a stopped server still replaces it, with no address yet', () async {
+      final c = await _container(statusMap(state: 'stopped'),
+          defaultSource: komga);
+      await _settle(c);
+      expect(c.read(activeSourceProvider).baseUrl, '');
+      await _push(c, statusMap());
+      expect(c.read(sourceListProvider), hasLength(2));
+      expect(c.read(activeSourceProvider).baseUrl, 'http://127.0.0.1:18081');
+    });
+
+    test('another Gutter server on this Mac is not taken over', () async {
+      final c = await _container(statusMap(), defaultSource: komga);
+      c.read(sourceListProvider.notifier).add(const ServerSource(
+            id: 'other',
+            name: 'Other',
+            type: SourceType.custom,
+            baseUrl: 'http://127.0.0.1:9000',
+            authType: AuthType.none,
+          ));
+      await _settle(c);
+      expect(
+          c.read(sourceListProvider).singleWhere((s) => s.id == 'other').baseUrl,
+          'http://127.0.0.1:9000');
+      expect(c.read(activeSourceProvider).baseUrl, 'http://127.0.0.1:18081');
+    });
   });
 
   test('follows port and password changes', () async {

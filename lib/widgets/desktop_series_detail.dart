@@ -36,22 +36,12 @@ void openSeriesIssue(BuildContext context, SeriesDetail detail, SeriesIssue issu
   ));
 }
 
-/// The issue Continue opens: in progress first, else the first unread, else
+/// The issue Read opens: in progress first, else the first unread, else
 /// (all read) the first.
 SeriesIssue? resumeIssueOf(SeriesDetail d) =>
     d.issues.where((i) => i.status == 'in_progress').firstOrNull ??
     d.issues.where((i) => i.status == 'unread').firstOrNull ??
     d.issues.firstOrNull;
-
-/// "Continue #2", "Start #1", "Read again"; one-shots drop the number.
-String resumeLabelOf(SeriesDetail d) {
-  final issue = resumeIssueOf(d);
-  if (issue == null) return 'Start';
-  final anyRead = d.issues.any((i) => i.status != 'unread');
-  if (d.issues.every((i) => i.status == 'completed')) return 'Read again';
-  final verb = anyRead ? 'Continue' : 'Start';
-  return d.issues.length == 1 ? verb : '$verb ${issue.displayName}';
-}
 
 /// "DC · 2016–2020": publisher, first year (start year, else year) and the
 /// latest issue cover year; missing parts are left out.
@@ -249,13 +239,12 @@ class _DesktopSeriesDetailState extends ConsumerState<DesktopSeriesDetail> {
                     Text('${d.readCount} of ${d.issueCount} read',
                         style: TextStyle(fontSize: 12, color: s.t3)),
                     const SizedBox(height: 16),
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: accent),
+                    // Small on purpose: this page is for looking after files.
+                    OutlinedButton(
                       onPressed: resume == null
                           ? null
                           : () => openSeriesIssue(context, d, resume),
-                      icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                      label: Text(resumeLabelOf(d)),
+                      child: const Text('Read'),
                     ),
                   ],
                 ),

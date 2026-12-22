@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/app_theme.dart';
+import '../config/platform.dart';
 import '../config/scheme.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/navigation_provider.dart';
@@ -24,6 +25,12 @@ class IconRail extends ConsumerWidget {
     (dest: NavDestination.queues, icon: Icons.playlist_play_rounded, label: 'Queues'),
     (dest: NavDestination.arcs, icon: Icons.account_tree_rounded, label: 'Arcs'),
     (dest: NavDestination.stats, icon: Icons.bar_chart_rounded, label: 'Stats'),
+  ];
+
+  static const _macDestinations = [
+    (dest: NavDestination.server, icon: Icons.dns_rounded, label: 'Server'),
+    (dest: NavDestination.review, icon: Icons.inbox_rounded, label: 'Inbox'),
+    (dest: NavDestination.library, icon: Icons.auto_stories_rounded, label: 'Series'),
   ];
 
   @override
@@ -51,7 +58,7 @@ class IconRail extends ConsumerWidget {
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 4),
               children: [
-                for (final d in _destinations)
+                for (final d in isMac ? _macDestinations : _destinations)
                   if ((!offline || !onlineOnlyDestinations.contains(d.dest)) &&
                       !hidden.contains(d.dest))
                   _RailTile(
@@ -65,7 +72,7 @@ class IconRail extends ConsumerWidget {
               ],
             ),
           ),
-          Padding(
+          if (!hidden.contains(NavDestination.settings)) Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: SafeArea(
               top: false,

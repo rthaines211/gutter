@@ -58,17 +58,18 @@ void main() {
   test('go items call go', () {
     _item('Series').onSelected!();
     expect(_went, [NavDestination.library]);
-    final s = _item('Home').shortcut! as SingleActivator;
+    final s = _item('Server').shortcut! as SingleActivator;
     expect((s.trigger, s.meta, s.alt, s.control, s.shift),
         (LogicalKeyboardKey.digit1, true, true, false, false));
+    final go = macMenus(_actions()).firstWhere((m) => m.label == 'Go');
+    expect(_all([go]).skip(1).map((i) => i.label), ['Server', 'Inbox', 'Series']);
   });
 
   test('go items for hidden destinations are left out', () {
     final labels = _all(macMenus(_actions(
-            hidden: {NavDestination.review, NavDestination.arcs})))
+            hidden: {NavDestination.review})))
         .map((i) => i.label);
     expect(labels, isNot(contains('Inbox')));
-    expect(labels, isNot(contains('Arcs')));
     expect(labels, contains('Series'));
   });
 

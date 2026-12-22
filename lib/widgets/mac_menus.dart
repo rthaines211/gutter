@@ -31,12 +31,9 @@ class MacMenuActions {
 
 /// ⌘1–⌘3 stay free for the reader's layouts and ⌘K for the palette.
 const _goItems = [
-  (dest: NavDestination.read, label: 'Home', key: LogicalKeyboardKey.digit1),
+  (dest: NavDestination.server, label: 'Server', key: LogicalKeyboardKey.digit1),
   (dest: NavDestination.review, label: 'Inbox', key: LogicalKeyboardKey.digit2),
   (dest: NavDestination.library, label: 'Series', key: LogicalKeyboardKey.digit3),
-  (dest: NavDestination.arcs, label: 'Arcs', key: LogicalKeyboardKey.digit4),
-  (dest: NavDestination.creators, label: 'Creators', key: LogicalKeyboardKey.digit5),
-  (dest: NavDestination.queues, label: 'Queues', key: LogicalKeyboardKey.digit6),
 ];
 
 /// The Mac menu bar: LCS (the app menu), File, Edit, View, Go, Window.

@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:comic_reader_app/config/flavor.dart';
+import 'package:comic_reader_app/config/platform.dart';
 import 'package:comic_reader_app/providers/navigation_provider.dart';
 import 'package:comic_reader_app/providers/providers.dart';
 import 'package:comic_reader_app/screens/creators_screen.dart';
+import 'package:comic_reader_app/screens/mac_server_screen.dart';
 import 'package:comic_reader_app/screens/review_screen.dart';
 import 'package:comic_reader_app/widgets/app_shell.dart';
 
@@ -51,13 +53,57 @@ void main() {
     expect(n.tabIndex, 2);
   });
 
-  test('creators is appended last and has a tablet screen', () {
-    expect(NavDestination.values.last, NavDestination.creators);
+  test('server is appended last and every destination has a screen', () {
+    expect(NavDestination.values.last, NavDestination.server);
+    expect(AppShell.tabletScreens[NavDestination.server.index],
+        isA<MacServerScreen>());
     expect(AppShell.tabletScreens.length, NavDestination.values.length);
     expect(AppShell.tabletScreens[NavDestination.review.index],
         isA<ReviewScreen>());
     expect(AppShell.tabletScreens[NavDestination.creators.index],
         isA<CreatorsScreen>());
+  });
+
+  test('off the Mac, Server lands on Read', () {
+    final c = ProviderContainer(
+        overrides: [gutterFeaturesProvider.overrideWithValue(true)]);
+    addTearDown(c.dispose);
+    expect(c.read(navigationProvider), NavDestination.read);
+    c.read(navigationProvider.notifier).go(NavDestination.server);
+    expect(c.read(navigationProvider), NavDestination.read);
+  });
+
+  group('on the Mac', () {
+    setUp(() => isMac = true);
+    tearDown(() => isMac = false);
+
+    test('starts on Server, and removed pages land there', () {
+      final c = ProviderContainer(
+          overrides: [libraryFeaturesProvider.overrideWithValue(true)]);
+      addTearDown(c.dispose);
+      expect(c.read(navigationProvider), NavDestination.server);
+      final n = c.read(navigationProvider.notifier);
+      const kept = {
+        NavDestination.server,
+        NavDestination.review,
+        NavDestination.library,
+      };
+      for (final d in NavDestination.values) {
+        n.go(NavDestination.library);
+        n.go(d);
+        expect(c.read(navigationProvider),
+            kept.contains(d) ? d : NavDestination.server,
+            reason: '$d');
+      }
+    });
+
+    test('Inbox needs an LCS source', () {
+      final c = ProviderContainer(
+          overrides: [libraryFeaturesProvider.overrideWithValue(false)]);
+      addTearDown(c.dispose);
+      c.read(navigationProvider.notifier).go(NavDestination.review);
+      expect(c.read(navigationProvider), NavDestination.server);
+    });
   });
 
   test('store: going to a hidden destination lands on Read', () {
