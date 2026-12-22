@@ -27,7 +27,10 @@
 		5A1E0000000000000000000A /* StatusMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000000009 /* StatusMenu.swift */; };
 		5A1E00000000000000000006 /* ServerSupervisorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000000005 /* ServerSupervisorTests.swift */; };
 		5A1E0000000000000000000C /* LCSMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E0000000000000000000B /* LCSMigration.swift */; };
+		5A1E00000000000000000016 /* ReadingServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000000015 /* ReadingServer.swift */; };
+		5A1E00000000000000000018 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000000017 /* main.swift */; };
 		5A1E0000000000000000000E /* LCSMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E0000000000000000000D /* LCSMigrationTests.swift */; };
+		5A1E0000000000000000001A /* ReadingServerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000000019 /* ReadingServerTests.swift */; };
 		5A1E00000000000000000010 /* PanelBridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E0000000000000000000F /* PanelBridgeTests.swift */; };
 		5A1E00000000000000000012 /* PanelBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000000011 /* PanelBridge.swift */; };
 		5A1E00000000000000000014 /* PanelDetector.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000000013 /* PanelDetector.mlpackage */; };
@@ -78,7 +81,10 @@
 		5A1E00000000000000000009 /* StatusMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusMenu.swift; sourceTree = "<group>"; };
 		5A1E00000000000000000005 /* ServerSupervisorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSupervisorTests.swift; sourceTree = "<group>"; };
 		5A1E0000000000000000000B /* LCSMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LCSMigration.swift; sourceTree = "<group>"; };
+		5A1E00000000000000000015 /* ReadingServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingServer.swift; sourceTree = "<group>"; };
+		5A1E00000000000000000017 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		5A1E0000000000000000000D /* LCSMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LCSMigrationTests.swift; sourceTree = "<group>"; };
+		5A1E00000000000000000019 /* ReadingServerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingServerTests.swift; sourceTree = "<group>"; };
 		5A1E0000000000000000000F /* PanelBridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelBridgeTests.swift; sourceTree = "<group>"; };
 		5A1E00000000000000000011 /* PanelBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PanelBridge.swift; path = ../ios/Runner/PanelBridge.swift; sourceTree = SOURCE_ROOT; };
 		5A1E00000000000000000013 /* PanelDetector.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = PanelDetector.mlpackage; path = ../ios/Runner/PanelDetector.mlpackage; sourceTree = SOURCE_ROOT; };
@@ -136,6 +142,7 @@
 				331C80D7294CF71000263BE5 /* RunnerTests.swift */,
 				5A1E00000000000000000005 /* ServerSupervisorTests.swift */,
 				5A1E0000000000000000000D /* LCSMigrationTests.swift */,
+				5A1E00000000000000000019 /* ReadingServerTests.swift */,
 				5A1E0000000000000000000F /* PanelBridgeTests.swift */,
 			);
 			path = RunnerTests;
@@ -204,6 +211,8 @@
 				5A1E00000000000000000007 /* ServerChannel.swift */,
 				5A1E00000000000000000009 /* StatusMenu.swift */,
 				5A1E0000000000000000000B /* LCSMigration.swift */,
+				5A1E00000000000000000015 /* ReadingServer.swift */,
+				5A1E00000000000000000017 /* main.swift */,
 				5A1E00000000000000000011 /* PanelBridge.swift */,
 				5A1E00000000000000000013 /* PanelDetector.mlpackage */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
@@ -480,6 +489,7 @@
 				331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */,
 				5A1E00000000000000000006 /* ServerSupervisorTests.swift in Sources */,
 				5A1E0000000000000000000E /* LCSMigrationTests.swift in Sources */,
+				5A1E0000000000000000001A /* ReadingServerTests.swift in Sources */,
 				5A1E00000000000000000010 /* PanelBridgeTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -495,6 +505,8 @@
 				5A1E00000000000000000008 /* ServerChannel.swift in Sources */,
 				5A1E0000000000000000000A /* StatusMenu.swift in Sources */,
 				5A1E0000000000000000000C /* LCSMigration.swift in Sources */,
+				5A1E00000000000000000016 /* ReadingServer.swift in Sources */,
+				5A1E00000000000000000018 /* main.swift in Sources */,
 				5A1E00000000000000000012 /* PanelBridge.swift in Sources */,
 				5A1E00000000000000000014 /* PanelDetector.mlpackage in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
