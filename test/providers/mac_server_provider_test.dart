@@ -56,6 +56,14 @@ Future<void> _settle(ProviderContainer c) async {
   }
 }
 
+/// The Swift side pushing a status.
+Future<void> _push(ProviderContainer c, Map<String, Object?> status) async {
+  await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .handlePlatformMessage(channel.name,
+          channel.codec.encodeMethodCall(MethodCall('status', status)), (_) {});
+  await _settle(c);
+}
+
 ServerSource _local(int port, String password) => ServerSource(
       id: 'default',
       name: 'My Server',
@@ -88,13 +96,67 @@ void main() {
     expect(c.read(macServerProvider)?.state, 'running');
   });
 
-  test('keeps a user-typed default source', () async {
-    final typed = ServerSource.createDefault(url: 'https://komga.example');
-    expect(
-        adoptLocalServer(typed, MacServerStatus.fromMap(statusMap())), isNull);
-    final c = await _container(statusMap(), defaultSource: typed);
-    await _settle(c);
-    expect(c.read(activeSourceProvider).baseUrl, 'https://komga.example');
+  group('with another server saved', () {
+    const komga = ServerSource(
+      id: 'default',
+      name: 'Komga',
+      type: SourceType.komga,
+      baseUrl: 'https://komga.example',
+      authType: AuthType.basic,
+      username: 'me',
+      password: 'theirs',
+      isDefault: true,
+    );
+    ServerSource saved(ProviderContainer c) =>
+        c.read(sourceListProvider).singleWhere((s) => s.id == 'default');
+
+    test('LCS shows its own server and leaves the other one alone', () async {
+      final c = await _container(statusMap(), defaultSource: komga);
+      await _settle(c);
+      expect(c.read(activeSourceProvider).baseUrl, 'http://127.0.0.1:18081');
+      expect(c.read(activeSourceProvider).password, 'pw');
+      expect(saved(c).type, SourceType.komga);
+      expect(saved(c).baseUrl, 'https://komga.example');
+      expect((saved(c).username, saved(c).password), ('me', 'theirs'));
+    });
+
+    test('later statuses update that source in place', () async {
+      final c = await _container(statusMap(), defaultSource: komga);
+      await _settle(c);
+      final id = c.read(activeSourceProvider).id;
+      await _push(c, statusMap(port: 18083, password: 'later'));
+      expect(c.read(sourceListProvider), hasLength(2));
+      expect(c.read(activeSourceProvider).id, id);
+      expect(c.read(activeSourceProvider).baseUrl, 'http://127.0.0.1:18083');
+      expect(c.read(activeSourceProvider).password, 'later');
+      expect(saved(c).baseUrl, 'https://komga.example');
+    });
+
+    test('a stopped server still replaces it, with no address yet', () async {
+      final c = await _container(statusMap(state: 'stopped'),
+          defaultSource: komga);
+      await _settle(c);
+      expect(c.read(activeSourceProvider).baseUrl, '');
+      await _push(c, statusMap());
+      expect(c.read(sourceListProvider), hasLength(2));
+      expect(c.read(activeSourceProvider).baseUrl, 'http://127.0.0.1:18081');
+    });
+
+    test('another Gutter server on this Mac is not taken over', () async {
+      final c = await _container(statusMap(), defaultSource: komga);
+      c.read(sourceListProvider.notifier).add(const ServerSource(
+            id: 'other',
+            name: 'Other',
+            type: SourceType.custom,
+            baseUrl: 'http://127.0.0.1:9000',
+            authType: AuthType.none,
+          ));
+      await _settle(c);
+      expect(
+          c.read(sourceListProvider).singleWhere((s) => s.id == 'other').baseUrl,
+          'http://127.0.0.1:9000');
+      expect(c.read(activeSourceProvider).baseUrl, 'http://127.0.0.1:18081');
+    });
   });
 
   test('follows port and password changes', () async {

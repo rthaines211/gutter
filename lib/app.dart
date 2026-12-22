@@ -34,7 +34,8 @@ class ComicReaderApp extends ConsumerWidget {
     ref.watch(readingPaceLearnerProvider);
     final breadcrumbs = ref.read(appBreadcrumbsProvider.notifier);
     final scheme = ref.watch(schemeProvider).scheme;
-    final needsServer =
+    // The Mac runs its own server, so it never asks for one.
+    final needsServer = !isMac &&
         ref.watch(activeSourceProvider.select((s) => s.baseUrl.isEmpty));
     return MaterialApp(
       navigatorKey: navigatorKey,
@@ -55,13 +56,16 @@ class ComicReaderApp extends ConsumerWidget {
       // offline strip while onboarding.
       builder: (context, child) {
         final splash = SpinRackSplash(child: child ?? const SizedBox.shrink());
-        final app = needsServer ? splash : ConnectivityOverlay(child: splash);
+        // On the Mac the Server page and Series' banner say it instead.
+        final app = needsServer || isMac
+            ? splash
+            : ConnectivityOverlay(child: splash);
         // Above the Navigator, so the menus and ⌘F work on every route.
         return ReduceMotion(child: isMac ? MacMenus(child: app) : app);
       },
       // A first launch on iOS opens on the free shelf, with server setup as
-      // one of its buttons (Android and the Mac, with no local source, keep
-      // the server form). Saving a server or adding a comic rebuilds this
+      // one of its buttons (Android, with no local source, keeps the
+      // server form). Saving a server or adding a comic rebuilds this
       // into the shell; anyone with a source set up lands there as before.
       home: switch (isMac ? ref.watch(macFirstRunProvider) : false) {
         null => const Scaffold(),

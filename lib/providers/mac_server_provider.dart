@@ -6,36 +6,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/platform.dart';
 import '../models/server_source.dart';
 import '../services/mac_server.dart';
+import 'providers.dart';
 import 'source_provider.dart';
 
 /// The Basic username the Mac app's server is reached with (any name works;
 /// the password is what the server checks).
 const macServerUsername = 'spinrack';
 
-/// The default source to switch to so the app reads from its own server, or
-/// null to leave [current] alone. Only a default with no server yet, or one
-/// already pointing at this Mac's server, follows it: a server the user
-/// typed is never overwritten.
-ServerSource? adoptLocalServer(ServerSource current, MacServerStatus status) {
-  final ours = current.baseUrl.isEmpty ||
-      (current.type == SourceType.custom &&
-          current.baseUrl.startsWith('http://127.0.0.1:'));
-  if (!ours) return null;
+/// Which saved source is this Mac's own server.
+const macOwnSourcePref = 'mac_own_source_id';
+
+/// [own] pointed at the running server, or null when it already is.
+ServerSource? followLocalServer(ServerSource own, MacServerStatus status) {
   final next = ServerSource(
-    id: current.id,
-    name: current.name,
+    id: own.id,
+    name: own.name,
     type: SourceType.custom,
     baseUrl: status.localUrl,
     authType: AuthType.basic,
     username: macServerUsername,
     password: status.password,
-    isDefault: current.isDefault,
+    isDefault: own.isDefault,
   );
-  final same = current.type == next.type &&
-      current.baseUrl == next.baseUrl &&
-      current.authType == next.authType &&
-      current.username == next.username &&
-      current.password == next.password;
+  final same = own.type == next.type &&
+      own.baseUrl == next.baseUrl &&
+      own.authType == next.authType &&
+      own.username == next.username &&
+      own.password == next.password;
   return same ? null : next;
 }
 
@@ -48,9 +45,10 @@ final macServerClientProvider = Provider<MacServer>((ref) {
   return server;
 });
 
-/// The bundled server's status on macOS (null elsewhere). While it's up, the
-/// default source follows it (see [adoptLocalServer]), so onboarding is
-/// skipped and a port or password change carries over after the restart.
+/// The bundled server's status on macOS (null elsewhere). LCS shows only its
+/// own server: the first status selects that source, and while the server is up
+/// the source follows its port and password. Other saved servers are never
+/// changed or removed.
 class MacServerNotifier extends Notifier<MacServerStatus?> {
   @override
   MacServerStatus? build() {
@@ -67,14 +65,46 @@ class MacServerNotifier extends Notifier<MacServerStatus?> {
   void _apply(MacServerStatus status) {
     if (!ref.mounted) return;
     state = status;
+    final own = _ownSource();
+    // Only while it's up: the port could be another app's until then, and the
+    // password must not go there.
     if (!status.isUp) return;
-    final sources = ref.read(sourceListProvider);
-    final current = sources.where((s) => s.isDefault).firstOrNull;
-    if (current == null) return;
-    final next = adoptLocalServer(current, status);
+    final next = followLocalServer(own, status);
     if (next != null) {
-      ref.read(sourceListProvider.notifier).setDefaultServer(next);
+      ref.read(sourceListProvider.notifier).edit(own.id, next);
     }
+  }
+
+  /// This Mac's own source, selected; added (with no address yet) when the
+  /// saved ones are all other servers.
+  ServerSource _ownSource() {
+    final prefs = ref.read(sharedPrefsProvider);
+    final sources = ref.read(sourceListProvider);
+    final savedId = prefs.getString(macOwnSourcePref);
+    var own = sources.where((s) => s.id == savedId).firstOrNull ??
+        // Before the pref existed, the default source followed the server.
+        sources
+            .where((s) =>
+                s.isDefault &&
+                (s.baseUrl.isEmpty ||
+                    (s.type == SourceType.custom &&
+                        s.baseUrl.startsWith('http://127.0.0.1:'))))
+            .firstOrNull;
+    if (own == null) {
+      own = ServerSource(
+        id: generateSourceId(),
+        name: 'This Mac',
+        type: SourceType.custom,
+        baseUrl: '',
+        authType: AuthType.none,
+      );
+      ref.read(sourceListProvider.notifier).add(own);
+    }
+    if (savedId != own.id) prefs.setString(macOwnSourcePref, own.id);
+    if (ref.read(activeSourceProvider).id != own.id) {
+      ref.read(activeSourceIdProvider.notifier).select(own.id);
+    }
+    return own;
   }
 }
 
