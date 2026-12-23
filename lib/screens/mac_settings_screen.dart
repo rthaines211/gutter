@@ -30,10 +30,13 @@ final _hasKeyProvider = FutureProvider.autoDispose<bool>(
     (ref) => ref.watch(macServerClientProvider).hasComicVineKey(),
     retry: (_, _) => null);
 
-/// Read again each time the screen opens, for when Claude last used it.
-final _readingServerProvider = FutureProvider.autoDispose(
-    (ref) => ref.watch(macServerClientProvider).readingServer(),
-    retry: (_, _) => null);
+/// Read again each time the screen opens, and on coming back from another app
+/// (Claude, say), for when Claude last used it.
+final _readingServerProvider = FutureProvider.autoDispose((ref) {
+  final back = AppLifecycleListener(onResume: ref.invalidateSelf);
+  ref.onDispose(back.dispose);
+  return ref.watch(macServerClientProvider).readingServer();
+}, retry: (_, _) => null);
 
 /// Makes the client for one check of a reading server. Tests override it.
 final readingHttpProvider =

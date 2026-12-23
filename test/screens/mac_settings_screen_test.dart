@@ -858,6 +858,17 @@ void main() {
       });
     }
 
+    testWidgets('coming back to LCS reads the last use again', (t) async {
+      final (mac, _, _) = await pump(t, reading: saved);
+      expect(find.text('$hint\nNot used yet.'), findsOneWidget);
+      mac.reading = MacReadingServer(
+          url: saved.url, issuesRead: 412, lastUsed: DateTime(2025, 1, 2, 9));
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(find.textContaining('Claude last used this'), findsOneWidget);
+    });
+
     testWidgets('a long address fits the smallest window', (t) async {
       final long = 'http://${'averylonghostname' * 12}.example:8080';
       await pump(t,
