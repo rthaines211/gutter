@@ -96,3 +96,11 @@ The helper (`local-comic-server`) first, then the app (`spinrack`), which also u
 ## Claude's calls, not Ryan's
 
 The queue name "From Claude", adding only at the end, one switch per function, the name check, and turning the switch off when the server changes.
+
+<!-- flow-decisions:start -->
+## Decisions
+
+| Who | Stage | Decision | Why | Confirmed |
+|---|---|---|---|---|
+| You | Brainstorm | Changes are approved in the Claude app's own Allow prompt, not in an LCS window | Least to build; Ryan picked A knowing "Always allow" skips it | ✓ |
+<!-- flow-decisions:end -->
