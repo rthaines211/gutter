@@ -89,8 +89,20 @@ List<ui.Rect> panelsFromRaw(
 }
 
 /// `panel_order.ordered_panels`: insets folded into their host ([fold]), then
-/// reading order, a spread's left page before its right.
-List<ui.Rect> orderPanels(List<ui.Rect> panels, {required int width, required int height, bool fold = false}) {
+/// reading order, a spread's left page before its right. [rtl] is the same order
+/// on the mirrored page: right to left in a row, a spread's right page first.
+List<ui.Rect> orderPanels(
+  List<ui.Rect> panels, {
+  required int width,
+  required int height,
+  bool fold = false,
+  bool rtl = false,
+}) {
+  if (rtl) {
+    ui.Rect flip(ui.Rect a) => ui.Rect.fromLTRB(width - a.right, a.top, width - a.left, a.bottom);
+    final mirrored = orderPanels(panels.map(flip).toList(), width: width, height: height, fold: fold);
+    return mirrored.map(flip).toList();
+  }
   var p = panels;
   if (fold) {
     p = [
