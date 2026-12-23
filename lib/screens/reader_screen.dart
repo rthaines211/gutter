@@ -2276,7 +2276,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     if (_quickSettingsOpen) setState(() => _quickSettingsOpen = false);
   }
 
-  /// A page view back from Scroll or two pages is still where it was left:
+  /// A page view back from Scroll or two pages starts at the page first opened:
   /// put it on [page] in one step. True if it had to move.
   bool _placeFreshPage(int page) {
     final reader = _pageReaderKey.currentState;
