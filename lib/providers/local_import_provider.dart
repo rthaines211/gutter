@@ -16,8 +16,8 @@ import 'navigation_provider.dart';
 import 'server_actions.dart';
 import 'source_provider.dart';
 
-/// Lets the person pick comic files (the system Files picker; iOS only, see
-/// `ComicPicker` in AppDelegate.swift). Returns the paths of *copies* in the
+/// Lets the person pick comic files (the system Files picker, see
+/// `ComicPicker` in AppDelegate.swift and ComicPicker.kt). Returns the paths of *copies* in the
 /// app's temp directory, empty when they cancel; the import deletes each
 /// copy when it is done with it.
 final comicFilePickerProvider = Provider<Future<List<String>> Function()>(

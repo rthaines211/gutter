@@ -64,9 +64,10 @@ class ComicReaderApp extends ConsumerWidget {
         return ReduceMotion(child: isMac ? MacMenus(child: app) : app);
       },
       // A first launch on iOS opens on the free shelf, with server setup as
-      // one of its buttons (Android, with no local source, keeps the
-      // server form). Saving a server or adding a comic rebuilds this
-      // into the shell; anyone with a source set up lands there as before.
+      // one of its buttons (Android opens on the server form, with Import
+      // comics and the sample under it). Saving a server or adding a comic
+      // rebuilds this into the shell; anyone with a source set up lands
+      // there as before.
       home: switch (isMac ? ref.watch(macFirstRunProvider) : false) {
         null => const Scaffold(),
         true => const MacFirstRunScreen(),

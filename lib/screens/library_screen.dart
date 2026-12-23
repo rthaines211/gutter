@@ -496,7 +496,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 ),
               ] else
                 const Spacer(),
-              if (ref.watch(isLocalSourceProvider) && !isAndroid && !isMac)
+              if (ref.watch(isLocalSourceProvider) && !isMac)
                 const LocalImportButton(compact: true),
               const LibraryModePill(),
               const SizedBox(width: 8),
@@ -663,7 +663,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         textAlign: TextAlign.center,
                         style: TextStyle(color: context.scheme.t2),
                       ),
-                      if (!isAndroid && !isMac) ...[
+                      if (!isMac) ...[
                         const SizedBox(height: 16),
                         const LocalImportButton(),
                         const SizedBox(height: 8),

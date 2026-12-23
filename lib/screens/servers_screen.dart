@@ -75,9 +75,9 @@ class ServersScreen extends ConsumerWidget {
               onPressed: () => _add(context, ref),
             ),
           ),
-          // Free, and next to any servers. iOS only in v1. One step: pick
-          // files, and they open in the Library.
-          if (!isAndroid && !isMac)
+          // Free, and next to any servers. One step: pick files, and they
+          // open in the Library.
+          if (!isMac)
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: LocalImportButton(intoLocal: true),

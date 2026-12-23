@@ -1,5 +1,6 @@
 package com.ryanhaines.gutter
 
+import android.content.Intent
 import android.media.AudioManager
 import android.media.SoundPool
 import android.os.Build
@@ -14,6 +15,14 @@ import io.flutter.plugin.common.MethodChannel
 // yet: Dart hides panel zoom on Android), `push` and `open_url` (personal
 // build only; Dart treats a missing channel as "off").
 class MainActivity : FlutterActivity() {
+    private val comicPicker = ComicPicker(this)
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (comicPicker.onActivityResult(requestCode, resultCode, data)) return
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.comic_reader/files")
@@ -24,6 +33,7 @@ class MainActivity : FlutterActivity() {
                     // excludes downloads statically (res/xml/backup_rules.xml,
                     // data_extraction_rules.xml). Nothing to do at runtime.
                     "excludeFromBackup" -> result.success(null)
+                    "pickComics" -> comicPicker.pick(result)
                     "pageSound" -> {
                         playPageSound(call.arguments as String)
                         result.success(null)

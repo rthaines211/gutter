@@ -20,8 +20,9 @@ const freeShelfAsset = 'assets/free_shelf/free-classics.json';
 /// A fetched feed is reused for this long before the next fetch.
 const freeShelfMaxAge = Duration(hours: 24);
 
-/// The free shelf needs the local source, which is iOS only in v1 (as the
-/// sample comic and Files import are).
+/// iOS only for now: Android keeps the server form (with Import comics and
+/// the sample under it) as its first screen until the shelf's books are
+/// hosted. The Mac has no local source.
 bool get freeShelfAvailable => !isAndroid && !isMac;
 
 /// Plain HTTP for the feed and the downloads: no server credentials ever go
