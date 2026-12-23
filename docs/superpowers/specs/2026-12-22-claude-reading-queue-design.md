@@ -1,6 +1,6 @@
 # Claude adds series to your queue
 
-Status: waiting for Ryan's approval. Builds on [Claude suggests what to read next](2026-12-22-claude-reading-suggestions-design.md).
+Status: approved by Ryan on 2026-12-22. Builds on [Claude suggests what to read next](2026-12-22-claude-reading-suggestions-design.md).
 
 ## Intent
 
