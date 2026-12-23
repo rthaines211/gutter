@@ -98,12 +98,16 @@ class MacReadingServer {
 
   /// Whether Claude may add series to queues on it.
   final bool queuesAllowed;
+
+  /// Whether Claude may save matches on it.
+  final bool matchesAllowed;
   const MacReadingServer(
       {this.url,
       this.issuesRead,
       this.lastUsed,
       this.passwordReadable = true,
-      this.queuesAllowed = false});
+      this.queuesAllowed = false,
+      this.matchesAllowed = false});
 
   factory MacReadingServer.fromMap(Map map) => MacReadingServer(
         url: map['url'] as String?,
@@ -113,6 +117,7 @@ class MacReadingServer {
             : DateTime.fromMillisecondsSinceEpoch(map['lastUsed'] as int),
         passwordReadable: map['passwordReadable'] as bool? ?? true,
         queuesAllowed: map['queuesAllowed'] as bool? ?? false,
+        matchesAllowed: map['matchesAllowed'] as bool? ?? false,
       );
 }
 
@@ -203,6 +208,10 @@ class MacServer {
   /// [removeReadingServer] turns it off.
   Future<void> setQueuesAllowed(bool on) =>
       _channel.invokeMethod('setQueuesAllowed', {'on': on});
+
+  /// Like [setQueuesAllowed], for saving matches.
+  Future<void> setMatchesAllowed(bool on) =>
+      _channel.invokeMethod('setMatchesAllowed', {'on': on});
 
   /// Adds the LCS reading server to Claude. Throws a [PlatformException] if Claude
   /// can't be set up (codes `noClaude`, `moveLCS`, `extension`).

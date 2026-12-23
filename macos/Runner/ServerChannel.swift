@@ -82,6 +82,10 @@ final class ServerChannel {
             result(ReadingServer.standard.setQueuesAllowed(args["on"] as? Bool ?? false)
                 ? nil
                 : FlutterError(code: "switch", message: "could not change the queues switch", details: nil))
+        case "setMatchesAllowed":
+            result(ReadingServer.standard.setMatchesAllowed(args["on"] as? Bool ?? false)
+                ? nil
+                : FlutterError(code: "switch", message: "could not change the matches switch", details: nil))
         case "connectClaude": connectClaude(result)
         case "closeWindow": NSApp.mainWindow?.performClose(nil); result(nil)
         case "openUrl":

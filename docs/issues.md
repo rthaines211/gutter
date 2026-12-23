@@ -7,13 +7,13 @@ Long-term plans are in [roadmap.md](roadmap.md).
 Never reuse a number. When something is finished, move its row to Done with the
 date and the PR.
 
-**Next number: 23**
+**Next number: 24**
 
 ## In progress
 
 | # | Where | Item | Notes |
 |---|---|---|---|
-| 22 | LCS app and server | Claude adds series to your queues | [Design](superpowers/specs/2026-12-22-claude-reading-queue-design.md). First of the Claude functions that change things |
+| 23 | LCS app and server | Claude helps match metadata | [Design](superpowers/specs/2026-12-23-claude-match-metadata-design.md). Suggests and saves one match at a time |
 
 ## Bugs
 
@@ -61,6 +61,7 @@ These SpinRack issues are tracked there. The link has the details.
 
 | Item | Finished |
 |---|---|
+| Claude adds series to your queues ([design](superpowers/specs/2026-12-22-claude-reading-queue-design.md)) | Dec 23, 2026, [local-comic-server#22](https://github.com/rthaines211/local-comic-server/pull/22) and [spinrack#160](https://github.com/rthaines211/spinrack/pull/160) |
 | Claude suggests what to read next, from the homelab's history ([design](superpowers/specs/2026-12-22-claude-reading-suggestions-design.md)) | Dec 22, 2026, [local-comic-server#21](https://github.com/rthaines211/local-comic-server/pull/21) and [spinrack#158](https://github.com/rthaines211/spinrack/pull/158) |
 | The server keeps running when one comics folder is offline | Dec 22, 2026, [spinrack#154](https://github.com/rthaines211/spinrack/pull/154) |
 | LCS Settings screen; Inbox hidden without matching data | Dec 22, 2026, [spinrack#153](https://github.com/rthaines211/spinrack/pull/153) |
