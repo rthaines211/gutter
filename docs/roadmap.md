@@ -56,16 +56,19 @@ and are rough.
   `lib/config/platform.dart`; `deviceNoun` says tablet/phone), hinge-aware
   split views (`splitPanelFraction`), Play Billing launch restore +
   acknowledge. Sleep "Run Shortcut" rows hidden (iOS Shortcuts).
-- TODO: port the panel model (TFLite/ONNX + Kotlin `panels` channel). Until
-  then `onDevicePanels` is false on Android: Komga/Kavita get no ZOOM row,
+- The panel model stays iOS and Mac only (Ryan, Nov 25 2026).
+  `onDevicePanels` is false on Android: Komga/Kavita get no ZOOM row,
   Gutter servers keep server-side Panels/Bubbles.
 - Built and run 2026-11-09 (JDK 21 from Homebrew, SDK in
   `/opt/homebrew/share/android-commandlinetools`, `flutter config` points at
   both). On a Pixel Tablet emulator (API 36) against the demo Komga:
   onboarding, first sync, Read tab and the reader work. Icon, launch colour
   and upload-key signing are in (`android/key.properties`, untracked).
+- 2026-12-23: caught up with 1.1.0. Fixed: unpaid Play purchases unlocking
+  Pro, volume keys, page curl on OpenGL devices, back in the one-hand menu,
+  logins in backups, the share link. Added file import and the sample comic.
 - TODO: Play Console app + `com.ryanhaines.gutter.pro` one-time product (see
-  `docs/app-store/play-console.md`), closed test, personal flavor (if wanted).
+  `docs/app-store/play-console.md`), closed test.
   The signed release bundle builds (2026-11-10, 57 MB). Checked on
   emulators (debug build): tablet and phone layouts, the Pro sheet, a
   4-issue download and reading it in airplane mode. Not checked yet: a real

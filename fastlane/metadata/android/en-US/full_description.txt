@@ -1,0 +1,43 @@
+SpinRack is a comic reader for the comics you already have: CBZ files on your phone or tablet, or the library on your own comic server. Reading, file import and progress sync are part of the app. SpinRack Pro adds more with one purchase, never a subscription.
+
+START IN SECONDS
+No comics yet? Tap Try a sample comic on the first screen and you're reading. Have CBZ files? Tap Import comics from Files and pick them. No account, nothing to set up.
+
+BRING YOUR SERVER
+• Komga or Kavita, with your username and password or an API key
+• BookOrbit, Calibre-Web or any OPDS catalog with page streaming (OPDS-PSE) or CBZ downloads
+• LCS (Local Comic Server), our open-source server
+Your series, covers and place in every issue show up. With Komga, Kavita or LCS, progress syncs both ways.
+
+READING
+• Page mode or vertical scroll mode
+• Left-to-right or right-to-left, for manga
+• Fit to screen, width or height
+• Slide, page curl, fade or instant page turns
+• Several tap layouts, including one for reading with one hand
+• Page background and brightness
+• Page turns with the volume buttons, if you turn them on
+• Sleep timer for reading in bed
+• On a tablet, tap the comic's title while reading to see its series beside the page
+
+YOUR LIBRARY
+• Pick up where you left off from the Read tab
+• Search, filters and sorting
+• Mark any issue read or unread, with Undo
+• Reading queues to plan what comes next
+• Your library stays browsable when the server is out of reach
+
+SPINRACK PRO
+One purchase covers every future version.
+• Offline downloads: take issues from your server with you. Your first 3 downloads are included without Pro
+• Zoom through two-page spreads, half by half. With an LCS server that has panel data, step through a page panel by panel
+• Page curl: the page bends under your finger as you turn it, with an optional page sound
+• More than one server
+• Reading stats: pages per day, streaks and more, with a card you can share
+
+PRIVACY
+SpinRack collects nothing. No accounts, analytics, ads or tracking. It talks only to the servers you add.
+
+SpinRack does not include or sell comics. Apart from the sample, bring your own CBZ files or your own server.
+
+Komga, Kavita, BookOrbit and Calibre-Web are separate projects. SpinRack is not affiliated with them.
