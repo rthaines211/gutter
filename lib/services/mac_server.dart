@@ -217,6 +217,9 @@ class MacServer {
   /// can't be set up (codes `noClaude`, `moveLCS`, `extension`).
   Future<void> connectClaude() => _channel.invokeMethod('connectClaude');
 
+  /// Checks for a newer LCS, or shows the update already found.
+  Future<void> checkForUpdates() => _channel.invokeMethod('checkForUpdates');
+
   /// Closes the window; the server keeps running.
   Future<void> closeWindow() => _channel.invokeMethod('closeWindow');
 

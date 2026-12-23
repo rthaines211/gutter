@@ -15,7 +15,7 @@ import 'privacy_sheet.dart';
 
 /// What the Mac menus do; [macMenus] only lays them out.
 class MacMenuActions {
-  final VoidCallback settings, privacy, licenses;
+  final VoidCallback checkForUpdates, settings, privacy, licenses;
   final VoidCallback addFolder, closeWindow, toggleSidebar;
   final void Function(NavDestination) go;
 
@@ -23,6 +23,7 @@ class MacMenuActions {
   final Set<NavDestination> hidden;
 
   const MacMenuActions({
+    required this.checkForUpdates,
     required this.settings,
     required this.privacy,
     required this.licenses,
@@ -54,6 +55,8 @@ List<PlatformMenuItem> macMenus(MacMenuActions a) {
     PlatformMenu(label: appName, menus: [
       PlatformMenuItemGroup(members: [
         ...provided([PlatformProvidedMenuItemType.about]),
+        PlatformMenuItem(
+            label: 'Check for Updates…', onSelected: a.checkForUpdates),
         PlatformMenuItem(label: 'Privacy…', onSelected: a.privacy),
         PlatformMenuItem(label: 'Licenses…', onSelected: a.licenses),
       ]),
@@ -181,6 +184,7 @@ void _openLicenses() {
 
 /// The menus' real actions.
 MacMenuActions macMenuActions(WidgetRef ref) => MacMenuActions(
+      checkForUpdates: () => ref.read(macServerClientProvider).checkForUpdates(),
       settings: _openSettings,
       privacy: _openPrivacy,
       licenses: _openLicenses,

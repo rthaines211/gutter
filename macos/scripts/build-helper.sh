@@ -26,3 +26,9 @@ DEST="$TARGET_BUILD_DIR/$EXECUTABLE_FOLDER_PATH/gutter-server"
 mkdir -p "$(dirname "$DEST")"
 lipo -create "$OUT/gutter-server-arm64" "$OUT/gutter-server-amd64" -output "$DEST"
 codesign -f -s "${EXPANDED_CODE_SIGN_IDENTITY:--}" -o runtime --timestamp=none "$DEST"
+
+# What the app must show for the code it bundles (LCS > Licenses).
+RES="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+mkdir -p "$RES"
+"$SRCROOT/scripts/bundled-licenses.sh" "$SRC" "$(git -C "$DIR" rev-parse "$REF^{commit}")" \
+	"$RES/bundled-licenses.txt" "Sparkle=$PODS_ROOT/Sparkle/LICENSE"

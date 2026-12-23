@@ -87,6 +87,7 @@ final class ServerChannel {
                 ? nil
                 : FlutterError(code: "switch", message: "could not change the matches switch", details: nil))
         case "connectClaude": connectClaude(result)
+        case "checkForUpdates": Updater.shared.check(); result(nil)
         case "closeWindow": NSApp.mainWindow?.performClose(nil); result(nil)
         case "openUrl":
             if let s = args["url"] as? String, let u = URL(string: s), u.scheme == "https" {

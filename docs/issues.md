@@ -7,7 +7,7 @@ Long-term plans are in [roadmap.md](roadmap.md).
 Never reuse a number. When something is finished, move its row to Done with the
 date and the PR.
 
-**Next number: 24**
+**Next number: 26**
 
 ## In progress
 
@@ -24,7 +24,6 @@ date and the PR.
 | 5 | Server | `TestOPDSErrorsAndAuth` fails at random, about 1 run in 10 | Also on `main`. It fails while deleting its temp folder. Can turn CI red on any PR |
 | 6 | SpinRack | `spread_zoom_test.dart` can time out when the full suite runs | Passes alone |
 | 18 | SpinRack | `local_source_test.dart` import tests fail at random when the Mac is busy | Also on `main`. The `settle` helper waits a fixed short time for real file work. Likely fix: wait until the result shows instead |
-| 19 | LCS app | The Privacy text in the LCS menu says "SpinRack" | Seen while checking PR 153. `lib/widgets/privacy_sheet.dart` is shared with the iPad app. The wording needs an LCS version: LCS also contacts ComicVine when a key is set |
 | 20 | LCS app | ⌘, does nothing while the Add Folder window is open | Seen on Dec 22. Settings opened from the menu once that window was cancelled. The cause isn't confirmed, and the shortcut wasn't tried again |
 
 ## To check
@@ -33,6 +32,7 @@ date and the PR.
 |---|---|---|---|
 | 7 | Server | Offline folders on a real network share | Passed with a disk image that was forced to disconnect (Dec 22). Not tried with a real network share |
 | 8 | Server | A share mounted *inside* a comics folder isn't protected when it disconnects | Known gap from server PR 20 |
+| 24 | LCS app | The first download: signed, notarized, and updating itself | Scripts and steps are ready, never run on a Mac yet. [Shipping LCS](lcs/shipping.md) |
 
 ## Ideas
 
@@ -43,6 +43,7 @@ Not designed yet. Each needs a short design before anyone builds it.
 | 10 | LCS app | A more modern look | Ready to start: the Settings screen is merged |
 | 11 | Server | Decide what happens to the browser admin site (`/_admin`) | It overlaps the LCS app. Settle this before 10 |
 | 21 | LCS app | A clearer name for "Reading server" in Settings | It confused Ryan while setting it up: LCS is a server too. It means the server the iPad reads from, where the reading history is |
+| 25 | Server | Join Kavita's volume and Specials folders into one series | Komga's layout already works. [What it would take](lcs/shipping.md#later-libraries-laid-out-for-komga-or-kavita) |
 
 ## On GitHub
 
@@ -61,6 +62,7 @@ These SpinRack issues are tracked there. The link has the details.
 
 | Item | Finished |
 |---|---|
+| LCS has its own Privacy text (19) | Dec 23, 2026, with the download setup |
 | Claude adds series to your queues ([design](superpowers/specs/2026-12-22-claude-reading-queue-design.md)) | Dec 23, 2026, [local-comic-server#22](https://github.com/rthaines211/local-comic-server/pull/22) and [spinrack#160](https://github.com/rthaines211/spinrack/pull/160) |
 | Claude suggests what to read next, from the homelab's history ([design](superpowers/specs/2026-12-22-claude-reading-suggestions-design.md)) | Dec 22, 2026, [local-comic-server#21](https://github.com/rthaines211/local-comic-server/pull/21) and [spinrack#158](https://github.com/rthaines211/spinrack/pull/158) |
 | The server keeps running when one comics folder is offline | Dec 22, 2026, [spinrack#154](https://github.com/rthaines211/spinrack/pull/154) |

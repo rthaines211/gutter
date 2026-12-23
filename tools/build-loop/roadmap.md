@@ -37,6 +37,7 @@ Inbox for matching, Server area, Command-K.
 repo: gutter
 done when: the PR holds the release scripts, the Sparkle setup and a notarized build that passes spctl --assess and launches on this Mac
 Developer ID signing, notarization, and Sparkle updates with a signed appcast built by Woodpecker (the Mac spec's decision). Ryan's decision: before this entry starts, he saves a notary profile in the keychain once (`xcrun notarytool store-credentials`) and confirms the Developer ID certificate is installed. The loop then signs, notarizes and staples the build itself, and proves it with `spctl --assess` and a launch on this Mac. The entry is done when the PR holds the release scripts, the Sparkle setup and a notarized build that passes those checks. If the profile or certificate is missing, that's a needs-ryan stop.
+The scripts and the Sparkle setup exist (`docs/lcs/shipping.md`); what's left is running them on the Mac with Ryan's certificate, notary login and update key. The feed is written on the Mac by `release.sh`, not by Woodpecker: it runs in Linux containers and would need a copy of the update key.
 
 ## 8. retire-macapp
 repo: gutter-server

@@ -25,6 +25,7 @@ class AppDelegate: FlutterAppDelegate {
     addFolders(pending)
     // Started here, not from Dart, so the server runs before Flutter asks.
     ServerSupervisor.shared.boot()
+    Updater.shared.start()
   }
 
   @MainActor private func addFolders(_ urls: [URL]) {
