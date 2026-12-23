@@ -23,6 +23,7 @@ import 'services/heartbeat_writer.dart';
 import 'services/memory_pressure_watcher.dart';
 import 'config/flavor.dart';
 import 'config/platform.dart';
+import 'services/purchase_intent_service.dart';
 import 'services/push_service.dart';
 
 void main() async {
@@ -112,6 +113,14 @@ void main() async {
   // Instantiate connectivity so launch sync + queue draining run even before
   // any screen watches it.
   container.read(connectivityProvider);
+
+  // Pro bought from the App Store page (promoted in-app purchase). The
+  // personal build is always Pro and has no IAP; Android and the Mac have no
+  // purchase intents.
+  if (isStore && !isAndroid && !isMac) {
+    WidgetsBinding.instance.addPostFrameCallback(
+        (_) => PurchaseIntentService(container).start());
+  }
 
   // After the first frame so a cold-start tap can push onto a live navigator.
   // Push is personal-only: the store app has no aps-environment entitlement.

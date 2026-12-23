@@ -91,20 +91,23 @@ bool takeFinishOffer(SharedPreferences prefs, {required bool pro}) {
 }
 
 Future<void> showProSheet(BuildContext context,
-        {String? reason, bool useRootNavigator = false}) =>
+        {String? reason, bool useRootNavigator = false, bool buyNow = false}) =>
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: useRootNavigator,
       isScrollControlled: true,
       backgroundColor: context.scheme.s2,
-      builder: (_) => ProSheet(reason: reason),
+      builder: (_) => ProSheet(reason: reason, buyNow: buyNow),
     );
 
 /// The one-time Pro unlock: features, price, Buy and Restore Purchases.
 /// Closes itself once Pro unlocks.
 class ProSheet extends ConsumerStatefulWidget {
   final String? reason;
-  const ProSheet({super.key, this.reason});
+
+  /// Starts the purchase as the sheet opens (one begun on the App Store).
+  final bool buyNow;
+  const ProSheet({super.key, this.reason, this.buyNow = false});
 
   @override
   ConsumerState<ProSheet> createState() => _ProSheetState();
@@ -113,6 +116,16 @@ class ProSheet extends ConsumerStatefulWidget {
 class _ProSheetState extends ConsumerState<ProSheet> {
   late final Future<ProductDetails?> _product =
       ref.read(proProvider.notifier).product;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.buyNow) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _buy();
+      });
+    }
+  }
 
   void _say(ScaffoldMessengerState messenger, String text) =>
       messenger.showSnackBar(SnackBar(content: Text(text)));
