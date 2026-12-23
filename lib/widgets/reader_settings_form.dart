@@ -196,7 +196,9 @@ class SettingsToggleRow extends StatelessWidget {
   final String label;
   final String? sub;
   final bool value;
-  final ValueChanged<bool> onChanged;
+
+  /// Null locks the switch.
+  final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -230,10 +232,12 @@ class SettingsToggleRow extends StatelessWidget {
           Switch.adaptive(
             value: value,
             activeThumbColor: AppTheme.green,
-            onChanged: (v) {
-              HapticFeedback.selectionClick();
-              onChanged(v);
-            },
+            onChanged: onChanged == null
+                ? null
+                : (v) {
+                    HapticFeedback.selectionClick();
+                    onChanged!(v);
+                  },
           ),
         ],
       ),

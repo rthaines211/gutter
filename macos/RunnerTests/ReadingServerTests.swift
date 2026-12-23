@@ -49,6 +49,34 @@ final class ReadingServerTests: XCTestCase {
         XCTAssertEqual(server.status()["lastUsed"] as? Int, 1_797_933_600_000)
     }
 
+    private var queuesAllowed: Bool { server.status()["queuesAllowed"] as? Bool ?? false }
+
+    func testQueuesSwitch() {
+        XCTAssertFalse(server.setQueuesAllowed(true), "there is no server to change")
+        XCTAssertTrue(server.save(url: "http://nas:8080", password: "reading-pw", issuesRead: 12))
+        XCTAssertFalse(queuesAllowed)
+        XCTAssertTrue(server.setQueuesAllowed(true))
+        XCTAssertTrue(queuesAllowed)
+        // The name the helper looks for.
+        XCTAssertTrue(FileManager.default.fileExists(atPath: server.dir.appendingPathComponent("allow-queues").path))
+        XCTAssertTrue(server.setQueuesAllowed(false))
+        XCTAssertFalse(queuesAllowed)
+        XCTAssertTrue(server.setQueuesAllowed(false), "off twice")
+    }
+
+    /// The yes was for that server only.
+    func testQueuesSwitchGoesOffWithTheServer() {
+        XCTAssertTrue(server.save(url: "http://nas:8080", password: "reading-pw", issuesRead: 12))
+        XCTAssertTrue(server.setQueuesAllowed(true))
+        XCTAssertTrue(server.save(url: "http://nas:8080", password: "new-pw", issuesRead: 12))
+        XCTAssertTrue(queuesAllowed, "only the password changed")
+        XCTAssertTrue(server.save(url: "http://other:8080", password: "new-pw", issuesRead: 12))
+        XCTAssertFalse(queuesAllowed)
+        XCTAssertTrue(server.setQueuesAllowed(true))
+        XCTAssertTrue(server.remove())
+        XCTAssertFalse(queuesAllowed)
+    }
+
     func testNothingSaved() {
         XCTAssertEqual(server.environment(), ["LCS_READING_STAMP": "", "LCS_CLAUDE_DIR": server.dir.path])
     }

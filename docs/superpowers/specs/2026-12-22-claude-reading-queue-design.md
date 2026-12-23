@@ -103,4 +103,5 @@ The queue name "From Claude", adding only at the end, one switch per function, t
 | Who | Stage | Decision | Why | Confirmed |
 |---|---|---|---|---|
 | You | Brainstorm | Changes are approved in the Claude app's own Allow prompt, not in an LCS window | Least to build; Ryan picked A knowing "Always allow" skips it | ✓ |
+| You | Spec | The reading queue design is approved as written, with its own switch per function and a "From Claude" queue | Ryan answered Y to the design | ✓ |
 <!-- flow-decisions:end -->

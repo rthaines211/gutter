@@ -78,6 +78,10 @@ final class ServerChannel {
             result(ReadingServer.standard.remove()
                 ? nil
                 : FlutterError(code: "keychain", message: "could not remove the reading server", details: nil))
+        case "setQueuesAllowed":
+            result(ReadingServer.standard.setQueuesAllowed(args["on"] as? Bool ?? false)
+                ? nil
+                : FlutterError(code: "switch", message: "could not change the queues switch", details: nil))
         case "connectClaude": connectClaude(result)
         case "closeWindow": NSApp.mainWindow?.performClose(nil); result(nil)
         case "openUrl":

@@ -17,7 +17,7 @@ In **LCS**, the one comic server that this Mac runs. LCS connects to no other, e
 _Avoid_: Source, This Mac
 
 **Reading server**:
-The comic server that holds your reading history, which Claude reads through LCS.
+The comic server that holds your reading history, which Claude reads through LCS. If you turn it on in Settings, Claude can also add series to its queues.
 _Avoid_: Homelab, remote server
 
 **Comics folder**:
