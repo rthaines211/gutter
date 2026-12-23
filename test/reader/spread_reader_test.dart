@@ -196,6 +196,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       if (find.byType(ReaderAaPanel).evaluate().isEmpty) {
         await tester.tap(find.bySemanticsLabel('Reader settings'));
+        await tester.pump(); // the pop starts
         await tester.pump(const Duration(milliseconds: 400));
       }
       await tester.tap(find.descendant(

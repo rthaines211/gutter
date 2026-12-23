@@ -7,6 +7,7 @@ import '../config/scheme.dart';
 import '../models/reader_settings.dart';
 import '../services/sleep_shortcut.dart';
 import '../services/bedtime_reminder.dart';
+import 'focus_tap.dart';
 
 // ---------------------------------------------------------------------------
 // Settings group container — card with section title + dividers
@@ -148,8 +149,8 @@ class SettingsSegControl extends StatelessWidget {
       child: Row(
         children: List.generate(options.length, (i) {
           final isActive = values[i] == selected;
-          final seg = GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          final seg = FocusTap(
+            ring: context.scheme.tx,
             onTap: () {
               HapticFeedback.selectionClick();
               onChanged(values[i]);
@@ -280,8 +281,8 @@ class SettingsSwatchRow extends StatelessWidget {
     return Row(
       children: [
         for (final s in swatches)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          FocusTap(
+            ring: context.scheme.tx,
             onTap: () {
               HapticFeedback.selectionClick();
               onChanged(s.value);
@@ -366,7 +367,12 @@ class SettingsSliderRow extends StatelessWidget {
                 trackHeight: 4,
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
               ),
-              child: Slider(value: value.clamp(0.0, 1.0), onChanged: onChanged),
+              // Left and Right set it; Up and Down stay free to move on.
+              child: MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(navigationMode: NavigationMode.directional),
+                child: Slider(value: value.clamp(0.0, 1.0), onChanged: onChanged),
+              ),
             ),
           ),
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -44,13 +45,14 @@ void main() {
               alignment: Alignment.topCenter,
               child: SizedBox(
                 width: 360,
-                child: ReaderAaPanel(
+                child: SingleChildScrollView(
+                    child: ReaderAaPanel(
                   comicId: comicId,
                   settings: settings,
                   onChanged: (s) => changed = s,
                   setBrightness: (v) async => brightnessSet.add(v),
                   readBrightness: () async => 0.5,
-                ),
+                )),
               ),
             ),
           ),
@@ -64,6 +66,23 @@ void main() {
     await pump(t);
     await t.tap(find.text('Width'));
     expect(changed?.pageFit, 'fitWidth');
+  });
+
+  testWidgets('Up and Down leave the brightness slider; Left and Right set it',
+      (t) async {
+    await pump(t);
+    final slider = Focus.of(
+        t.element(find.descendant(of: find.byType(Slider), matching: find.byType(CompositedTransformTarget)).first));
+    slider.requestFocus();
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await t.pump();
+    expect(brightnessSet, isNotEmpty);
+    brightnessSet.clear();
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pump();
+    expect(brightnessSet, isEmpty);
+    expect(slider.hasFocus, isFalse);
   });
 
   testWidgets('Panels sets zoomMode to panels', (t) async {

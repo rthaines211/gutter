@@ -17,6 +17,7 @@ import 'package:comic_reader_app/widgets/page_reader.dart';
 import 'package:comic_reader_app/widgets/reader_aa_panel.dart';
 import 'package:comic_reader_app/widgets/reader_more_menu.dart';
 import 'package:comic_reader_app/widgets/reader_toolbar.dart';
+import 'package:comic_reader_app/widgets/scroll_reader.dart';
 
 import 'fake_comic_server.dart';
 import 'harness.dart';
@@ -475,6 +476,71 @@ void main() {
       expect(find.byType(ReaderAaPanel), findsOneWidget, reason: '$size');
       await disposeReader(tester);
     }
+  });
+
+  testWidgets('Aa pops out of its button and a tap outside sends it back',
+      (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    server.settings = {'page_fit': 'fitHeight'};
+    for (final size in const [Size(1024, 1366), Size(390, 844)]) {
+      tester.view.physicalSize = size;
+      final h = await pumpReader(tester, server: server, tempDir: env);
+      await settleImages(tester);
+      screen(tester).showChrome();
+      await settleTap(tester);
+      final button = tester.getCenter(find.byKey(const Key('reader.aa')));
+      await tester.tapAt(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 80));
+      final mode = find.text('MODE');
+      final early = (tester.getCenter(mode) - button).distance;
+      await frames(tester, 12);
+      expect((tester.getCenter(mode) - button).distance, greaterThan(early),
+          reason: '$size: grows away from the button');
+      expect(tester.getRect(find.byType(ReaderAaPanel)).right,
+          lessThanOrEqualTo(size.width));
+
+      await tester.tapAt(Offset(size.width / 4, size.height - 24));
+      await frames(tester, 12);
+      expect(find.byType(ReaderAaPanel), findsNothing, reason: '$size');
+      expect(find.byType(ReaderTopBar), findsOneWidget);
+      expect(h.stateOf(tester).currentPage, 0, reason: 'the page never saw the tap');
+      await disposeReader(tester);
+    }
+  });
+
+  testWidgets('phone: switching to Scroll and back mid-comic keeps the Aa menu open',
+      (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(600, 1100);
+    final h = await pumpReader(tester, server: server, tempDir: env, initialPage: 2);
+    await settleImages(tester);
+    screen(tester).showChrome();
+    await settleTap(tester);
+    await tester.tap(find.byKey(const Key('reader.aa')));
+    await tester.pump();
+    await frames(tester, 12);
+    Future<void> pick(String mode) async {
+      await tester.tap(find.descendant(
+          of: find.byType(ReaderAaPanel), matching: find.text(mode)));
+      await settleImages(tester);
+      await frames(tester, 30);
+      expect(find.byType(ReaderAaPanel), findsOneWidget, reason: mode);
+    }
+
+    await pick('Scroll');
+    expect(find.byType(ScrollReader), findsOneWidget);
+    // Read on in Scroll: the page view it goes back to is still at page 2.
+    tester.state<ScrollReaderState>(find.byType(ScrollReader)).jumpToPage(0);
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 0);
+    await pick('Pages');
+    expect(find.byType(PageReader), findsOneWidget);
+    expect(h.stateOf(tester).currentPage, 0);
+    await disposeReader(tester);
   });
 
   testWidgets('More → All pages opens page grid', (tester) async {

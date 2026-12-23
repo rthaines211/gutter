@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import 'package:comic_reader_app/providers/series_direction_provider.dart';
 import 'package:comic_reader_app/providers/settings_provider.dart';
 import 'package:comic_reader_app/widgets/reader_aa_panel.dart';
 import 'package:comic_reader_app/screens/reader_screen.dart';
+import 'package:comic_reader_app/widgets/focus_tap.dart';
 import 'package:comic_reader_app/widgets/page_jump_pill.dart';
 import 'package:comic_reader_app/widgets/scroll_reader.dart';
 import 'package:comic_reader_app/widgets/spread_reader.dart';
@@ -207,6 +209,80 @@ void main() {
     await disposeReader(tester);
   });
 
+  testWidgets('Aa by keyboard: opens, keeps the arrows, Esc returns to the page',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 900);
+    addTearDown(tester.view.reset);
+    server.settings = {'page_fit': 'fitHeight'};
+    final h = await pumpReader(tester, server: server, tempDir: env);
+    await settle(tester);
+    tester.state<ReaderScreenState>(find.byType(ReaderScreen)).showChrome();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    bool onAa() =>
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<FocusTap>()
+            ?.key ==
+        const Key('reader.aa');
+    for (var i = 0; i < 10 && !onAa(); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(onAa(), isTrue);
+    await key(tester, LogicalKeyboardKey.space);
+    expect(find.byType(ReaderAaPanel), findsOneWidget);
+    expect(h.stateOf(tester).currentPage, 0, reason: 'Space pressed Aa, not the page');
+
+    // First stop is FIT's Height, then Width.
+    await key(tester, LogicalKeyboardKey.tab);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(h.containerOf(tester).read(settingsProvider).value!.pageFit, 'fitWidth');
+    expect(h.stateOf(tester).currentPage, 0);
+
+    await key(tester, LogicalKeyboardKey.escape);
+    expect(find.byType(ReaderAaPanel), findsNothing);
+    expect(find.byType(ReaderScreen), findsOneWidget);
+    expect(onAa(), isTrue, reason: 'focus goes back to the button');
+    await disposeReader(tester);
+  });
+
+  testWidgets('Aa by mouse: Space and the arrows stay in the menu, Esc gives them back',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 900);
+    addTearDown(tester.view.reset);
+    server.settings = {'page_fit': 'fitHeight'};
+    final h = await pumpReader(tester, server: server, tempDir: env);
+    await settle(tester);
+    tester.state<ReaderScreenState>(find.byType(ReaderScreen)).showChrome();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.byKey(const Key('reader.aa')),
+        kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Nothing in the menu has focus yet; a held Space repeats.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pump(const Duration(milliseconds: 400));
+    await settle(tester);
+    expect(h.stateOf(tester).currentPage, 0);
+    expect(find.byType(ReaderAaPanel), findsOneWidget);
+
+    // The page has the keys at once, while the menu is still sinking.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(pageOnScreen(tester), 1);
+    await disposeReader(tester);
+  });
+
   testWidgets('Aa direction writes the series override, not the global',
       (tester) async {
     tester.view.devicePixelRatio = 1;
@@ -224,6 +300,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       if (find.byType(ReaderAaPanel).evaluate().isEmpty) {
         await tester.tap(find.bySemanticsLabel('Reader settings'));
+        await tester.pump(); // the pop starts
         await tester.pump(const Duration(milliseconds: 400));
       }
       await tester.tap(find.descendant(
@@ -234,7 +311,9 @@ void main() {
     await pick('RTL');
     expect(c.read(seriesDirectionProvider), {'S': 'rtl'});
     expect(c.read(settingsProvider).value!.readingDirection, 'ltr');
-    // This series now reads right to left.
+    // This series now reads right to left. (Esc: the open menu has the arrows.)
+    await key(tester, LogicalKeyboardKey.escape);
+    expect(find.byType(ReaderAaPanel), findsNothing);
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(pageOnScreen(tester), 1);
 
@@ -283,6 +362,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 260));
     await tester.pump(const Duration(milliseconds: 350));
     await tester.tap(find.bySemanticsLabel('Reader settings'));
+    await tester.pump(); // the pop starts
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.descendant(
         of: find.byType(ReaderAaPanel), matching: find.text('LTR')));

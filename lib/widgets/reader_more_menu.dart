@@ -7,7 +7,7 @@ typedef MoreItem = (IconData, String, VoidCallback);
 
 /// The reader's "…" menu. Shown as a route (the reader anchors it under the
 /// button); each item pops the menu, then runs its action. With [inlineMax]
-/// items or fewer the reader skips the menu and puts [items] on its bar.
+/// items or fewer the iPad reader skips the menu and puts [items] on its rail.
 class ReaderMoreMenu extends StatelessWidget {
   final VoidCallback? onChapters;
   final VoidCallback onAllPages;
@@ -44,7 +44,7 @@ class ReaderMoreMenu extends StatelessWidget {
     this.onCredits,
   });
 
-  /// The most items worth a bar button each instead of a menu.
+  /// The most items worth a rail button each instead of a menu.
   static const inlineMax = 3;
 
   List<MoreItem> get items => [
