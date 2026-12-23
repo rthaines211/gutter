@@ -1,7 +1,6 @@
 import Cocoa
 import FlutterMacOS
 
-@main
 class AppDelegate: FlutterAppDelegate {
   /// Under XCTest the real app is only the test host: never touch the real
   /// server, its support dir or keychain item.

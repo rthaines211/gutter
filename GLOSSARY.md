@@ -13,8 +13,12 @@ Local Comic Server, the Mac app that runs a **Server** and looks after the comic
 _Avoid_: SpinRack for Mac, Mac reader
 
 **Server**:
-In **LCS**, the one comic server that this Mac runs. LCS never connects to anyone else's.
+In **LCS**, the one comic server that this Mac runs. LCS connects to no other, except a **Reading server**.
 _Avoid_: Source, This Mac
+
+**Reading server**:
+The comic server that holds your reading history, which Claude reads through LCS.
+_Avoid_: Homelab, remote server
 
 **Comics folder**:
 A folder, on this Mac or a network share, whose comics the **Server** serves.

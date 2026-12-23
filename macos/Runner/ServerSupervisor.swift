@@ -6,14 +6,13 @@ import ServiceManagement
 /// restarts, logs, status. Ported from gutter-server's macapp/GutterServer/Server.swift.
 @MainActor
 final class ServerSupervisor {
+    nonisolated static let appSupport = FileManager.default
+        .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("SpinRack")
     static let shared = ServerSupervisor(
-        support: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("SpinRack"),
+        support: appSupport,
         defaults: .standard,
         helperURL: Bundle.main.url(forAuxiliaryExecutable: "gutter-server"),
-        // ponytail: dev runs set `keychainService` so a rebuilt (re-signed) app
-        // doesn't hit the real item's access prompt at launch.
-        keychainService: UserDefaults.standard.string(forKey: "keychainService") ?? Keychain.service)
+        keychainService: Keychain.appService)
 
     enum State: String { case stopped, starting, running, scanning, offline }
 
@@ -275,7 +274,8 @@ final class ServerSupervisor {
         lines.append("Log:")
         lines += log.split(separator: "\n").suffix(200).map(String.init)
         let config = (try? String(contentsOf: configURL, encoding: .utf8)) ?? ""
-        let secrets = [password, comicVineKey()].compactMap { $0 } + Self.configSecrets(config)
+        let reading = Keychain.readSilently(service: keychainService, account: Keychain.readingAccount).password
+        let secrets = [password, comicVineKey(), reading].compactMap { $0 } + Self.configSecrets(config)
         return Self.redact(lines.joined(separator: "\n"), secrets: secrets)
     }
 

@@ -11,7 +11,9 @@ date and the PR.
 
 ## In progress
 
-Nothing right now.
+| # | Where | Item | Notes |
+|---|---|---|---|
+| 9 | LCS app, Server | Claude suggests what to read next | In review. The server part is merged ([local-comic-server#21](https://github.com/rthaines211/local-comic-server/pull/21)); the app part adds Claude to LCS Settings. [Design](superpowers/specs/2026-12-22-claude-reading-suggestions-design.md) |
 
 ## Bugs
 
@@ -37,7 +39,6 @@ Not designed yet. Each needs a short design before anyone builds it.
 
 | # | Where | Item | Notes |
 |---|---|---|---|
-| 9 | Server | MCP server, so Claude can work with the library | Paused Dec 22. Decided: recommends what to read next, read-only, only comics you own, on the Mac first, built into LCS. Open: how it reads your history from the homelab server, since LCS on this Mac has none |
 | 10 | LCS app | A more modern look | Ready to start: the Settings screen is merged |
 | 11 | Server | Decide what happens to the browser admin site (`/_admin`) | It overlaps the LCS app. Settle this before 10 |
 
