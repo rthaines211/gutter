@@ -7,13 +7,11 @@ Long-term plans are in [roadmap.md](roadmap.md).
 Never reuse a number. When something is finished, move its row to Done with the
 date and the PR.
 
-**Next number: 20**
+**Next number: 22**
 
 ## In progress
 
-| # | Where | Item | Notes |
-|---|---|---|---|
-| 9 | LCS app, Server | Claude suggests what to read next | In review. The server part is merged ([local-comic-server#21](https://github.com/rthaines211/local-comic-server/pull/21)); the app part adds Claude to LCS Settings. [Design](superpowers/specs/2026-12-22-claude-reading-suggestions-design.md) |
+Nothing right now.
 
 ## Bugs
 
@@ -25,6 +23,7 @@ date and the PR.
 | 6 | SpinRack | `spread_zoom_test.dart` can time out when the full suite runs | Passes alone |
 | 18 | SpinRack | `local_source_test.dart` import tests fail at random when the Mac is busy | Also on `main`. The `settle` helper waits a fixed short time for real file work. Likely fix: wait until the result shows instead |
 | 19 | LCS app | The Privacy text in the LCS menu says "SpinRack" | Seen while checking PR 153. `lib/widgets/privacy_sheet.dart` is shared with the iPad app. The wording needs an LCS version: LCS also contacts ComicVine when a key is set |
+| 20 | LCS app | ⌘, does nothing while the Add Folder window is open | Seen on Dec 22. Settings opened from the menu once that window was cancelled. The cause isn't confirmed, and the shortcut wasn't tried again |
 
 ## To check
 
@@ -41,6 +40,7 @@ Not designed yet. Each needs a short design before anyone builds it.
 |---|---|---|---|
 | 10 | LCS app | A more modern look | Ready to start: the Settings screen is merged |
 | 11 | Server | Decide what happens to the browser admin site (`/_admin`) | It overlaps the LCS app. Settle this before 10 |
+| 21 | LCS app | A clearer name for "Reading server" in Settings | It confused Ryan while setting it up: LCS is a server too. It means the server the iPad reads from, where the reading history is |
 
 ## On GitHub
 
@@ -59,6 +59,7 @@ These SpinRack issues are tracked there. The link has the details.
 
 | Item | Finished |
 |---|---|
+| Claude suggests what to read next, from the homelab's history ([design](superpowers/specs/2026-12-22-claude-reading-suggestions-design.md)) | Dec 22, 2026, [local-comic-server#21](https://github.com/rthaines211/local-comic-server/pull/21) and [spinrack#158](https://github.com/rthaines211/spinrack/pull/158) |
 | The server keeps running when one comics folder is offline | Dec 22, 2026, [spinrack#154](https://github.com/rthaines211/spinrack/pull/154) |
 | LCS Settings screen; Inbox hidden without matching data | Dec 22, 2026, [spinrack#153](https://github.com/rthaines211/spinrack/pull/153) |
 | LCS opens on a Server page, with Server, Inbox and Series | Dec 22, 2026, [spinrack#152](https://github.com/rthaines211/spinrack/pull/152) |
