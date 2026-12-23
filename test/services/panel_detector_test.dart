@@ -40,6 +40,25 @@ void main() {
     expect(orderPanels([rightHigh, leftLow], width: 1000, height: 900), [leftLow, rightHigh]);
   });
 
+  test('RTL: a grid reads right to left, then down', () {
+    const tl = Rect.fromLTRB(0, 0, 100, 100), tr = Rect.fromLTRB(110, 0, 200, 100);
+    const bl = Rect.fromLTRB(0, 110, 100, 200), br = Rect.fromLTRB(110, 110, 200, 200);
+    // as cached on devices: already left to right
+    expect(orderPanels([tl, tr, bl, br], width: 200, height: 300, rtl: true), [tr, tl, br, bl]);
+  });
+
+  test('RTL: a tall panel on the right reads before the stack beside it', () {
+    const top = Rect.fromLTRB(0, 0, 100, 140), low = Rect.fromLTRB(0, 150, 100, 300);
+    const tall = Rect.fromLTRB(110, 0, 200, 300);
+    expect(orderPanels([top, low, tall], width: 200, height: 300, rtl: true), [tall, top, low]);
+  });
+
+  test('RTL: a spread reads the right page, then the left', () {
+    const l1 = Rect.fromLTRB(0, 0, 240, 400), l2 = Rect.fromLTRB(250, 0, 490, 400);
+    const r1 = Rect.fromLTRB(510, 500, 750, 900), r2 = Rect.fromLTRB(760, 500, 1000, 900);
+    expect(orderPanels([l1, l2, r1, r2], width: 1000, height: 900, rtl: true), [r2, r1, l2, l1]);
+  });
+
   test('fold drops an inset inside a bigger panel', () {
     const host = Rect.fromLTRB(0, 0, 200, 200), inset = Rect.fromLTRB(10, 10, 60, 60);
     expect(orderPanels([host, inset], width: 200, height: 300, fold: true), [host]);

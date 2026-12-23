@@ -289,4 +289,80 @@ void main() {
     expect(dimHole(tester), isNotNull);
     await disposeReader(tester);
   });
+
+  // In RTL the left edge goes forward.
+  Future<void> tapLeft(WidgetTester tester) async {
+    await tester.tapAt(const Offset(100, 300));
+    await tester.pump(const Duration(milliseconds: 260));
+    await tester.pump(const Duration(milliseconds: 350));
+  }
+
+  Rect popped(WidgetTester tester) =>
+      tester.widget<BubblePopOverlay>(find.byType(BubblePopOverlay)).parts.single.src;
+
+  testWidgets('RTL: the pop-out and the dim step the right panel first', (tester) async {
+    server.settings = {
+      'zoom_mode': 'panels', 'panel_dim': true, 'page_fit': 'fitHeight', 'reading_direction': 'rtl',
+    };
+    server.bubbles['c1'] = {0: panelSidecar()};
+    final h = await pumpReader(tester, server: server, tempDir: env);
+    await settleImages(tester);
+    await waitForBubbles(tester);
+    await tapLeft(tester);
+    expect(popped(tester), const Rect.fromLTRB(500, 0, 1000, 750));
+    expect(dimHole(tester), const Rect.fromLTRB(400, 0, 600, 300));
+    await tapLeft(tester);
+    expect(popped(tester), const Rect.fromLTRB(0, 0, 500, 750));
+    expect(dimHole(tester), const Rect.fromLTRB(200, 0, 400, 300));
+    await tapLeft(tester);
+    expect(popped(tester), const Rect.fromLTRB(0, 750, 1000, 1500));
+    expect(h.stateOf(tester).currentPage, 0);
+    await disposeReader(tester);
+  });
+
+  testWidgets('phone RTL: the first step zooms the page onto the right panel', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    server.settings = {'zoom_mode': 'panels', 'page_fit': 'fitHeight', 'reading_direction': 'rtl'};
+    server.bubbles['c1'] = {0: panelSidecar()};
+    await pumpReader(tester, server: server, tempDir: env);
+    await settleImages(tester);
+    await waitForBubbles(tester);
+    await tester.tapAt(const Offset(40, 300));
+    await tester.pump(const Duration(milliseconds: 260));
+    await tester.pump(const Duration(milliseconds: 350));
+    final iv = tester.widget<InteractiveViewer>(find.byType(InteractiveViewer).first);
+    // the page contain-fits 400 x 600 at y = 100; the right panel's centre is (300, 250)
+    final centre = MatrixUtils.transformPoint(iv.transformationController!.value, const Offset(300, 250));
+    // centred, but the page's right edge stays at the screen's: 8 px (the margin) off
+    expect(centre.dx, closeTo(208, 1));
+    await disposeReader(tester);
+  });
+
+  testWidgets('changing the reading direction with the comic open changes the panel order', (tester) async {
+    server.settings = {'zoom_mode': 'panels', 'page_fit': 'fitHeight'};
+    server.bubbles['c1'] = {0: panelSidecar()};
+    final h = await pumpReader(tester, server: server, tempDir: env);
+    await settleImages(tester);
+    await waitForBubbles(tester);
+    await tapRight(tester);
+    expect(popped(tester), const Rect.fromLTRB(0, 0, 500, 750));
+    final container = h.containerOf(tester);
+    Future<void> setDirection(String d) async {
+      // Not awaited: see the dim test above.
+      container.read(settingsProvider.notifier)
+          .save(container.read(settingsProvider).value!.copyWith(readingDirection: d));
+      await settleImages(tester, rounds: 5);
+    }
+
+    await setDirection('rtl');
+    expect(shown(tester), isNull, reason: 'the page starts over from the whole page');
+    await tapLeft(tester);
+    expect(popped(tester), const Rect.fromLTRB(500, 0, 1000, 750));
+    await setDirection('ltr');
+    await tapRight(tester);
+    expect(popped(tester), const Rect.fromLTRB(0, 0, 500, 750));
+    await disposeReader(tester);
+  });
 }

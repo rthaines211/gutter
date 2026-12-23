@@ -1066,12 +1066,17 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     return pb != null && pb.panels.length >= 2;
   }
 
+  /// [pb]'s panels in the reading direction in force. Anything that
+  /// goes by step number indexes this list, never [PageBubbles.panels].
+  List<Rect> _panelsOf(PageBubbles pb, ReaderSettings settings) =>
+      pb.panelsFor(rtl: _dir(settings) == 'rtl');
+
   /// Panel step k's box on the unmoved page, in screen coordinates.
-  Rect? _panelRectOnScreen(int page, int k, Size viewport) {
+  Rect? _panelRectOnScreen(int page, int k, Size viewport, ReaderSettings settings) {
     final pb = _bubbles[page];
     final display = _displayRectFor(page, viewport);
     if (pb == null || display == null || k < 1 || k > pb.panels.length) return null;
-    return panelOnScreen(display, Size(pb.width.toDouble(), pb.height.toDouble()), pb.panels[k - 1]);
+    return panelOnScreen(display, Size(pb.width.toDouble(), pb.height.toDouble()), _panelsOf(pb, settings)[k - 1]);
   }
 
   /// The steps for [page]: n + 1 for a page with n balloons (a chain of joined
@@ -1091,14 +1096,14 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
             scale: fit,
             page: display,
             screen: viewport,
-            steps: [for (final p in pb.panels) (panelOnScreen(display, px, p), null)],
+            steps: [for (final p in _panelsOf(pb, settings)) (panelOnScreen(display, px, p), null)],
           );
         }
         return panelSteps(
           page: display,
           pagePx: Size(pb.width.toDouble(), pb.height.toDouble()),
           screen: viewport,
-          panels: pb.panels,
+          panels: _panelsOf(pb, settings),
           popout: LayoutBreakpoint.isTablet(context),
         );
       }
@@ -1400,7 +1405,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
       final k = _panController.currentIndex;
       // A panel step clips its panel wherever the press lands: on the iPad it covers the page.
       final Rect? panel = _panelActive(page, settings) && k >= 1 && k <= pb.panels.length && !_offStep
-          ? pb.panels[k - 1]
+          ? _panelsOf(pb, settings)[k - 1]
           : panelAt(pb.panels, (MatrixUtils.transformPoint(Matrix4.inverted(m), pos) - display.topLeft) /
               (display.width / pagePx.width));
       if (panel == null) return _clipHint('No panel here. Tap inside a panel to clip it.');
@@ -1493,11 +1498,11 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     if (k == 0 || _offStep || provider == null || !LayoutBreakpoint.isTablet(context)) return null;
     if (!_panelActive(page, settings)) return null;
     final pb = _bubbles[page]!;
-    final on = _panelRectOnScreen(page, k, MediaQuery.sizeOf(context));
+    final on = _panelRectOnScreen(page, k, MediaQuery.sizeOf(context), settings);
     if (on == null) return null;
     return BubblePopOverlay(
       pageImage: provider,
-      parts: [(src: pb.panels[k - 1], mask: null)],
+      parts: [(src: _panelsOf(pb, settings)[k - 1], mask: null)],
       onScreen: MatrixUtils.transformRect(_panController.currentTransform, on),
       label: k,
       maxScale: 1.5,
@@ -1515,7 +1520,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     Rect? hole;
     // Mid-slide the scale is off the step's; that's travel, not a pinch: keep the hole.
     if (settings.panelDim && k > 0 && (_panAnim.isAnimating || !_offStep) && _panelActive(page, settings)) {
-      final on = _panelRectOnScreen(page, k, MediaQuery.sizeOf(context));
+      final on = _panelRectOnScreen(page, k, MediaQuery.sizeOf(context), settings);
       if (on != null) hole = MatrixUtils.transformRect(_transformController.value, on);
     }
     return PanelDimOverlay(hole: hole);

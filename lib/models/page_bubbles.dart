@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import '../services/panel_detector.dart';
+
 /// One balloon from a bubble-zoom sidecar. [rect] is in original page pixels;
 /// [label] is its pixel value in the mask, independent of reading order.
 class Bubble {
@@ -34,8 +36,8 @@ class Bubble {
 }
 
 /// A page's sidecar (spec Part 2). [bubbles] is the current reading order and is
-/// changed in place by [swapWithNext]. [panels] are the page's panels in reading
-/// order, LTRB in page pixels, for panel zoom.
+/// changed in place by [swapWithNext]. [panels] are the page's panels in
+/// left-to-right reading order (step through [panelsFor]), LTRB in page pixels, for panel zoom.
 class PageBubbles {
   final int width;
   final int height;
@@ -46,6 +48,12 @@ class PageBubbles {
   final Uint8List? mask;
 
   final List<Rect> panels;
+
+  /// [panels] for a right-to-left reader. Sidecars and cached detections are
+  /// stored left to right, so the direction is applied here, at use.
+  late final List<Rect> _rtlPanels = orderPanels(panels, width: width, height: height, rtl: true);
+
+  List<Rect> panelsFor({required bool rtl}) => rtl ? _rtlPanels : panels;
 
   PageBubbles({
     required this.width,

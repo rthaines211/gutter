@@ -179,7 +179,10 @@ void main() {
     var detects = 0;
     messenger.setMockMethodCallHandler(channel, (call) async {
       detects++;
-      return Float32List.fromList([320, 160, 640, 320, 1, 1]); // the top half of the 640 input
+      return Float32List.fromList([
+        160, 160, 320, 320, 1, 1, // the top left quarter of the 640 input
+        480, 160, 320, 320, 1, 1, // the top right quarter
+      ]);
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final r = BubbleRepository(
@@ -189,9 +192,11 @@ void main() {
 
     await tester.runAsync(() async {
       final first = await r.detectedPanels('c1', 3, () => createTestImage(width: 1280, height: 1280, cache: false));
-      expect(first!.panels, [const Rect.fromLTRB(0, 0, 1280, 640)]);
+      const left = Rect.fromLTRB(0, 0, 640, 640), right = Rect.fromLTRB(640, 0, 1280, 640);
+      expect(first!.panels, [left, right]);
       final again = await r.detectedPanels('c1', 3, () async => fail('cached: no image needed'));
       expect(again!.panels, first.panels);
+      expect(again.panelsFor(rtl: true), [right, left], reason: 'cached boxes follow the direction');
     });
     expect(detects, 1);
   });
