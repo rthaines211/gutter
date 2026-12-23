@@ -50,31 +50,41 @@ final class ReadingServerTests: XCTestCase {
     }
 
     private var queuesAllowed: Bool { server.status()["queuesAllowed"] as? Bool ?? false }
+    private var matchesAllowed: Bool { server.status()["matchesAllowed"] as? Bool ?? false }
+
+    /// Each switch, with the file name the helper looks for.
+    private func checkSwitch(_ file: String, set: (Bool) -> Bool, isOn: () -> Bool, other: () -> Bool) {
+        XCTAssertFalse(set(true), "there is no server to change")
+        XCTAssertTrue(server.save(url: "http://nas:8080", password: "reading-pw", issuesRead: 12))
+        XCTAssertFalse(isOn())
+        XCTAssertTrue(set(true))
+        XCTAssertTrue(isOn())
+        XCTAssertFalse(other(), "each switch is its own")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: server.dir.appendingPathComponent(file).path))
+        XCTAssertTrue(set(false))
+        XCTAssertFalse(isOn())
+        XCTAssertTrue(set(false), "off twice")
+    }
 
     func testQueuesSwitch() {
-        XCTAssertFalse(server.setQueuesAllowed(true), "there is no server to change")
-        XCTAssertTrue(server.save(url: "http://nas:8080", password: "reading-pw", issuesRead: 12))
-        XCTAssertFalse(queuesAllowed)
-        XCTAssertTrue(server.setQueuesAllowed(true))
-        XCTAssertTrue(queuesAllowed)
-        // The name the helper looks for.
-        XCTAssertTrue(FileManager.default.fileExists(atPath: server.dir.appendingPathComponent("allow-queues").path))
-        XCTAssertTrue(server.setQueuesAllowed(false))
-        XCTAssertFalse(queuesAllowed)
-        XCTAssertTrue(server.setQueuesAllowed(false), "off twice")
+        checkSwitch("allow-queues", set: server.setQueuesAllowed, isOn: { queuesAllowed }, other: { matchesAllowed })
+    }
+
+    func testMatchesSwitch() {
+        checkSwitch("allow-matches", set: server.setMatchesAllowed, isOn: { matchesAllowed }, other: { queuesAllowed })
     }
 
     /// The yes was for that server only.
-    func testQueuesSwitchGoesOffWithTheServer() {
+    func testSwitchesGoOffWithTheServer() {
         XCTAssertTrue(server.save(url: "http://nas:8080", password: "reading-pw", issuesRead: 12))
-        XCTAssertTrue(server.setQueuesAllowed(true))
+        XCTAssertTrue(server.setQueuesAllowed(true) && server.setMatchesAllowed(true))
         XCTAssertTrue(server.save(url: "http://nas:8080", password: "new-pw", issuesRead: 12))
-        XCTAssertTrue(queuesAllowed, "only the password changed")
+        XCTAssertTrue(queuesAllowed && matchesAllowed, "only the password changed")
         XCTAssertTrue(server.save(url: "http://other:8080", password: "new-pw", issuesRead: 12))
-        XCTAssertFalse(queuesAllowed)
-        XCTAssertTrue(server.setQueuesAllowed(true))
+        XCTAssertFalse(queuesAllowed || matchesAllowed)
+        XCTAssertTrue(server.setQueuesAllowed(true) && server.setMatchesAllowed(true))
         XCTAssertTrue(server.remove())
-        XCTAssertFalse(queuesAllowed)
+        XCTAssertFalse(queuesAllowed || matchesAllowed)
     }
 
     func testNothingSaved() {

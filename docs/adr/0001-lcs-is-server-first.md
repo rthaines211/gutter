@@ -11,4 +11,4 @@ LCS is for people who keep comics on a Mac and read them in SpinRack on an iPad 
 
 One narrow exception to "connects to no server but its own": LCS connects to a **reading server**, only so Claude can read from it. Its window still shows only this Mac's server. See the [design](../superpowers/specs/2026-12-22-claude-reading-suggestions-design.md).
 
-The exception now covers one change: with a switch that starts off, Claude can add a series to a queue on the reading server, after the person says yes in Claude. See the [design](../superpowers/specs/2026-12-22-claude-reading-queue-design.md).
+The exception now covers one change: with a switch that starts off, Claude can add a series to a queue on the reading server, after the person says yes in Claude. See the [design](../superpowers/specs/2026-12-22-claude-reading-queue-design.md). Saving a match for a series works the same way, with its own switch ([design](../superpowers/specs/2026-12-23-claude-match-metadata-design.md)).

@@ -134,8 +134,8 @@ class MacSettingsScreen extends ConsumerWidget {
       if (context.mounted) ref.invalidate(_readingServerProvider);
     }
 
-    Future<void> allowQueues(bool on) async {
-      await _run(context, () => mac.setQueuesAllowed(on),
+    Future<void> flip(Future<void> Function() change) async {
+      await _run(context, change,
           failed: "Couldn't change that. Try again.");
       if (context.mounted) ref.invalidate(_readingServerProvider);
     }
@@ -306,7 +306,18 @@ class MacSettingsScreen extends ConsumerWidget {
                   label: 'Let Claude add to your queues',
                   sub: 'Claude asks you first, one series at a time.',
                   value: reading?.queuesAllowed ?? false,
-                  onChanged: reading?.url == null ? null : allowQueues,
+                  onChanged: reading?.url == null
+                      ? null
+                      : (on) => flip(() => mac.setQueuesAllowed(on)),
+                ),
+                SettingsToggleRow(
+                  label: 'Let Claude save matches',
+                  sub:
+                      'Claude asks you first. Saving can also change your comic files.',
+                  value: reading?.matchesAllowed ?? false,
+                  onChanged: reading?.url == null
+                      ? null
+                      : (on) => flip(() => mac.setMatchesAllowed(on)),
                 ),
               ]),
               group('Reader', [

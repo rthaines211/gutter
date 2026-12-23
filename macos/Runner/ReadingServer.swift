@@ -20,8 +20,9 @@ struct ReadingServer {
     private static let issuesReadKey = "readingServerIssuesRead"
     /// New on every save: a helper Claude already started compares it with the one it was given.
     private var stampURL: URL { dir.appendingPathComponent("reading-server.stamp") }
-    /// There while Claude may add to queues. A file, so a helper that is already running sees it.
+    /// There while Claude may make that change. Files, so a helper that is already running sees them.
     private var allowQueuesURL: URL { dir.appendingPathComponent("allow-queues") }
+    private var allowMatchesURL: URL { dir.appendingPathComponent("allow-matches") }
 
     /// `url` is already normalised by the caller (no trailing slash).
     /// False if a step failed. The keychain before the address: if it refuses, the old
@@ -41,7 +42,7 @@ struct ReadingServer {
         }
         // A yes to changes was for the old address only.
         let sameServer = defaults.string(forKey: Self.urlKey) == url
-        guard sameServer || setQueuesAllowed(false), storePassword(password) else {
+        guard sameServer || turnSwitchesOff(), storePassword(password) else {
             unlink(newStamp.path)
             return false
         }
@@ -63,16 +64,21 @@ struct ReadingServer {
     }
 
     /// False if it couldn't be changed, or if there's no server to turn it on for.
-    func setQueuesAllowed(_ on: Bool) -> Bool {
-        if !on { return unlink(allowQueuesURL.path) == 0 || errno == ENOENT }
+    func setQueuesAllowed(_ on: Bool) -> Bool { setSwitch(allowQueuesURL, on) }
+    func setMatchesAllowed(_ on: Bool) -> Bool { setSwitch(allowMatchesURL, on) }
+
+    private func setSwitch(_ file: URL, _ on: Bool) -> Bool {
+        if !on { return unlink(file.path) == 0 || errno == ENOENT }
         guard defaults.string(forKey: Self.urlKey) != nil else { return false }
-        return (try? Data().write(to: allowQueuesURL)) != nil
+        return (try? Data().write(to: file)) != nil
     }
 
-    /// The switch, password, then stamp, then address and count, stopping at the first failure: the
+    private func turnSwitchesOff() -> Bool { setQueuesAllowed(false) && setMatchesAllowed(false) }
+
+    /// The switches, password, then stamp, then address and count, stopping at the first failure: the
     /// server stays listed until all is gone, so Remove can be pressed again.
     func remove() -> Bool {
-        guard setQueuesAllowed(false) else { return false }
+        guard turnSwitchesOff() else { return false }
         guard writePassword(nil, keychainService, Keychain.readingAccount) else { return false }
         guard unlink(stampURL.path) == 0 || errno == ENOENT else { return false }
         defaults.removeObject(forKey: Self.urlKey)
@@ -89,6 +95,7 @@ struct ReadingServer {
             out["passwordReadable"] = readPassword(keychainService, Keychain.readingAccount).password != nil
         }
         if FileManager.default.fileExists(atPath: allowQueuesURL.path) { out["queuesAllowed"] = true }
+        if FileManager.default.fileExists(atPath: allowMatchesURL.path) { out["matchesAllowed"] = true }
         out["issuesRead"] = defaults.object(forKey: Self.issuesReadKey) as? Int
         if let s = try? String(contentsOf: dir.appendingPathComponent("claude-last-used"), encoding: .utf8),
            let date = ISO8601DateFormatter().date(from: s) {
