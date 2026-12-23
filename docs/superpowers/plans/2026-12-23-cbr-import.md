@@ -86,6 +86,7 @@ test('isSolidRar', () {
 
 - [ ] **Step 2:** Run `flutter test test/services/local_import_test.dart`. Expected: the new tests fail to compile (`isSolidRar`, `encrypted` undefined).
 - [ ] **Step 3: Implement.** In `unpackRar`:
+  - If any file entry `isEncrypted`, fail with `encrypted` before every other check: `encrypted.rar` has no images, and must not report `noImages`.
   - For a solid file, check the total size of **all** entries against `maxSolidBytes` first, because skipped entries are decoded too. That check comes before the no-images check.
   - Keep entries that are files, aren't `pathEscapedRoot`, and pass `isPageEntry(path)`. Sort them with `compareNatural`. Then apply the no-images and `maxBytes` checks, as the ZIP path does.
   - Write each page from `openRead` to `<pageFileName(i)><ext>`, counting bytes against `maxBytes` as they arrive. Close the archive and the open file in `finally`.
