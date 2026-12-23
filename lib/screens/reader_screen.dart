@@ -2276,6 +2276,21 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
     if (_quickSettingsOpen) setState(() => _quickSettingsOpen = false);
   }
 
+  /// A page view back from Scroll or two pages is still where it was left:
+  /// put it on [page] in one step. True if it had to move.
+  bool _placeFreshPage(int page) {
+    final reader = _pageReaderKey.currentState;
+    if (reader == null || reader == _placedReader || !_pageController.hasClients) {
+      return false;
+    }
+    _placedReader = reader;
+    if (_pageController.page?.round() == page) return false;
+    _placing = true;
+    _pageController.jumpToPage(page);
+    _placing = false;
+    return true;
+  }
+
   /// Where the Aa menu pops from and sinks back to, on screen.
   Offset? _settingsAnchor() {
     if (_settingsFrom case final from?) return from;
@@ -2736,7 +2751,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         _pendingPostFrame = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _pendingPostFrame = false;
-          if (mounted) {
+          if (mounted && !_placeFreshPage(controllerPage)) {
             _recalculateTransforms(controllerPage, dims.$1, dims.$2,
                 keepPlace: true);
           }
@@ -2759,21 +2774,16 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         // jumping controller to provider's default (0)
         if (!_initialPageApplied) {
           _initialPageApplied = true;
-          if (widget.initialPage > 0 && current == widget.initialPage) {
+          if (widget.initialPage > 0 &&
+              current == widget.initialPage &&
+              !_scrollReported) {
             ref.read(readerProvider(_readerKey).notifier).goToPage(widget.initialPage);
             return;
           }
         }
-        final reader = _pageReaderKey.currentState;
-        final fresh = reader != _placedReader;
-        _placedReader = reader;
+        if (_placeFreshPage(readerState.currentPage)) return;
         if (current != readerState.currentPage) {
-          if (fresh) {
-            // Back from Scroll or two pages, still where it was left.
-            _placing = true;
-            _pageController.jumpToPage(readerState.currentPage);
-            _placing = false;
-          } else if (settings.pageAnimation == 'fade') {
+          if (settings.pageAnimation == 'fade') {
             // Only trigger fade if not already mid-fade
             final pageReaderState = _pageReaderKey.currentState;
             if (pageReaderState != null && !pageReaderState.isFading) {
@@ -2939,7 +2949,7 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
                   // Slide hides the identity→fitted move under the page
                   // slide. Fade, curl and none land in a single frame, so
                   // the fitted transform must be there in that same frame.
-                  final instant = settings.pageAnimation != 'slide';
+                  final instant = _placing || settings.pageAnimation != 'slide';
                   _recalculateTransforms(page, dims.$1, dims.$2, instant: instant);
                 }
               }

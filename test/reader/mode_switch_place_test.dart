@@ -42,6 +42,9 @@ void main() {
     fail('no page covers the top of the scroll view');
   }
 
+  double? pageViewPage(WidgetTester tester) =>
+      tester.widget<PageView>(find.byType(PageView)).controller!.page;
+
   Future<void> setMode(WidgetTester tester, String mode) async {
     final c =
         ProviderScope.containerOf(tester.element(find.byType(ReaderScreen)));
@@ -73,6 +76,25 @@ void main() {
     await setMode(tester, 'scroll');
     expect(pageOnScreen(tester), 5);
     expect(h.stateOf(tester).currentPage, 5);
+
+    // And back: the page view was opened at 2, and page 5 is already known.
+    await setMode(tester, 'page');
+    expect(pageViewPage(tester), 5);
+    expect(h.stateOf(tester).currentPage, 5);
+    await disposeReader(tester);
+  });
+
+  testWidgets('resumed in scroll, read on, -> pages: not back to the resume page',
+      (tester) async {
+    server.settings = {'page_fit': 'fitHeight', 'reading_mode': 'scroll'};
+    final h = await pumpReader(tester, server: server, tempDir: env, initialPage: 2);
+    await settleImages(tester);
+    tester.state<ScrollReaderState>(find.byType(ScrollReader)).jumpToPage(9);
+    await settleImages(tester);
+    expect(h.stateOf(tester).currentPage, 9);
+    await setMode(tester, 'page');
+    expect(h.stateOf(tester).currentPage, 9);
+    expect(pageViewPage(tester), 9);
     await disposeReader(tester);
   });
 

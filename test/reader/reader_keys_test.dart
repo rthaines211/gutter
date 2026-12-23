@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -257,7 +258,8 @@ void main() {
     await settle(tester);
     tester.state<ReaderScreenState>(find.byType(ReaderScreen)).showChrome();
     await tester.pump(const Duration(milliseconds: 350));
-    await tester.tap(find.byKey(const Key('reader.aa')));
+    await tester.tap(find.byKey(const Key('reader.aa')),
+        kind: PointerDeviceKind.mouse);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
