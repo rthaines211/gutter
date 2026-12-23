@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -93,6 +95,20 @@ void main() {
     expect(src.username, 'spinrack');
     expect(src.password, 'pw');
     expect(c.read(macServerProvider)?.state, 'running');
+  });
+
+  test('an update that beats the first answer is not overwritten by it',
+      () async {
+    final c = await _container(statusMap());
+    final answer = Completer<Object?>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (_) => answer.future);
+    c.read(macServerProvider);
+    await _push(c, statusMap());
+    answer.complete(statusMap(state: 'starting'));
+    await _settle(c);
+    expect(c.read(macServerProvider)?.state, 'running');
+    expect(c.read(activeSourceProvider).password, 'pw');
   });
 
   test('while the server is down its source carries no login', () async {

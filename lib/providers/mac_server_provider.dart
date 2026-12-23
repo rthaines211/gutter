@@ -54,7 +54,11 @@ class MacServerNotifier extends Notifier<MacServerStatus?> {
     final server = ref.watch(macServerClientProvider);
     final sub = server.changes.listen(_apply);
     ref.onDispose(sub.cancel);
-    unawaited(server.status().then(_apply, onError: (Object e) {
+    // Every change is pushed, so once one has come this answer is older: at launch
+    // it can arrive late and leave the screen on "Starting".
+    unawaited(server.status().then((s) {
+      if (ref.mounted && state == null) _apply(s);
+    }, onError: (Object e) {
       debugPrint('mac server status failed: $e');
     }));
     return null;
