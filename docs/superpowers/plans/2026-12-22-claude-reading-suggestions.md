@@ -65,7 +65,7 @@ Throwaway. Nothing here is merged, and it holds no real login.
 - [x] **Step 2:** Make `lcs-spike.mcpb`: a zip with `manifest.json` and `server/launch.sh` at its root. The manifest is Task 8's, with the name `lcs-spike`. The script is `exec "<program's path>"`.
 - [x] **Step 3:** Ask Ryan to install it: LCS isn't involved, Claude shows its own prompt. Open it with `open -b com.anthropic.claudefordesktop <file>`.
 - [x] **Step 4:** Ryan asks Claude "use the ping tool". Expected: `pong` and a path outside `Claude Extensions`. Then "use the slow tool". Expected: an answer. If Claude gives up first, lower the 45 s limit to below the time it waited.
-- [ ] **Step 5:** Ryan removes the extension in Claude's settings. Write the result under this step.
+- [x] **Step 5:** Ryan removes the extension in Claude's settings. Write the result under this step.
 
   Result, Dec 22 2026: passed. Ryan installed it and Claude's Code session called both tools. `ping` answered from a path outside `Claude Extensions`; `slow` answered after 50 s, so the 45 s limit stays. Claude started two copies of the program at once, so the helper must not assume it's the only one. Not tried in an ordinary chat window.
 
@@ -236,7 +236,7 @@ Fetch `~/Projects/gutter-server` after PR 1 is merged.
   - `environment() -> [String: String]`: the table in Global Constraints
   - `Keychain.readingAccount = "LCS_READING_PASSWORD"` and `Keychain.readSilently(service:account:) -> (password: String?, status: OSStatus)`
 
-- [ ] **Step 1: Write the failing tests** with a throwaway keychain service, as `testPasswordUpdateKeepsOneItem` does:
+- [x] **Step 1: Write the failing tests** with a throwaway keychain service, as `testPasswordUpdateKeepsOneItem` does:
   - `testSaveAndEnvironment`: the address and password are in `environment()`; the password isn't in UserDefaults.
   - `testNothingSaved`: no `LCS_READING_URL`.
   - `testRefusedKeychain`: an address with no readable password gives `LCS_READING_ERROR=keychain`.
@@ -244,12 +244,12 @@ Fetch `~/Projects/gutter-server` after PR 1 is merged.
   - `testRemoveDeletesThePassword`
   - `testFailedKeychainWriteSavesNothing`: the old address stays.
   - `testDiagnosticsLeavesOutTheReadingPassword`
-- [ ] **Step 2:** Run `xcodebuild test -workspace macos/Runner.xcworkspace -scheme Runner -destination 'platform=macOS'`. Expected: FAIL to build.
-- [ ] **Step 3:** Implement. `readSilently` wraps the read in `SecKeychainSetUserInteractionAllowed(false)` and restores it: the item is in the legacy keychain. The stamp is a new UUID on every save.
-- [ ] **Step 4:** Write `main.swift`: when `CommandLine.arguments` contains `--claude`, set the environment, drop `GUTTER_*` variables, and `execve` the bundled helper with `-mcp`; if that fails, print one line to standard error and exit 1. Otherwise `NSApplicationMain`. This runs before any window, supervisor or Flutter engine exists.
-- [ ] **Step 5:** Add `-mcp` to the flags `check-helper.sh` looks for.
-- [ ] **Step 6:** Run the Swift tests again. Expected: PASS. Build, then check that the app still opens normally as the test copy, and that `LCS --claude </dev/null` exits without a window or a second LCS.
-- [ ] **Step 7:** Commit: `feat(mac): save a reading server and start as Claude's helper`
+- [x] **Step 2:** Run `xcodebuild test -workspace macos/Runner.xcworkspace -scheme Runner -destination 'platform=macOS'`. Expected: FAIL to build.
+- [x] **Step 3:** Implement. `readSilently` wraps the read in `SecKeychainSetUserInteractionAllowed(false)` and restores it: the item is in the legacy keychain. The stamp is a new UUID on every save.
+- [x] **Step 4:** Write `main.swift`: when `CommandLine.arguments` contains `--claude`, set the environment, drop `GUTTER_*` variables, and `execve` the bundled helper with `-mcp`; if that fails, print one line to standard error and exit 1. Otherwise `NSApplicationMain`. This runs before any window, supervisor or Flutter engine exists.
+- [x] **Step 5:** Add `-mcp` to the flags `check-helper.sh` looks for.
+- [x] **Step 6:** Run the Swift tests again. Expected: PASS. Build, then check that the app still opens normally as the test copy, and that `LCS --claude </dev/null` exits without a window or a second LCS.
+- [x] **Step 7:** Commit: `feat(mac): save a reading server and start as Claude's helper`
 
 ### Task 7: Check an address before saving it
 
@@ -266,15 +266,15 @@ Fetch `~/Projects/gutter-server` after PR 1 is merged.
   - `class MacReadingServer { final String? url; final int? issuesRead; final DateTime? lastUsed; }`
   - `MacServer.readingServer()`, `setReadingServer(String url, String password, int issuesRead)`, `removeReadingServer()`, `connectClaude()`, with channel methods of the same names
 
-- [ ] **Step 1: Write the failing tests**:
+- [x] **Step 1: Write the failing tests**:
   - `normalizeReadingUrl`: `homelab:8080` and `http://homelab:8080/` give `http://homelab:8080`; `https://x.y/comics/` gives `https://x.y/comics`; empty text, `ftp://x`, `http://me:pw@x` and `http://x?a=1` give null.
   - A good server: `/healthz` first, then `/sync?since=0`; `issuesRead` counts finished progress only.
   - 401 gives `password`; a refused connection and a 10 s silence on `/healthz` give `unreachable`; HTML, 404 and a redirect give `notComics`.
-- [ ] **Step 2:** Run `flutter test test/services/reading_server_test.dart`. Expected: FAIL.
-- [ ] **Step 3:** Implement with `http.Request` and `followRedirects = false`. `/healthz` gets 10 s and no login; `/sync` gets 4 minutes.
-- [ ] **Step 4:** Add the channel methods, following `setComicVineKey`: a refused write is a `FlutterError`.
-- [ ] **Step 5:** Run it again. Expected: PASS.
-- [ ] **Step 6:** Commit: `feat(mac): check a reading server before saving it`
+- [x] **Step 2:** Run `flutter test test/services/reading_server_test.dart`. Expected: FAIL.
+- [x] **Step 3:** Implement with `http.Request` and `followRedirects = false`. `/healthz` gets 10 s and no login; `/sync` gets 4 minutes.
+- [x] **Step 4:** Add the channel methods, following `setComicVineKey`: a refused write is a `FlutterError`.
+- [x] **Step 5:** Run it again. Expected: PASS.
+- [x] **Step 6:** Commit: `feat(mac): check a reading server before saving it`
 
 ### Task 8: The extension file
 
@@ -305,15 +305,15 @@ Fetch `~/Projects/gutter-server` after PR 1 is merged.
 }
 ```
 
-- [ ] **Step 1: Write the failing tests**:
+- [x] **Step 1: Write the failing tests**:
   - `testContents`: unzipped, it has exactly those two files; the JSON parses with the values above.
   - `testHoldsNoAddressOrPassword`: with a reading server saved, neither is in any file.
   - `testLauncherQuotesThePath`: an app at `/tmp/It's $HOME "LCS".app` is started, checked by running the script against a stub executable that records its arguments: `--claude`.
   - `testLauncherSaysWhenLCSMoved`: with no app there, it exits 1 with "LCS isn't where it was. Open LCS and click Connect again." on standard error.
-- [ ] **Step 2:** Run the Swift tests. Expected: FAIL.
-- [ ] **Step 3:** Implement. Zip with `/usr/bin/ditto -c -k --norsrc`. Open with `NSWorkspace` and Claude's app (`com.anthropic.claudefordesktop`); when it isn't installed, `connectClaude` fails with code `noClaude`. When LCS runs from a disk image or a translocated path, fail with "Move LCS to your Applications folder first."
-- [ ] **Step 4:** Run them again. Expected: PASS.
-- [ ] **Step 5:** Commit: `feat(mac): make Claude's extension file`
+- [x] **Step 2:** Run the Swift tests. Expected: FAIL.
+- [x] **Step 3:** Implement. Zip with `/usr/bin/ditto -c -k --norsrc`. Open with `NSWorkspace` and Claude's app (`com.anthropic.claudefordesktop`); when it isn't installed, `connectClaude` fails with code `noClaude`. When LCS runs from a disk image or a translocated path, fail with "Move LCS to your Applications folder first."
+- [x] **Step 4:** Run them again. Expected: PASS.
+- [x] **Step 5:** Commit: `feat(mac): make Claude's extension file`
 
 ### Task 9: The Claude section in Settings
 
@@ -327,7 +327,7 @@ Fetch `~/Projects/gutter-server` after PR 1 is merged.
 - Problems, in the dialog: the texts of `msgPassword` ("The reading server refused the password."), `msgUnreachable` and `msgNotComics`; a bad address says "Enter an address like http://homelab:8080."
 - No Claude: "Claude isn't installed on this Mac." with a "Get Claude" button that opens `https://claude.ai/download`.
 
-- [ ] **Step 1: Write the failing tests**:
+- [x] **Step 1: Write the failing tests**:
   - The section list is now six, with Claude after Metadata.
   - Connect… is disabled with nothing saved and enabled after.
   - A good check saves the trimmed address, password and count, and shows the row's text.
@@ -336,11 +336,23 @@ Fetch `~/Projects/gutter-server` after PR 1 is merged.
   - Remove clears the row and disables Connect…
   - `noClaude` shows the message, and the button opens the address.
   - No text on the screen says "Connected to Claude".
-- [ ] **Step 2:** Run `flutter test test/screens/mac_settings_screen_test.dart`. Expected: FAIL.
-- [ ] **Step 3:** Implement with the screen's own `_Row`, `_run` and `SettingsGroup`. The dialog needs two fields, so it's a new small widget beside `_AskDialog`. Refresh "last used" when the screen opens.
-- [ ] **Step 4:** Docs: a "Claude" bullet in CLAUDE.md, including the signing rule from the spec; "Reading server" in the glossary, defined as "The comic server that holds your reading history, which Claude reads through LCS", and the **Server** entry's "LCS never connects to anyone else's" changed to name that exception; a dated note in ADR 0001; item 9 in the tracker.
-- [ ] **Step 5:** Run `flutter analyze` and `flutter test`. Expected: no new notes, all pass.
-- [ ] **Step 6:** Commit: `feat(mac): connect Claude in Settings`, then open PR 2.
+- [x] **Step 2:** Run `flutter test test/screens/mac_settings_screen_test.dart`. Expected: FAIL.
+- [x] **Step 3:** Implement with the screen's own `_Row`, `_run` and `SettingsGroup`. The dialog needs two fields, so it's a new small widget beside `_AskDialog`. Refresh "last used" when the screen opens.
+- [x] **Step 4:** Docs: a "Claude" bullet in CLAUDE.md, including the signing rule from the spec; "Reading server" in the glossary, defined as "The comic server that holds your reading history, which Claude reads through LCS", and the **Server** entry's "LCS never connects to anyone else's" changed to name that exception; a dated note in ADR 0001; item 9 in the tracker.
+- [x] **Step 5:** Run `flutter analyze` and `flutter test`. Expected: no new notes, all pass.
+- [x] **Step 6:** Commit: `feat(mac): connect Claude in Settings`, then open PR 2.
+
+### Decided while building PR 2
+
+Claude's calls, not Ryan's. What each costs if it's wrong is in brackets.
+
+1. The password form warns about an unencrypted network for every `http` address, home ones included [one line of copy].
+2. The row says "Save it again" when LCS can't read the saved password, and Connect… is off [one line of copy].
+3. A password that can't be read back right after saving is removed, and the save fails [the user saves again].
+4. Another program running as the same user could get the homelab login, as it already could LCS's own password [that login, on a Mac with such a program].
+5. "Connected." is the result of the last save, not a live check [it can be out of date].
+6. The extension keeps its `server/` folder, the layout Claude is known to install [none].
+7. `main.swift` and the new channel cases have no automated tests; the real run covers them [a later change could break them unnoticed].
 
 ---
 
@@ -348,8 +360,11 @@ Fetch `~/Projects/gutter-server` after PR 1 is merged.
 
 Before Step 1: the test copy's password is in a scratch keychain that Claude's own launch can't see, so its launcher is changed to pass the scratch home (CLAUDE.md, "Build & Run").
 
-- [ ] **Step 1:** Test copy of the app, with a throwaway library behind a second helper on port 18082 as the reading server. Connect Claude, ask "What should I read next?", then finish an issue on the throwaway server and ask again. Expected: the second answer knows.
-- [ ] **Step 2:** Stop that server and ask again. Expected: Claude says it can't reach it.
-- [ ] **Step 3:** Remove the reading server in Settings and ask again. Expected: Claude says it changed. Remove the test extension.
+- [x] **Step 1:** Test copy of the app, with a throwaway library behind a second helper on port 18082 as the reading server. Connect Claude, ask "What should I read next?", then finish an issue on the throwaway server and ask again. Expected: the second answer knows.
+- [x] **Step 2:** Stop that server and ask again. Expected: Claude says it can't reach it.
+- [x] **Step 3:** Remove the reading server in Settings and ask again. Expected: Claude says it changed. Remove the test extension.
+
+Result of steps 1 to 3 (Dec 22 2026): Claude Desktop installed the extension and started LCS's helper (twice, as it does). A separate Claude started through the installed launcher answered the questions; it suggested only unfinished comics from the library, its second answer knew about the finished issues, it said it couldn't reach a stopped server, and it recovered. After Remove, an open helper said the server changed and a new one asked for a server. An LCS with another signature got "can't read the saved password", with no prompt. The run found one bug: "last used" stayed old when Settings was open the whole time. It now refreshes on coming back to LCS. Not tried: the question in an ordinary Claude Desktop chat (Step 5 does). The test extension is still installed; Ryan removes it before Step 4.
+
 - [ ] **Step 4:** With PR 2 merged and Ryan's yes, install LCS signed with his valid certificate. Ryan types the homelab address and password himself.
 - [ ] **Step 5:** Ryan asks Claude what to read next. Check with him that every suggestion is a comic he owns and hasn't finished. Note how long the first sync took and how many issues are read.
