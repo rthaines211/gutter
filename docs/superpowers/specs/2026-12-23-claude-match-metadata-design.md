@@ -1,6 +1,6 @@
 # Claude helps match metadata
 
-Status: waiting for Ryan's approval. Follows the pattern of [Claude adds series to your queue](2026-12-22-claude-reading-queue-design.md).
+Status: approved by Ryan on 2026-12-23. Follows the pattern of [Claude adds series to your queue](2026-12-22-claude-reading-queue-design.md).
 
 ## Intent
 
