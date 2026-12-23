@@ -6,3 +6,7 @@ LCS is for people who keep comics on a Mac and read them in SpinRack on an iPad 
 
 - **Reading-first**, as designed in `docs/superpowers/specs/2026-12-14-spinrack-mac-app-design.md` and built first, on the assumption that most people who download the app mainly read. We dropped it because the result looked like the iPad app on a Mac and left running the server with almost no screen of its own.
 - **Removing the Mac reader.** Rejected: it's already built, and useful for checking a file.
+
+## Note, 2026-12-22
+
+One narrow exception to "connects to no server but its own": LCS connects to a **reading server**, only so Claude can read from it. Its window still shows only this Mac's server. See the [design](../superpowers/specs/2026-12-22-claude-reading-suggestions-design.md).
