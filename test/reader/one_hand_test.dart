@@ -75,6 +75,17 @@ void main() {
     await disposeReader(tester);
   });
 
+  testWidgets("system back closes the menu, not the comic", (tester) async {
+    await open(tester);
+    await longPress(tester, const Offset(500, 300));
+    expect(find.byType(OneHandMenu), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(OneHandMenu), findsNothing);
+    expect(find.byType(ReaderScreen), findsOneWidget);
+    await disposeReader(tester);
+  });
+
   testWidgets('a long press opens the menu; letting go leaves it open and the page put', (tester) async {
     final h = await pumpReader(tester, server: server, tempDir: env);
     await settleImages(tester);

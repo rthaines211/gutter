@@ -26,3 +26,10 @@ bool get onDevicePanels => !isAndroid;
 
 /// The store the Pro unlock is bought from, for user-facing copy.
 String get storeName => isAndroid ? 'Google Play' : 'the App Store';
+
+/// Where a shared card points people. The Google Play page only opens once
+/// the app is public there, so Android sends them to the site.
+// ponytail: switch Android to the Play link after launch.
+String get shareLink => isAndroid
+    ? 'https://getgutter.app'
+    : 'https://apps.apple.com/app/id6831270255';

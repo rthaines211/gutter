@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 11 and lower. Downloads and synced covers are re-fetchable and can
      be GBs (Auto Backup stops at 25 MB); path_provider's documents dir is
-     files/../app_flutter. -->
+     files/../app_flutter. Saved logins are encrypted with a key that never
+     leaves this device, so a restored copy could not be read. -->
 <full-backup-content>
     <exclude domain="root" path="app_flutter/downloads/" />
     <exclude domain="root" path="app_flutter/covers/" />
+    <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+    <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml" />
 </full-backup-content>

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart';
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:comic_reader_app/config/flavor.dart';
 import 'package:comic_reader_app/config/platform.dart';
@@ -125,6 +127,23 @@ void main() {
       await pumpEventQueue();
       expect(c.read(proProvider), isTrue);
       expect(store.completed, hasLength(1));
+    });
+
+    test('a Play restore of an unpaid purchase stays pending', () {
+      // What restorePurchases hands over: every purchase marked restored.
+      PurchaseDetails restored(PurchaseStateWrapper state) =>
+          GooglePlayPurchaseDetails.fromPurchase(PurchaseWrapper(
+            orderId: 'o', packageName: 'p', purchaseTime: 0,
+            purchaseToken: 't', signature: '', products: const [proProductId],
+            isAutoRenewing: false, originalJson: '{}',
+            isAcknowledged: false, purchaseState: state,
+          )).single..status = PurchaseStatus.restored;
+      expect(withPlayPending(restored(PurchaseStateWrapper.pending)).status,
+          PurchaseStatus.pending);
+      expect(withPlayPending(restored(PurchaseStateWrapper.purchased)).status,
+          PurchaseStatus.restored);
+      expect(withPlayPending(purchase(PurchaseStatus.restored)).status,
+          PurchaseStatus.restored);
     });
 
     test('buy asks the store for the Pro product', () async {

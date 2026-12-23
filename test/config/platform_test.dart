@@ -30,6 +30,12 @@ void main() {
     expect(storeName, 'the App Store');
   });
 
+  test('a shared card never sends Android to the App Store', () {
+    expect(shareLink, contains('apps.apple.com'));
+    isAndroid = true;
+    expect(shareLink, 'https://getgutter.app');
+  });
+
   testWidgets('Android: detectPanels returns null without calling the channel',
       (t) async {
     isAndroid = true;
