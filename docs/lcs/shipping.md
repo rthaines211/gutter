@@ -17,7 +17,8 @@ The app works on Ryan's Macs. These are what it needs before anyone else can ins
 | 7 | A page to download it from | Text in [download-page.md](download-page.md) |
 
 Not blockers, but a stranger would see them: the sidebar and first run show SpinRack's icon, and
-a series with no year shows "0" ([issues](../issues.md) 4 and 3).
+a series with no year shows "0" ([issues](../issues.md) 4 and 3). A new look for LCS is being designed
+(Dec 23). The one-time steps and the trial don't depend on it; the first public release is better after it.
 
 Build loop entries (`tools/build-loop/roadmap.md`): 1 to 5 are merged. 6 is merged except ⌘K, which
 nobody has built; it isn't needed for a download. 7 is this. 8 (`gutter-server/macapp`) is still
