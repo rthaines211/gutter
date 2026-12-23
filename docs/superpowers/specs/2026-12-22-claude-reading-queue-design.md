@@ -50,7 +50,7 @@ Two new tools in `gutter-server -mcp`:
 | `reading_queues` | Lists the queues and the series in each, in order. Read-only |
 | `add_to_queue` | Adds one series to the end of one queue. Not marked read-only, so Claude asks |
 
-`add_to_queue` takes the series id, the series name and a queue name (default "From Claude"). In order, it:
+`add_to_queue` takes the series id, the series name with its year, and a queue name. All are required, so the Allow prompt shows them. In order, it:
 
 1. Checks the switch.
 2. Checks that the library has that id **and** that the name matches it. Otherwise the prompt could show one series and add another.
@@ -77,8 +77,9 @@ The first version's messages (no server, wrong password, can't reach it) stay th
 
 ## Known limits
 
-- The server replaces a whole queue at a time. If the same queue was edited on the iPad while offline, that edit can overwrite Claude's add. A separate "From Claude" queue makes this unlikely. A real fix needs a new server route and a homelab update.
+- The server replaces a whole queue at a time. If the iPad edits the same queue before it has synced Claude's add, offline or just not refreshed yet, the edit overwrites the add. A separate "From Claude" queue makes this unlikely. A real fix needs a new server route and a homelab update.
 - Another program running as the same user could turn on the switch. It could already read the login, which was accepted in the first version.
+- Two series with the same name and year look alike in the prompt; only their ids differ.
 - Claude can't take a series out of a queue. Ryan does that in the app.
 - The installed extension's description still says "Read-only" until Connect… is pressed again. The tools work without that.
 

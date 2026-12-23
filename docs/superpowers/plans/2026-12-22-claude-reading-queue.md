@@ -173,3 +173,6 @@ Claude's calls, not Ryan's.
 1. The prompt shows the year with the name, so two series with one name can be told apart.
 2. The switch is checked again just before the write.
 3. A server error during the write counts as "couldn't confirm", not "nothing was added".
+4. The queue name is required, not defaulted, so the Allow prompt always shows it (from the final review).
+5. The lock is on the switch's file, not in memory, because Claude runs two copies of the helper (from the final review).
+6. `add_to_queue` leaves `DestructiveHint` at its default, true: an app may ask less for tools that call themselves harmless.
