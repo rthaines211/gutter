@@ -68,9 +68,14 @@ struct ReadingServer {
         return true
     }
 
+    /// Call it on the main thread, where every keychain call in the app runs: the silent
+    /// read turns prompts off for the whole process.
     func status() -> [String: Any] {
         var out: [String: Any] = [:]
-        out["url"] = defaults.string(forKey: Self.urlKey)
+        if let url = defaults.string(forKey: Self.urlKey) {
+            out["url"] = url
+            out["passwordReadable"] = readPassword(keychainService, Keychain.readingAccount).password != nil
+        }
         out["issuesRead"] = defaults.object(forKey: Self.issuesReadKey) as? Int
         if let s = try? String(contentsOf: dir.appendingPathComponent("claude-last-used"), encoding: .utf8),
            let date = ISO8601DateFormatter().date(from: s) {

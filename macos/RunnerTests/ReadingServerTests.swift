@@ -42,7 +42,7 @@ final class ReadingServerTests: XCTestCase {
     func testStatus() throws {
         XCTAssertTrue(server.status().isEmpty)
         XCTAssertTrue(server.save(url: "http://nas:8080", password: "reading-pw", issuesRead: 12))
-        XCTAssertEqual(server.status() as NSDictionary, ["url": "http://nas:8080", "issuesRead": 12])
+        XCTAssertEqual(server.status() as NSDictionary, ["url": "http://nas:8080", "issuesRead": 12, "passwordReadable": true])
         // As the helper writes it.
         try "2026-12-22T10:00:00Z".write(to: server.dir.appendingPathComponent("claude-last-used"),
                                          atomically: true, encoding: .utf8)
@@ -124,11 +124,13 @@ final class ReadingServerTests: XCTestCase {
         server.readPassword = { _, _ in foreign ? (nil, errSecAuthFailed) : (item, errSecSuccess) }
         XCTAssertTrue(server.save(url: "http://nas:8080", password: "new-pw", issuesRead: 1))
         XCTAssertEqual(server.environment()["LCS_READING_PASSWORD"], "new-pw")
+        XCTAssertEqual(server.status()["passwordReadable"] as? Bool, true)
 
         foreign = true; fixable = false
         let before = stamp
         XCTAssertFalse(server.save(url: "http://other:8080", password: "pw", issuesRead: 2))
         XCTAssertEqual(server.status()["url"] as? String, "http://nas:8080")
+        XCTAssertEqual(server.status()["passwordReadable"] as? Bool, false)
         XCTAssertEqual(stamp, before)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: server.dir.path), ["reading-server.stamp"])
         XCTAssertNil(item, "the password it couldn't read is deleted")

@@ -92,7 +92,11 @@ class MacReadingServer {
 
   /// When Claude last used it.
   final DateTime? lastUsed;
-  const MacReadingServer({this.url, this.issuesRead, this.lastUsed});
+
+  /// False when an address is saved but the keychain won't give its password.
+  final bool passwordReadable;
+  const MacReadingServer(
+      {this.url, this.issuesRead, this.lastUsed, this.passwordReadable = true});
 
   factory MacReadingServer.fromMap(Map map) => MacReadingServer(
         url: map['url'] as String?,
@@ -100,6 +104,7 @@ class MacReadingServer {
         lastUsed: map['lastUsed'] == null
             ? null
             : DateTime.fromMillisecondsSinceEpoch(map['lastUsed'] as int),
+        passwordReadable: map['passwordReadable'] as bool? ?? true,
       );
 }
 

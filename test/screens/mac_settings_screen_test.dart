@@ -54,16 +54,32 @@ class _Mac extends MacServer {
 
   MacReadingServer reading = const MacReadingServer();
   int readingReads = 0;
+  Object? readingFails;
+
+  /// Holds a save back.
+  Completer<void>? saveGate;
   @override
   Future<MacReadingServer> readingServer() async {
     readingReads++;
+    if (readingFails case final e?) throw e;
     return reading;
   }
 
   @override
   Future<void> setReadingServer(
       String url, String password, int issuesRead) async {
-    await _call('reading $url $password $issuesRead');
+    try {
+      await _call('reading $url $password $issuesRead');
+    } catch (_) {
+      // As the Mac side does when it can't read the new password back: the old
+      // server stays, without a password.
+      reading = MacReadingServer(
+          url: reading.url,
+          issuesRead: reading.issuesRead,
+          passwordReadable: false);
+      rethrow;
+    }
+    await saveGate?.future;
     reading = MacReadingServer(url: url, issuesRead: issuesRead);
   }
 
@@ -408,6 +424,7 @@ void main() {
   group('Claude', () {
     const saved = MacReadingServer(url: 'http://homelab:8080', issuesRead: 412);
     const hint = 'Claude asks before it installs.';
+    const unreadable = "LCS can't read the saved password. Save it again.";
     const httpNote = "The password isn't encrypted on the network.";
     final address = find.byType(TextField).first;
     final password = find.byType(TextField).last;
@@ -422,6 +439,15 @@ void main() {
     Future<void> open(WidgetTester t) async {
       await t.tap(inRow('Reading server', find.text('Change…')));
       await t.pumpAndSettle();
+    }
+
+    /// Closes Settings, then opens it again.
+    Future<void> reopen(WidgetTester t) async {
+      final nav = t.state<NavigatorState>(find.byType(Navigator));
+      for (final screen in [const SizedBox(), const MacSettingsScreen()]) {
+        nav.pushReplacement(MaterialPageRoute<void>(builder: (_) => screen));
+        await t.pumpAndSettle();
+      }
     }
 
     Future<void> fill(WidgetTester t, String url, String pw) async {
@@ -643,6 +669,90 @@ void main() {
       expect(find.byType(MacSettingsScreen), findsOneWidget);
     });
 
+    testWidgets('a screen opened over the form stays; the saved form goes',
+        (t) async {
+      final homelab = _Homelab()..gate = Completer();
+      final (mac, _, _) = await pump(t, homelab: homelab);
+      await open(t);
+      await check(t, 'homelab', 'secret');
+      final nav = Navigator.of(t.element(address));
+      nav.push(MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('Over'))));
+      await t.pumpAndSettle();
+      homelab.gate!.complete();
+      await t.pumpAndSettle();
+      expect(mac.calls, ['reading http://homelab secret 2']);
+      expect(find.text('Over'), findsOneWidget);
+      expect(find.byType(AlertDialog, skipOffstage: false), findsNothing);
+      nav.pop();
+      await t.pumpAndSettle();
+      expect(find.text('http://homelab\nConnected. 2 issues read.'),
+          findsOneWidget);
+    });
+
+    testWidgets('a problem found under another screen leaves its focus alone',
+        (t) async {
+      final homelab = _Homelab()
+        ..gate = Completer()
+        ..syncStatus = 401;
+      await pump(t, homelab: homelab);
+      await open(t);
+      await check(t, 'homelab', 'secret');
+      final nav = Navigator.of(t.element(address));
+      nav.push(MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(
+              body: TextField(key: Key('over'), autofocus: true))));
+      await t.pumpAndSettle();
+      homelab.gate!.complete();
+      await t.pumpAndSettle();
+      expect(focused(t, find.byKey(const Key('over'))), isTrue);
+      nav.pop();
+      await t.pumpAndSettle();
+      expect(find.text('The reading server refused the password.'),
+          findsOneWidget);
+    });
+
+    testWidgets('a form closed during the save leaves Settings open',
+        (t) async {
+      final (mac, _, _) = await pump(t, homelab: _Homelab());
+      mac.saveGate = Completer();
+      await open(t);
+      await check(t, 'homelab', 'secret');
+      expect(mac.calls, hasLength(1));
+      Navigator.of(t.element(address)).popUntil((r) => r.isFirst);
+      mac.saveGate!.complete(); // answers while the form is still fading out
+      await t.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(MacSettingsScreen), findsOneWidget);
+      expect(find.text('http://homelab\nConnected. 2 issues read.'),
+          findsOneWidget);
+    });
+
+    testWidgets('a saved server that fails to load is not "Not set"',
+        (t) async {
+      final (mac, _, _) = await pump(t, reading: saved);
+      mac.readingFails = PlatformException(code: 'x');
+      await reopen(t);
+      expect(find.text("Couldn't read the reading server."), findsOneWidget);
+      expect(inRow('Reading server', find.text('Not set')), findsNothing);
+      expect(find.textContaining('Not used yet.'), findsNothing);
+      expect(enabled(t), isFalse);
+      await open(t);
+      expect(find.text('Check and Save'), findsOneWidget);
+    });
+
+    testWidgets('last used is read again when Settings opens again', (t) async {
+      final (mac, _, _) = await pump(t, reading: saved);
+      expect(find.text('$hint\nNot used yet.'), findsOneWidget);
+      mac.reading = MacReadingServer(
+          url: saved.url, issuesRead: 412, lastUsed: DateTime(2025, 1, 2, 9));
+      await reopen(t);
+      expect(
+          find.text(
+              '$hint\nClaude last used this on Jan 2, 2025 at 9:00 AM.'),
+          findsOneWidget);
+    });
+
     testWidgets('a failed save keeps the form and reads the row again',
         (t) async {
       final (mac, _, _) = await pump(t, reading: saved, homelab: _Homelab());
@@ -654,10 +764,15 @@ void main() {
           findsOneWidget);
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(mac.readingReads, before + 1);
+      expect(find.text('http://homelab:8080\n$unreadable'), findsOneWidget);
+      expect(find.textContaining('Connected.'), findsNothing);
+      expect(enabled(t), isFalse);
       mac.fail = null;
       await t.tap(find.text('Check and Save'));
       await t.pumpAndSettle();
       expect(mac.calls.last, 'reading http://other secret 2');
+      expect(find.text('http://other\nConnected. 2 issues read.'), findsOneWidget);
+      expect(enabled(t), isTrue);
       expect(find.byType(AlertDialog), findsNothing);
     });
 

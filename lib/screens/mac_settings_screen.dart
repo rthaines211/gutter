@@ -13,6 +13,7 @@ import '../providers/mac_server_provider.dart';
 import '../providers/providers.dart';
 import '../providers/scheme_provider.dart';
 import '../providers/settings_provider.dart';
+import '../services/mac_server.dart';
 import '../services/reading_server.dart';
 import '../widgets/reader_settings_form.dart'
     show SettingsGroup, SettingsToggleRow;
@@ -78,7 +79,8 @@ class MacSettingsScreen extends ConsumerWidget {
     final accent = ref.watch(accentProvider).value ?? AppTheme.accent;
     final reader = ref.watch(settingsProvider).value;
     final hasKey = ref.watch(_hasKeyProvider).value ?? false;
-    final reading = ref.watch(_readingServerProvider).value;
+    final readingState = ref.watch(_readingServerProvider);
+    final reading = readingState.hasError ? null : readingState.value;
 
     Widget group(String title, List<Widget> rows) =>
         SettingsGroup(title: title, accent: accent, children: rows);
@@ -255,14 +257,15 @@ class MacSettingsScreen extends ConsumerWidget {
               group('Claude', [
                 _Row(
                   label: 'Reading server',
-                  sub: reading?.url == null
-                      ? null
-                      : '${reading!.url}\nConnected. ${reading.issuesRead ?? 0} '
-                          '${reading.issuesRead == 1 ? 'issue' : 'issues'} read.',
+                  sub: readingState.hasError
+                      ? "Couldn't read the reading server."
+                      : reading?.url == null
+                          ? null
+                          : '${reading!.url}\n${_connected(reading)}',
                   trailing: [
-                    if (reading?.url == null)
-                      const _Value('Not set')
-                    else
+                    if (reading?.url == null) ...[
+                      if (!readingState.hasError) const _Value('Not set'),
+                    ] else
                       TextButton(
                           onPressed: removeReading, child: const Text('Remove')),
                     TextButton(
@@ -276,11 +279,17 @@ class MacSettingsScreen extends ConsumerWidget {
                 _Row(
                   label: 'Connect Claude',
                   // LCS can't tell whether Claude installed it, so it never says so.
-                  sub: 'Claude asks before it installs.\n'
-                      '${_lastUsed(context, reading?.lastUsed)}',
+                  sub: [
+                    'Claude asks before it installs.',
+                    if (!readingState.hasError)
+                      _lastUsed(context, reading?.lastUsed),
+                  ].join('\n'),
                   trailing: [
                     TextButton(
-                        onPressed: reading?.url == null ? null : connectClaude,
+                        onPressed:
+                            reading?.url != null && reading!.passwordReadable
+                                ? connectClaude
+                                : null,
                         child: const Text('Connect…')),
                   ],
                 ),
@@ -357,6 +366,11 @@ int? _port(String text) {
   final p = int.tryParse(text.trim());
   return p != null && p >= 1 && p <= 65535 ? p : null;
 }
+
+String _connected(MacReadingServer s) => s.passwordReadable
+    ? 'Connected. ${s.issuesRead ?? 0} '
+        '${s.issuesRead == 1 ? 'issue' : 'issues'} read.'
+    : "LCS can't read the saved password. Save it again.";
 
 String _lastUsed(BuildContext context, DateTime? used) {
   if (used == null) return 'Not used yet.';
@@ -653,7 +667,10 @@ class _ReadingServerDialogState extends ConsumerState<_ReadingServerDialog> {
     });
     // The fields can take focus again only once they're rebuilt.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) field.requestFocus();
+      // Not from under a screen the menu bar opened.
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+        field.requestFocus();
+      }
     });
   }
 
@@ -712,8 +729,16 @@ class _ReadingServerDialogState extends ConsumerState<_ReadingServerDialog> {
     if (!mounted) return;
     // After a failure too: the old server may have lost its password.
     ref.invalidate(_readingServerProvider);
-    if (saved) return Navigator.pop(context);
-    _edit(_urlFocus, "Couldn't save the reading server. Try again.");
+    // The menu bar stays live: it can have opened a screen over this form, or
+    // closed the form.
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    if (!saved) {
+      return _edit(_urlFocus, "Couldn't save the reading server. Try again.");
+    }
+    route.isCurrent
+        ? Navigator.pop(context)
+        : Navigator.of(context).removeRoute(route);
   }
 
   @override

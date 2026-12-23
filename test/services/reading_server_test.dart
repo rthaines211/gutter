@@ -256,6 +256,10 @@ void main() {
       expect(s.url, 'http://nas:8080');
       expect(s.issuesRead, 12);
       expect(s.lastUsed, DateTime.fromMillisecondsSinceEpoch(1797933600000));
+      expect(s.passwordReadable, isTrue);
+      messenger.setMockMethodCallHandler(channel,
+          (call) async => {'url': 'http://nas:8080', 'passwordReadable': false});
+      expect((await MacServer().readingServer()).passwordReadable, isFalse);
       messenger.setMockMethodCallHandler(channel, (call) async => <Object?, Object?>{});
       final none = await MacServer().readingServer();
       expect((none.url, none.issuesRead, none.lastUsed), (null, null, null));
