@@ -95,8 +95,15 @@ class MacReadingServer {
 
   /// False when an address is saved but the keychain won't give its password.
   final bool passwordReadable;
+
+  /// Whether Claude may add series to queues on it.
+  final bool queuesAllowed;
   const MacReadingServer(
-      {this.url, this.issuesRead, this.lastUsed, this.passwordReadable = true});
+      {this.url,
+      this.issuesRead,
+      this.lastUsed,
+      this.passwordReadable = true,
+      this.queuesAllowed = false});
 
   factory MacReadingServer.fromMap(Map map) => MacReadingServer(
         url: map['url'] as String?,
@@ -105,6 +112,7 @@ class MacReadingServer {
             ? null
             : DateTime.fromMillisecondsSinceEpoch(map['lastUsed'] as int),
         passwordReadable: map['passwordReadable'] as bool? ?? true,
+        queuesAllowed: map['queuesAllowed'] as bool? ?? false,
       );
 }
 
@@ -190,6 +198,11 @@ class MacServer {
   /// Throws a [PlatformException] if it couldn't all be removed; try again.
   Future<void> removeReadingServer() =>
       _channel.invokeMethod('removeReadingServer');
+
+  /// Works at once, also for a Claude that is already open. A new address or
+  /// [removeReadingServer] turns it off.
+  Future<void> setQueuesAllowed(bool on) =>
+      _channel.invokeMethod('setQueuesAllowed', {'on': on});
 
   /// Adds the LCS reading server to Claude. Throws a [PlatformException] if Claude
   /// can't be set up (codes `noClaude`, `moveLCS`, `extension`).

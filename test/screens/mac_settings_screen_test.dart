@@ -90,6 +90,13 @@ class _Mac extends MacServer {
   }
 
   @override
+  Future<void> setQueuesAllowed(bool on) async {
+    await _call('queues $on');
+    reading = MacReadingServer(
+        url: reading.url, issuesRead: reading.issuesRead, queuesAllowed: on);
+  }
+
+  @override
   Future<void> connectClaude() => _call('connect');
   @override
   Future<void> openUrl(String url) => _call('open $url');
@@ -253,7 +260,7 @@ void main() {
   testWidgets('general: launch at login, theme and accent', (t) async {
     final h = t.ensureSemantics();
     final (mac, _, c) = await pump(t);
-    await t.tap(find.byType(Switch));
+    await t.tap(find.byType(Switch).first); // General comes first
     expect(mac.calls, ['launch true']);
     await choose(t, 'Theme', 'OLED Black');
     expect(c.read(schemeProvider), SchemeId.oledBlack);
@@ -264,7 +271,7 @@ void main() {
   testWidgets('macOS refusing the login item shows why', (t) async {
     final (mac, _, _) = await pump(t);
     mac.fail = PlatformException(code: 'x', message: 'Not allowed.');
-    await t.tap(find.byType(Switch));
+    await t.tap(find.byType(Switch).first); // General comes first
     await t.pump();
     expect(find.text('Not allowed.'), findsOneWidget);
   });
@@ -461,6 +468,49 @@ void main() {
       await t.tap(find.text('Check and Save'));
       await t.pumpAndSettle();
     }
+
+    group('the queues switch', () {
+      final toggle = find.descendant(
+          of: find.widgetWithText(
+              SettingsToggleRow, 'Let Claude add to your queues'),
+          matching: find.byType(Switch));
+      Switch read(WidgetTester t) => t.widget<Switch>(toggle);
+      Future<void> press(WidgetTester t) async {
+        await t.ensureVisible(toggle);
+        await t.tap(toggle);
+        await t.pumpAndSettle();
+      }
+
+      testWidgets('is off and locked with no server saved', (t) async {
+        await pump(t);
+        expect(read(t).value, isFalse);
+        expect(read(t).onChanged, isNull);
+      });
+
+      testWidgets('turns on and off, and goes off with the server', (t) async {
+        final (mac, _, _) = await pump(t, reading: saved);
+        expect(read(t).value, isFalse);
+        expect(find.text('Claude asks you first, one series at a time.'),
+            findsOneWidget);
+        await press(t);
+        expect(read(t).value, isTrue);
+        await press(t);
+        expect(read(t).value, isFalse);
+        expect(mac.calls, ['queues true', 'queues false']);
+        await press(t);
+        await t.tap(inRow('Reading server', find.text('Remove')));
+        await t.pumpAndSettle();
+        expect(read(t).value, isFalse);
+      });
+
+      testWidgets('stays as it was when the change fails', (t) async {
+        final (mac, _, _) = await pump(t, reading: saved);
+        mac.fail = PlatformException(code: 'switch', message: 'x');
+        await press(t);
+        expect(read(t).value, isFalse);
+        expect(find.text("Couldn't change that. Try again."), findsOneWidget);
+      });
+    });
 
     testWidgets('nothing saved: Connect… is off', (t) async {
       await pump(t);

@@ -134,6 +134,12 @@ class MacSettingsScreen extends ConsumerWidget {
       if (context.mounted) ref.invalidate(_readingServerProvider);
     }
 
+    Future<void> allowQueues(bool on) async {
+      await _run(context, () => mac.setQueuesAllowed(on),
+          failed: "Couldn't change that. Try again.");
+      if (context.mounted) ref.invalidate(_readingServerProvider);
+    }
+
     Future<void> connectClaude() async {
       final messenger = ScaffoldMessenger.of(context);
       try {
@@ -295,6 +301,12 @@ class MacSettingsScreen extends ConsumerWidget {
                                 : null,
                         child: const Text('Connect…')),
                   ],
+                ),
+                SettingsToggleRow(
+                  label: 'Let Claude add to your queues',
+                  sub: 'Claude asks you first, one series at a time.',
+                  value: reading?.queuesAllowed ?? false,
+                  onChanged: reading?.url == null ? null : allowQueues,
                 ),
               ]),
               group('Reader', [

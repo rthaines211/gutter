@@ -7,11 +7,13 @@ Long-term plans are in [roadmap.md](roadmap.md).
 Never reuse a number. When something is finished, move its row to Done with the
 date and the PR.
 
-**Next number: 22**
+**Next number: 23**
 
 ## In progress
 
-Nothing right now.
+| # | Where | Item | Notes |
+|---|---|---|---|
+| 22 | LCS app and server | Claude adds series to your queues | [Design](superpowers/specs/2026-12-22-claude-reading-queue-design.md). First of the Claude functions that change things |
 
 ## Bugs
 
