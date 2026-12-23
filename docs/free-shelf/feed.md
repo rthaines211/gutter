@@ -51,3 +51,15 @@ download is capped at 500 MB.
    DCM's public-domain claim is a starting point, not proof.
 3. Strip DCM's added pages and scanner tag pages; rebuild as a clean CBZ.
 4. Keep the scanner credit exactly as DCM lists it.
+
+## Turning the shelf on
+
+The app hides the shelf while `freeShelfReady`
+(`lib/providers/free_shelf_provider.dart`) is false. Once the feed, covers and
+books load from their real addresses:
+
+1. Update the bundled feed to those addresses, with only the checked books.
+2. Set `freeShelfReady` to true.
+3. Change every line that says the app talks only to the servers you add (the
+   store descriptions, `PRIVACY.md`, `privacy_sheet.dart` and the review
+   notes): the shelf also loads from getgutter.app.
