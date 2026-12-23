@@ -1,15 +1,10 @@
-Nuevo: página que se curva. La página se dobla bajo tu dedo al pasarla, con un sonido opcional. En el lector, abre Aa > More reader settings > Page turn y elige Curl. Es parte de SpinRack Pro, y es gratis en tu primer cómic con la opción activada.
+Manga: el zoom guiado ahora recorre las viñetas de derecha a izquierda cuando lees en ese sentido. En una página doble empieza por la página derecha.
 
-Nuevo: lee los cómics CBZ de tu biblioteca de BookOrbit o Calibre-Web. Agrégala como servidor OPDS solo con su dirección. SpinRack descarga cada cómic al abrirlo, gratis.
+Los tiempos de lectura aprenden tu ritmo. Después de unas cuantas sesiones, cada estimación de la app se basa en lo rápido que lees.
 
-El zoom guiado en páginas dobles ahora también se detiene en el centro, para que veas el dibujo que cruza el pliegue.
+Los ajustes del lector ahora se despliegan desde el botón Aa y siguen abiertos cuando cambias entre Pages y Scroll.
 
 Correcciones y detalles:
-• Lectura de derecha a izquierda: los toques y los botones de volumen pasan la página en el sentido correcto, y las páginas siguientes se cargan por adelantado
-• Marcar una serie completa como leída o no leída funciona sin conexión y con todos los tipos de servidor
-• Borra una cola de lectura deslizándola hacia la izquierda
-• Las estadísticas cuentan los números terminados con Komga, Kavita y OPDS, y las rachas resisten el cambio de horario
-• Agregar tu primer servidor después de importar cómics ya no pide Pro
-• El inicio de sesión en Kavita ya no se queda colgado
-• Mejores etiquetas de VoiceOver en la biblioteca, el lector y las estadísticas
-• Etiquetas y tipografía más sobrias en toda la app
+• En iPhone, el título del cómic ahora aparece en la parte superior del lector. All pages, Issue details y Credits están en •••
+• Al pasar de Scroll a Pages te quedas en la página que estabas leyendo
+• Con Reducir movimiento activado en los ajustes de tu dispositivo, las portadas, la pantalla de inicio y las animaciones de carga se mantienen tranquilas

@@ -20,10 +20,16 @@ const freeShelfAsset = 'assets/free_shelf/free-classics.json';
 /// A fetched feed is reused for this long before the next fetch.
 const freeShelfMaxAge = Duration(hours: 24);
 
-/// iOS only for now: Android keeps the server form (with Import comics and
-/// the sample under it) as its first screen until the shelf's books are
-/// hosted. The Mac has no local source.
-bool get freeShelfAvailable => !isAndroid && !isMac;
+/// Off until the books are checked and hosted (docs/free-shelf/feed.md): the
+/// bundled feed's covers and downloads point at files that don't exist yet, and
+/// a first launch would open on them. Off = the first launch, More and the empty
+/// Library are as they were before the shelf. Mutable so tests can flip it.
+bool freeShelfReady = false;
+
+/// iOS only for now even then: turning it on for Android also means checking
+/// Google's data safety answer (docs/app-store/play-console.md). The Mac has
+/// no local source.
+bool get freeShelfAvailable => freeShelfReady && !isAndroid && !isMac;
 
 /// Plain HTTP for the feed and the downloads: no server credentials ever go
 /// with these requests. Tests override it with a fake.
