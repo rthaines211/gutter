@@ -25,7 +25,13 @@ bool inSheet(vec2 p) {
 // Sheet point in the working frame back to a texture sample.
 vec4 sheetAt(vec2 p) {
   if (uDir < 0.0) p.x = uSize.x - p.x;
-  return texture(uSheet, p / uSize);
+  vec2 uv = p / uSize;
+  // Before Flutter 3.47 a snapshot is stored bottom-up on OpenGL ES (Android
+  // devices without good Vulkan), so the page would turn upside down.
+#if defined(IMPELLER_TARGET_OPENGLES) && !defined(IMPELLER_OPENGLES_UNFLIPPED_DEPRECATED)
+  uv.y = 1.0 - uv.y;
+#endif
+  return texture(uSheet, uv);
 }
 
 vec4 back(vec2 p, float shade) {

@@ -499,14 +499,14 @@ void main() {
       });
     }
 
-    testWidgets('not offered on Android', (t) async {
+    testWidgets('offered on Android too: the way in with no server', (t) async {
       isAndroid = true;
       addTearDown(() => isAndroid = false);
       isStore = true;
       addTearDown(() => isStore = false);
       await _pump(t, (_, _) async => null, gutter: false);
-      expect(action, findsNothing);
-      expect(sample, findsNothing);
+      expect(action, findsOneWidget);
+      expect(sample, findsOneWidget);
     });
 
     testWidgets('not in the Servers add/edit form', (t) async {

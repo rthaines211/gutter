@@ -26,8 +26,9 @@ const freeShelfMaxAge = Duration(hours: 24);
 /// Library are as they were before the shelf. Mutable so tests can flip it.
 bool freeShelfReady = false;
 
-/// The free shelf also needs the local source, which is iOS only in v1 (as the
-/// sample comic and Files import are).
+/// iOS only for now even then: turning it on for Android also means checking
+/// Google's data safety answer (docs/app-store/play-console.md). The Mac has
+/// no local source.
 bool get freeShelfAvailable => freeShelfReady && !isAndroid && !isMac;
 
 /// Plain HTTP for the feed and the downloads: no server credentials ever go

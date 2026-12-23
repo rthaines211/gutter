@@ -210,12 +210,14 @@ void main() {
       });
     }
 
-    testWidgets('no import controls on Android', (t) async {
+    testWidgets('Android: import controls, but no free shelf yet', (t) async {
       isAndroid = true;
       addTearDown(() => isAndroid = false);
       await pumpLibrary(t);
-      expect(find.byType(LocalImportButton), findsNothing);
-      expect(find.textContaining('Import CBZ files'), findsOneWidget);
+      // The empty library's button and the header's.
+      expect(find.byType(LocalImportButton), findsNWidgets(2));
+      expect(find.text('Try a sample comic'), findsOneWidget);
+      expect(find.text('Browse free classics'), findsNothing);
     });
 
     testWidgets('import: the series appears, and each bad file is named',

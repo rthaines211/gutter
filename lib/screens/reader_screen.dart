@@ -3283,31 +3283,38 @@ class ReaderScreenState extends ConsumerState<ReaderScreen>
         // button or the dimmed page is tapped.
         if (_oneHandAt case final at? when pageCount > 0)
           Positioned.fill(
-            child: OneHandMenu(
-              anchor: at,
-              currentPage: readerState.currentPage.clamp(0, pageCount - 1),
-              totalPages: pageCount,
-              pageUrlBuilder: (p) => client.pageUrl(_comicId, p),
-              localPagesPath: _localPagesPath,
-              accent: accent,
-              panelsOn: ref.read(isCustomSourceProvider) || onDevicePanels
-                  ? settings.zoomMode != 'off'
-                  : null,
-              onPanels: () => _toggleOneHandPanels(settings),
-              onBack: () {
-                _closeOneHandMenu();
-                _handleVolumeDown();
+            // Android's back closes the menu, not the comic (as in MenuPop).
+            child: PopScope(
+              canPop: false,
+              onPopInvokedWithResult: (didPop, _) {
+                if (!didPop) _closeOneHandMenu();
               },
-              onSettings: _openSettingsFromMenu,
-              onClose: () {
-                _closeOneHandMenu();
-                _exitReader();
-              },
-              onJump: (page) {
-                _closeOneHandMenu();
-                _jumpToPage(page);
-              },
-              onDismiss: _closeOneHandMenu,
+              child: OneHandMenu(
+                anchor: at,
+                currentPage: readerState.currentPage.clamp(0, pageCount - 1),
+                totalPages: pageCount,
+                pageUrlBuilder: (p) => client.pageUrl(_comicId, p),
+                localPagesPath: _localPagesPath,
+                accent: accent,
+                panelsOn: ref.read(isCustomSourceProvider) || onDevicePanels
+                    ? settings.zoomMode != 'off'
+                    : null,
+                onPanels: () => _toggleOneHandPanels(settings),
+                onBack: () {
+                  _closeOneHandMenu();
+                  _handleVolumeDown();
+                },
+                onSettings: _openSettingsFromMenu,
+                onClose: () {
+                  _closeOneHandMenu();
+                  _exitReader();
+                },
+                onJump: (page) {
+                  _closeOneHandMenu();
+                  _jumpToPage(page);
+                },
+                onDismiss: _closeOneHandMenu,
+              ),
             ),
           ),
       ],

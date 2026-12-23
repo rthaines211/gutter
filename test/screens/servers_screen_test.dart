@@ -216,11 +216,11 @@ void main() {
       expect(find.byType(ProSheet), findsOneWidget);
     });
 
-    testWidgets('not offered on Android', (t) async {
+    testWidgets('offered on Android too', (t) async {
       isAndroid = true;
       addTearDown(() => isAndroid = false);
       await _pump(t, [_one]);
-      expect(add, findsNothing);
+      expect(add, findsOneWidget);
     });
 
     testWidgets('its row has no Edit, and Remove says what is deleted',

@@ -1,0 +1,1 @@
+SpinRack comes to Android. Read CBZ files from your device, or your Komga, Kavita, OPDS or LCS library.
