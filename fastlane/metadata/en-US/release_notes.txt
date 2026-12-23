@@ -1,15 +1,10 @@
-New: page curl. The page bends under your finger as you turn it, with an optional page sound. In the reader, open Aa > More reader settings > Page turn and pick Curl. It's part of SpinRack Pro, and free in your first comic with it on.
+Manga: guided zoom now steps through the panels right to left when that's your reading direction. On a two-page spread it starts with the right page.
 
-New: read the CBZ comics in your BookOrbit or Calibre-Web library. Add it as an OPDS server with just its address. SpinRack downloads each comic when you open it, free.
+Reading times learn your pace. After a few reading sessions, every estimate in the app goes by how fast you read.
 
-Guided zoom on two-page spreads now stops in the middle too, so you see the art across the fold.
+Reader settings now pop out of the Aa button, and stay open while you switch between Pages and Scroll.
 
 Fixes and polish:
-• Right-to-left reading: taps and volume buttons turn the right way, and the next pages load ahead
-• Marking a whole series read or unread works offline and with every server type
-• Delete a reading queue by swiping left on it
-• Reading stats count finished issues with Komga, Kavita and OPDS, and streaks survive the clock change
-• Adding your first server after importing comics no longer asks for Pro
-• Kavita sign-in no longer hangs
-• Better VoiceOver labels in the library, reader and stats
-• Calmer labels and type throughout
+• On iPhone, the comic's title now shows at the top of the reader. All pages, Issue details and Credits are under •••
+• Going from Scroll to Pages keeps you on the page you were reading
+• With Reduce Motion on in your device's settings, covers, the start-up screen and loading animations stay calm
