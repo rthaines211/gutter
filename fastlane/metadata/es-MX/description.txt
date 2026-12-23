@@ -14,6 +14,7 @@ LECTURA
 • Varias disposiciones de zonas táctiles, fondo de página y brillo a elegir
 • Cambio de página opcional con los botones de volumen
 • Temporizador de sueño para leer en la cama
+• Tiempos de lectura que aprenden tu propio ritmo
 • En iPad, toca el título del cómic mientras lees para ver su serie en un panel lateral, sin salir de la página
 
 TU BIBLIOTECA
@@ -25,7 +26,7 @@ TU BIBLIOTECA
 
 SpinRack Pro
 Una sola compra cubre todas las versiones futuras. Nunca una suscripción.
-• Zoom guiado: recorre la página viñeta por viñeta, y también las páginas dobles. Las viñetas se detectan en tu dispositivo, así que también funciona con Komga y Kavita. Tu primer cómic se abre con el zoom guiado activado. Es gratis en tus primeros 3 cómics, páginas dobles incluidas
+• Zoom guiado: recorre la página viñeta por viñeta, y también las páginas dobles. Las viñetas se detectan en tu dispositivo, así que también funciona con Komga y Kavita. ¿Lees de derecha a izquierda? Las viñetas siguen ese orden. Tu primer cómic se abre con el zoom guiado activado. Es gratis en tus primeros 3 cómics, páginas dobles incluidas
 • Descargas sin conexión: lleva contigo los números de tu servidor. Tus primeras 3 descargas son gratis
 • Página que se curva: la página se dobla bajo tu dedo al pasarla, con un sonido opcional. Gratis en tu primer cómic con la opción activada
 • Más de un servidor

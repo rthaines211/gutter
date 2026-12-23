@@ -1,15 +1,10 @@
-Neu: Seitenblättern wie auf Papier. Die Seite biegt sich beim Umblättern unter deinem Finger, auf Wunsch mit Blättergeräusch. Öffne im Reader Aa > More reader settings > Page turn und wähle Curl. Es gehört zu SpinRack Pro und ist im ersten Comic, in dem du es einschaltest, kostenlos.
+Manga: Der geführte Zoom geht die Panels jetzt von rechts nach links durch, wenn das deine Leserichtung ist. Bei einer Doppelseite beginnt er mit der rechten Seite.
 
-Neu: Lies die CBZ-Comics aus deiner BookOrbit- oder Calibre-Web-Bibliothek. Füge sie als OPDS-Server hinzu, die Adresse reicht. SpinRack lädt jeden Comic beim Öffnen herunter, kostenlos.
+Lesezeiten lernen dein Tempo. Nach ein paar Lesesitzungen richtet sich jede Zeitangabe in der App danach, wie schnell du liest.
 
-Der geführte Zoom hält bei Doppelseiten jetzt auch in der Mitte, damit du die Zeichnung über den Falz siehst.
+Die Reader-Einstellungen klappen jetzt aus der Taste Aa auf und bleiben offen, wenn du zwischen Pages und Scroll wechselst.
 
 Fehlerbehebungen und Feinschliff:
-• Lesen von rechts nach links: Tippen und Lautstärketasten blättern in die richtige Richtung, und die nächsten Seiten werden vorgeladen
-• Eine ganze Serie als gelesen oder ungelesen markieren klappt offline und mit jedem Servertyp
-• Lösche eine Lesewarteschlange, indem du sie nach links wischst
-• Lesestatistiken zählen abgeschlossene Ausgaben mit Komga, Kavita und OPDS, und Streaks überstehen die Zeitumstellung
-• Den ersten Server nach einem Comic-Import hinzuzufügen verlangt kein Pro mehr
-• Die Anmeldung bei Kavita hängt nicht mehr
-• Bessere VoiceOver-Beschriftungen in Bibliothek, Reader und Statistiken
-• Ruhigere Beschriftungen und Schrift in der ganzen App
+• Auf dem iPhone steht der Titel des Comics jetzt oben im Reader. All pages, Issue details und Credits findest du unter •••
+• Beim Wechsel von Scroll zu Pages bleibst du auf der Seite, die du gerade liest
+• Ist „Bewegung reduzieren“ in den Geräteeinstellungen aktiviert, bleiben Cover, Startbildschirm und Ladeanimationen ruhig

@@ -161,6 +161,13 @@ void main() {
     });
   });
 
+  test('the shelf stays hidden until its books are hosted', () {
+    expect(freeShelfAvailable, isFalse);
+    freeShelfReady = true;
+    addTearDown(() => freeShelfReady = false);
+    expect(freeShelfAvailable, isTrue);
+  });
+
   group('freeShelfProvider', () {
     late Directory tmp;
     setUp(() async {
