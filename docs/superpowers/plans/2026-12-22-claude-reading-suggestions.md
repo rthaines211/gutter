@@ -346,6 +346,8 @@ Fetch `~/Projects/gutter-server` after PR 1 is merged.
 
 ### Task 10: The real run
 
+Before Step 1: the test copy's password is in a scratch keychain that Claude's own launch can't see, so its launcher is changed to pass the scratch home (CLAUDE.md, "Build & Run").
+
 - [ ] **Step 1:** Test copy of the app, with a throwaway library behind a second helper on port 18082 as the reading server. Connect Claude, ask "What should I read next?", then finish an issue on the throwaway server and ask again. Expected: the second answer knows.
 - [ ] **Step 2:** Stop that server and ask again. Expected: Claude says it can't reach it.
 - [ ] **Step 3:** Remove the reading server in Settings and ask again. Expected: Claude says it changed. Remove the test extension.

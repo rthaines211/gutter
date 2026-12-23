@@ -192,7 +192,7 @@ class MacServer {
       _channel.invokeMethod('removeReadingServer');
 
   /// Adds the LCS reading server to Claude. Throws a [PlatformException] if Claude
-  /// can't be set up; the Mac side comes with the connect step.
+  /// can't be set up (codes `noClaude`, `moveLCS`, `extension`).
   Future<void> connectClaude() => _channel.invokeMethod('connectClaude');
 
   /// Closes the window; the server keeps running.

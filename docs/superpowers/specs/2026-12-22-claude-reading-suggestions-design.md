@@ -1,6 +1,6 @@
 # Claude suggests what to read next
 
-Status: approved by Ryan on December 22, 2026. Nothing is built.
+Status: approved by Ryan on December 22, 2026. The server part is merged; the app part is in review.
 
 ## Intent
 
