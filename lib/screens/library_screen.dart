@@ -163,6 +163,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     _searchFocus.removeListener(_onSearchFocus);
     _searchController.dispose();
     _scrollController.dispose();
+    _shelvesFocus.dispose();
+    for (final f in _coverFocus.values) {
+      f.dispose();
+    }
     super.dispose();
   }
 
@@ -245,6 +249,26 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     setState(() => _selectedSeriesId = seriesId);
   }
 
+  /// Each cover on the Mac's shelves, so leaving a series can go back to its
+  /// own.
+  final _coverFocus = <String, FocusNode>{};
+  final _shelvesFocus = FocusNode(debugLabel: 'shelves', skipTraversal: true);
+
+  FocusNode _coverFocusFor(String seriesId) => _coverFocus.putIfAbsent(
+      seriesId, () => FocusNode(debugLabel: 'cover $seriesId'));
+
+  /// Closes the series and puts focus on the cover it was opened from. When
+  /// that isn't on a shelf (it scrolled away, or it's read now and this is
+  /// Unread), the shelves take it rather than a row in the sidebar.
+  void _backToShelves(String seriesId) {
+    ref.read(desktopSeriesProvider.notifier).close();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final cover = _coverFocus[seriesId];
+      (cover?.context == null ? _shelvesFocus : cover!).requestFocus();
+    });
+  }
+
   void _rescanLibrary() {
     HapticFeedback.selectionClick();
     ref.read(scanStatusProvider.notifier).startScan();
@@ -308,7 +332,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     child: desktop
                         // The detail fills the pane; the grid stays mounted
                         // underneath so Back returns to the same scroll spot.
-                        ? Stack(children: [
+                        ? Focus(focusNode: _shelvesFocus, child: Stack(children: [
                             Offstage(
                               offstage: desktopSeries != null,
                               // Hidden, it lets go of focus (the cover Return
@@ -323,9 +347,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                               DesktopSeriesDetail(
                                 key: ValueKey(desktopSeries),
                                 seriesId: desktopSeries,
-                                onBack: ref.read(desktopSeriesProvider.notifier).close,
+                                onBack: () => _backToShelves(desktopSeries),
                               ),
-                          ])
+                          ]))
                         : _selectedSeriesId == null
                         ? _buildScrollView(tablet, columns, libraryAsync, serverUrl, filter, viewMode, activeCollection, collectionsAsync, isCustom, isOnline)
                         // Split view: grid keeps ~60%, panel takes 40%
@@ -779,7 +803,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   /// Series grid sliver.
   Widget _buildSeriesGrid(List<Series> seriesList, bool tablet, int columns, String serverUrl) {
     if (LayoutBreakpoint.isDesktop(context)) {
-      return SeriesShelves(series: seriesList);
+      return SeriesShelves(series: seriesList, focusNodeFor: _coverFocusFor);
     }
     final coversDir = ref.watch(coversDirProvider);
     // Offline: how many of a series' issues are on the device (null online).

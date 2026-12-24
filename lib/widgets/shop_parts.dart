@@ -333,8 +333,10 @@ class ShelfItem extends ConsumerStatefulWidget {
   final String semanticLabel;
   final VoidCallback onOpen;
   final void Function(Offset at)? onMenu;
+  final FocusNode? focusNode;
   const ShelfItem({
     super.key,
+    this.focusNode,
     required this.width,
     required this.cover,
     required this.semanticLabel,
@@ -409,6 +411,7 @@ class _ShelfItemState extends ConsumerState<ShelfItem> {
         waitDuration: const Duration(milliseconds: 700),
         excludeFromSemantics: true,
         child: FocusableActionDetector(
+          focusNode: w.focusNode,
           mouseCursor: SystemMouseCursors.click,
           onShowFocusHighlight: (on) => setState(() => _focused = on),
           actions: {

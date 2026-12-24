@@ -322,4 +322,10 @@ void main() {
   test('meta line drops missing parts', () {
     expect(seriesMetaLine(series([issue('1', date: '2016-01-01')])), 'DC, 2016');
   });
+
+  test("a year of 0 means the server doesn't know it", () {
+    final d = SeriesDetail.fromJson(
+        {'id': 's1', 'name': 'Saga', 'publisher': 'Test Press', 'year': 0, 'start_year': 0});
+    expect(seriesMetaLine(d), 'Test Press');
+  });
 }

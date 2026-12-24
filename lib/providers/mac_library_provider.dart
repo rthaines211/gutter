@@ -58,6 +58,9 @@ void showSeries(WidgetRef ref,
   smartList == null ? smart.clear() : smart.select(smartList);
 }
 
+/// The last scan the server told of, in ms: it forgets when it restarts.
+const _lastScanKey = 'mac_last_scan';
+
 /// When the server last finished a scan; null while it isn't running, hasn't
 /// scanned yet, or can't say.
 final lastScanProvider = FutureProvider.autoDispose<DateTime?>((ref) async {
@@ -66,11 +69,17 @@ final lastScanProvider = FutureProvider.autoDispose<DateTime?>((ref) async {
   // Again once a scan started from here is done.
   ref.watch(scanStatusProvider.select((s) => s.phase));
   final api = ref.watch(apiClientProvider);
+  final prefs = ref.watch(sharedPrefsProvider);
   if (!running) return null;
   try {
     final at = (await api.getScanStatus()).lastScanAt;
-    // Go's zero time means never.
-    return at == null || at.year < 2000 ? null : at.toLocal();
+    // Go's zero time means not since it started.
+    if (at == null || at.year < 2000) {
+      final saved = prefs.getInt(_lastScanKey);
+      return saved == null ? null : DateTime.fromMillisecondsSinceEpoch(saved);
+    }
+    await prefs.setInt(_lastScanKey, at.millisecondsSinceEpoch);
+    return at.toLocal();
   } catch (_) {
     return null;
   }

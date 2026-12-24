@@ -164,10 +164,12 @@ class _MacSettingsScreenState extends ConsumerState<MacSettingsScreen> {
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
             onTap: () => Navigator.maybePop(context),
+            // From a fixed top, so the tabs stay put as a section's height
+            // changes what's below them.
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 56, 20, 20),
               child: Align(
-                alignment: const Alignment(0, -0.35),
+                alignment: Alignment.topCenter,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 580),
                   child: DecoratedBox(

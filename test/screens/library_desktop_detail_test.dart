@@ -207,6 +207,36 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  testWidgets('leaving a series puts focus back on its cover', (t) async {
+    await pumpLibrary(t, count: 3);
+    final c = ProviderScope.containerOf(t.element(find.byType(LibraryScreen)));
+    final sidebar = FocusNode(debugLabel: 'sidebar row');
+    final attachment = sidebar.attach(t.element(find.byType(LibraryScreen)));
+    attachment.reparent();
+    sidebar.requestFocus();
+    await t.pump();
+    Future<void> openAndLeave(String id) async {
+      c.read(desktopSeriesProvider.notifier).open(id);
+      await t.pump();
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pump();
+      await t.pump();
+      expect(c.read(desktopSeriesProvider), isNull);
+    }
+
+    await openAndLeave('s2');
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'cover s2');
+    // Not on a shelf: the shelves, not the sidebar.
+    sidebar.requestFocus();
+    await t.pump();
+    await openAndLeave('gone');
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'shelves');
+    attachment.detach();
+    sidebar.dispose();
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the hidden grid takes no focus; ⌘F closes the series first',
       (t) async {
     await pumpLibrary(t);

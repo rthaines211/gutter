@@ -132,8 +132,9 @@ Future<(_Mac, ProviderContainer)> _pump(WidgetTester t, MacServerStatus? s,
     {int review = 0,
     List<Series> library = const [],
     _Api? api,
+    Map<String, Object> saved = const {},
     Size size = const Size(1000, 1400)}) async {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(saved);
   final prefs = await SharedPreferences.getInstance();
   final mac = _Mac(s ?? _status());
   t.view.physicalSize = size;
@@ -391,6 +392,19 @@ void main() {
         await _pump(t, _status(),
             api: _Api()..lastScan = DateTime(2026, 12, 22, 18, 12));
         expect(find.text('Last scan Dec 22.'), findsOneWidget);
+      });
+    });
+
+    testWidgets('remembers the last scan when the server restarts', (t) async {
+      await withClock(Clock.fixed(DateTime(2026, 12, 24, 19)), () async {
+        final (_, c) = await _pump(t, _status(),
+            api: _Api()..lastScan = DateTime(2026, 12, 24, 18, 12));
+        final prefs = c.read(sharedPrefsProvider);
+        final saved = {for (final k in prefs.getKeys()) k: prefs.get(k)!};
+        await t.pumpWidget(const SizedBox());
+        await _pump(t, _status(),
+            saved: saved, api: _Api()..lastScan = DateTime.utc(1));
+        expect(find.text('Last scan 6:12 PM.'), findsOneWidget);
       });
     });
 

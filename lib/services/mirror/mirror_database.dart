@@ -686,6 +686,11 @@ class MirrorDatabase extends _$MirrorDatabase {
           WHERE i.series_id = s.id
             AND p.total_pages > 0
             AND p.current_page >= p.total_pages) AS read_count,
+        EXISTS (SELECT 1 FROM issue_rows i
+           JOIN progress_rows p ON p.comic_id = i.id
+          WHERE i.series_id = s.id
+            AND p.current_page > 0
+            AND p.current_page < p.total_pages) AS started,
         (SELECT MAX(p.updated_at) FROM issue_rows i
            JOIN progress_rows p ON p.comic_id = i.id
           WHERE i.series_id = s.id) AS last_read_at,
@@ -702,6 +707,7 @@ class MirrorDatabase extends _$MirrorDatabase {
           final map =
               jsonDecode(r.read<String>('payload')) as Map<String, dynamic>;
           map['read_count'] = r.read<int>('read_count');
+          map['started'] = r.read<bool>('started');
           final lastRead = r.read<String?>('last_read_at');
           return MirrorSeries(
             series: Series.fromJson(map),

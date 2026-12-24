@@ -283,6 +283,17 @@ void main() {
     }
   });
 
+  testWidgets('the tabs stay put from one section to the next', (t) async {
+    await pump(t);
+    final at = t.getTopLeft(find.text('Advanced').first);
+    for (final section in SettingsSection.values) {
+      await show(t, section);
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(find.text('Advanced').first), at,
+          reason: section.title);
+    }
+  });
+
   testWidgets('a click outside, or Close, closes it; a click inside does not',
       (t) async {
     await pump(t);

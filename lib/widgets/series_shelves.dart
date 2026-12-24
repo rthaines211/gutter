@@ -195,7 +195,7 @@ class _SearchState extends ConsumerState<_Search> {
 /// "15 issues", "5 of 14 read" or "Read": a series' shelf label.
 String seriesShelfLine(Series s) => s.isCompleted
     ? 'Read'
-    : s.readCount > 0
+    : s.isInProgress
         ? '${s.readCount} of ${s.issueCount} read'
         : s.issueCount == 1
             ? '1 issue'
@@ -204,7 +204,10 @@ String seriesShelfLine(Series s) => s.isCompleted
 /// A sliver of [series] on wooden shelves.
 class SeriesShelves extends StatelessWidget {
   final List<Series> series;
-  const SeriesShelves({super.key, required this.series});
+
+  /// The focus node for a series' cover.
+  final FocusNode Function(String seriesId)? focusNodeFor;
+  const SeriesShelves({super.key, required this.series, this.focusNodeFor});
 
   @override
   Widget build(BuildContext context) => SliverPadding(
@@ -221,6 +224,7 @@ class SeriesShelves extends StatelessWidget {
                   SeriesOnShelf(
                       key: ValueKey('series-${s.id}'),
                       series: s,
+                      focusNode: focusNodeFor?.call(s.id),
                       width: fit.cover),
               ]),
             ),
@@ -234,10 +238,12 @@ class SeriesOnShelf extends ConsumerWidget {
   final Series series;
   final double width;
   final bool labelled;
+  final FocusNode? focusNode;
   const SeriesOnShelf({
     super.key,
     required this.series,
     required this.width,
+    this.focusNode,
     this.labelled = true,
   });
 
@@ -247,6 +253,7 @@ class SeriesOnShelf extends ConsumerWidget {
     final server = ref.watch(activeSourceProvider.select((s) => s.baseUrl));
     final line = seriesShelfLine(series);
     return ShelfItem(
+      focusNode: focusNode,
       width: width,
       title: labelled ? series.name : null,
       line: line,

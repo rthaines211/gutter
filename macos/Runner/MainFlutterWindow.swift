@@ -52,10 +52,29 @@ class MainFlutterWindow: NSWindow {
     }
     self.windowChannel = windowChannel
 
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(menuBarOpened), name: NSMenu.didBeginTrackingNotification,
+      object: nil)
+
     super.awakeFromNib()
   }
 
   private var windowChannel: FlutterMethodChannel?
+
+  /// Flutter's menus don't validate their items, so AppKit never renames
+  /// "Enter Full Screen". Done as the menu bar opens, since Dart rebuilds it.
+  @objc private func menuBarOpened(_ note: Notification) {
+    Self.nameFullScreenItem(in: NSApp.mainMenu, fullScreen: styleMask.contains(.fullScreen))
+  }
+
+  static func nameFullScreenItem(in menu: NSMenu?, fullScreen: Bool) {
+    for item in menu?.items ?? [] {
+      if item.action == #selector(NSWindow.toggleFullScreen(_:)) {
+        item.title = fullScreen ? "Exit Full Screen" : "Enter Full Screen"
+      }
+      nameFullScreenItem(in: item.submenu, fullScreen: fullScreen)
+    }
+  }
 
   /// `split` points of `left` at the leading edge, `right` after it. A
   /// transparent title bar shows the window's background.
