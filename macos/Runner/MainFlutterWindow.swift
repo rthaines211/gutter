@@ -36,7 +36,74 @@ class MainFlutterWindow: NSWindow {
       return event
     }
 
+    // The page's colours continue into the title bar (Dart's `MacTitleBar`).
+    // The content still starts below it, so the bar drags as usual.
+    titleVisibility = .hidden
+    titlebarAppearsTransparent = true
+    titlebarSeparatorStyle = .none
+    let windowChannel = FlutterMethodChannel(
+      name: "app.spinrack/window", binaryMessenger: flutterViewController.engine.binaryMessenger)
+    windowChannel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "titleBar", let args = call.arguments as? [String: Any] else {
+        return result(FlutterMethodNotImplemented)
+      }
+      self?.paintTitleBar(args)
+      result(nil)
+    }
+    self.windowChannel = windowChannel
+
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(menuBarOpened), name: NSMenu.didBeginTrackingNotification,
+      object: nil)
+
     super.awakeFromNib()
+  }
+
+  private var windowChannel: FlutterMethodChannel?
+
+  /// Flutter's menus don't validate their items, so AppKit never renames
+  /// "Enter Full Screen". Done as the menu bar opens, since Dart rebuilds it.
+  @objc private func menuBarOpened(_ note: Notification) {
+    Self.nameFullScreenItem(in: NSApp.mainMenu, fullScreen: styleMask.contains(.fullScreen))
+  }
+
+  static func nameFullScreenItem(in menu: NSMenu?, fullScreen: Bool) {
+    for item in menu?.items ?? [] {
+      if item.action == #selector(NSWindow.toggleFullScreen(_:)) {
+        item.title = fullScreen ? "Exit Full Screen" : "Enter Full Screen"
+      }
+      nameFullScreenItem(in: item.submenu, fullScreen: fullScreen)
+    }
+  }
+
+  /// `split` points of `left` at the leading edge, `right` after it. A
+  /// transparent title bar shows the window's background.
+  private func paintTitleBar(_ args: [String: Any]) {
+    func color(_ key: String) -> NSColor {
+      let argb = (args[key] as? NSNumber)?.uint32Value ?? 0xFF00_0000
+      return NSColor(
+        srgbRed: CGFloat((argb >> 16) & 0xFF) / 255, green: CGFloat((argb >> 8) & 0xFF) / 255,
+        blue: CGFloat(argb & 0xFF) / 255, alpha: 1)
+    }
+    let split = (args["split"] as? NSNumber)?.doubleValue ?? 0
+    let left = color("left")
+    let right = color("right")
+    // The bar's own controls follow the page, not the system setting.
+    appearance = NSAppearance(named: args["dark"] as? Bool == true ? .darkAqua : .aqua)
+    guard split > 0 else {
+      backgroundColor = right
+      return
+    }
+    // A pattern starts at the window's left edge. This one is wider than any
+    // window, so it never repeats.
+    let pattern = NSImage(size: NSSize(width: 16384, height: 8), flipped: false) { rect in
+      right.setFill()
+      rect.fill()
+      left.setFill()
+      NSRect(x: 0, y: 0, width: split, height: rect.height).fill()
+      return true
+    }
+    backgroundColor = NSColor(patternImage: pattern)
   }
 
   private var smartMagnifyMonitor: Any?

@@ -106,6 +106,10 @@ void main() {
         const SingleActivator(LogicalKeyboardKey.keyO, meta: true, shift: true));
   });
 
+  test('New Smart List… is dimmed without a server', () {
+    expect(_item('New Smart List…').onSelected, isNull);
+  });
+
   test('close window is cmd-W', () {
     expect(_item('Close Window').shortcut,
         const SingleActivator(LogicalKeyboardKey.keyW, meta: true));
@@ -187,8 +191,9 @@ void main() {
       actions.settings();
       await t.pumpAndSettle();
       expect(find.byType(MacSettingsScreen, skipOffstage: false), findsOneWidget);
-      navigatorKey.currentState!.pop();
+      actions.closeWindow(); // ⌘W closes Settings, not the window behind it
       await t.pumpAndSettle();
+      expect(find.byType(MacSettingsScreen), findsNothing);
       actions.privacy();
       await t.pumpAndSettle();
       expect(find.byType(PrivacySheet), findsOneWidget);

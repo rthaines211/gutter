@@ -1,11 +1,17 @@
 import 'creator.dart';
 
+/// Null for 0, how the server says it doesn't know the year.
+int? _year(Object? json) => json == 0 ? null : json as int?;
+
 class Series {
   final String id;
   final String name;
   final String folderPath;
   final int issueCount;
   final int readCount;
+
+  /// An issue is partly read. Set by the mirror; the server doesn't send it.
+  final bool started;
   final String coverUrl;
   final String? writer;
   final String? penciller;
@@ -25,6 +31,7 @@ class Series {
     required this.folderPath,
     required this.issueCount,
     required this.readCount,
+    this.started = false,
     required this.coverUrl,
     this.writer,
     this.penciller,
@@ -46,6 +53,7 @@ class Series {
       folderPath: json['folder_path'] as String? ?? '',
       issueCount: json['issue_count'] as int? ?? 0,
       readCount: json['read_count'] as int? ?? 0,
+      started: json['started'] as bool? ?? false,
       coverUrl: json['cover_url'] as String? ?? '',
       writer: json['writer'] as String?,
       penciller: json['penciller'] as String?,
@@ -54,7 +62,7 @@ class Series {
               ?.map((e) => e as String)
               .toList() ??
           const [],
-      year: json['year'] as int?,
+      year: _year(json['year']),
       // Payloads synced before created_at existed lack the field; fall back to
       // updatedAt so ordering is unchanged until each series re-syncs.
       createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
@@ -62,7 +70,7 @@ class Series {
           DateTime.now(),
       updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? '') ?? DateTime.now(),
       description: json['description'] as String?,
-      startYear: json['start_year'] as int?,
+      startYear: _year(json['start_year']),
       creators: (json['creators'] as List<dynamic>?)
               ?.map((e) => Creator.fromJson(e as Map<String, dynamic>))
               .toList() ??
@@ -97,8 +105,8 @@ class Series {
   int get unreadCount => issueCount - readCount;
   double get progress => issueCount > 0 ? readCount / issueCount : 0.0;
   bool get isCompleted => readCount >= issueCount && issueCount > 0;
-  bool get isInProgress => readCount > 0 && readCount < issueCount;
-  bool get isUnread => readCount == 0;
+  bool get isInProgress => !isUnread && !isCompleted;
+  bool get isUnread => readCount == 0 && !started;
 }
 
 class SeriesDetail {
@@ -153,12 +161,12 @@ class SeriesDetail {
               ?.map((e) => e as String)
               .toList() ??
           const [],
-      year: json['year'] as int?,
+      year: _year(json['year']),
       issues: (json['issues'] as List<dynamic>? ?? [])
           .map((e) => SeriesIssue.fromJson(e as Map<String, dynamic>))
           .toList(),
       description: json['description'] as String?,
-      startYear: json['start_year'] as int?,
+      startYear: _year(json['start_year']),
       creators: (json['creators'] as List<dynamic>?)
               ?.map((e) => Creator.fromJson(e as Map<String, dynamic>))
               .toList() ??

@@ -199,7 +199,12 @@ void main() {
       fake.push(macStatus(
           state: 'scanning', folders: [_comics], scanned: 312, total: 1700));
       await t.pump();
-      expect(find.text('Found 312 of ~1,700'), findsOneWidget);
+      expect(find.text('Found 312 of ~1,700 series'), findsOneWidget);
+      fake.push(macStatus(
+          state: 'running', folders: [_comics], scanned: 8, total: 8));
+      await t.pump();
+      await t.pump();
+      expect(find.text('Found 8 series'), findsOneWidget);
       expect(find.byType(SeriesGridTile), findsNothing);
       library.add([_series('1'), _series('2'), _series('3')]);
       await t.pump();

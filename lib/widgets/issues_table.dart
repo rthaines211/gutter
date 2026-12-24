@@ -11,9 +11,11 @@ import '../providers/mac_server_provider.dart';
 import '../providers/queue_provider.dart';
 import '../providers/source_provider.dart';
 import '../services/table_selection.dart';
+import 'issue_list_view.dart' show WritebackBadge;
 import 'series_action_sheet.dart';
+import 'shop_parts.dart';
 
-enum IssueSort { number, title, date, pages, status }
+enum IssueSort { number, title, file, date, pages, status }
 
 typedef IssueMarker = Future<void> Function({
   required WidgetRef ref,
@@ -37,6 +39,7 @@ List<SeriesIssue> sortIssues(List<SeriesIssue> issues, IssueSort sort, bool asce
   Comparable? key(SeriesIssue i) => switch (sort) {
         IssueSort.number => (i.number?.isNotEmpty ?? false) ? i.number : null,
         IssueSort.title => (i.title ?? i.displayName).toLowerCase(),
+        IssueSort.file => i.name.toLowerCase(),
         IssueSort.date => (i.coverDate?.isNotEmpty ?? false) ? i.coverDate : null,
         IssueSort.pages => i.totalPages,
         IssueSort.status => const ['unread', 'in_progress', 'completed'].indexOf(i.status),
@@ -61,8 +64,63 @@ String issueStatusLabel(SeriesIssue i) => switch (i.status) {
       _ => 'Unread',
     };
 
+/// Marks [issues] read or unread, saying so if it fails.
+Future<void> markIssues(
+    BuildContext context, WidgetRef ref, List<SeriesIssue> issues,
+    {required String seriesId,
+    required bool read,
+    IssueMarker mark = markIssue}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    // Local-first: each writes the mirror, then the server (outbox on failure).
+    await Future.wait([
+      for (final i in issues)
+        mark(ref: ref, issue: i, seriesId: seriesId, read: read),
+    ]);
+  } catch (e) {
+    messenger?.showSnackBar(SnackBar(content: Text("Couldn't update: $e")));
+  }
+}
+
+/// The right-click menu for [issues] of a series, clicked on [clicked].
+Future<void> showIssuesMenu(
+    BuildContext context, WidgetRef ref, Offset at, List<SeriesIssue> issues,
+    {required SeriesIssue clicked,
+    required String seriesId,
+    required String folderPath,
+    IssueMarker mark = markIssue}) async {
+  final queues = ref.read(queuesProvider).value ?? const [];
+  final local =
+      ref.read(activeSourceProvider).baseUrl.startsWith('http://127.0.0.1:');
+  final choice = await showShopMenu<String>(context, at, [
+    const ShopMenuItem('read', 'Mark as Read'),
+    const ShopMenuItem('unread', 'Mark as Unread'),
+    // Queues hold series, not issues.
+    if (queues.isNotEmpty) const ShopMenuItem('queue', 'Add Series to Queue ▸'),
+    if (local && folderPath.isNotEmpty)
+      const ShopMenuItem('finder', 'Show in Finder'),
+  ]);
+  if (!context.mounted) return;
+  switch (choice) {
+    case 'read' || 'unread':
+      await markIssues(context, ref, issues,
+          seriesId: seriesId, read: choice == 'read', mark: mark);
+    case 'queue':
+      final q = await showShopMenu<int>(context, at,
+          [for (final (k, q) in queues.indexed) ShopMenuItem(k, q.name)]);
+      if (q != null && context.mounted) {
+        await ref.read(queueActionsProvider).addSeries(queues[q], seriesId);
+      }
+    case 'finder':
+      await ref
+          .read(macServerClientProvider)
+          .revealInFinder('$folderPath/${clicked.name}');
+  }
+}
+
 /// The desktop Issues table: sortable columns, Finder-style multi-select,
-/// a right-click menu, double-click or Return to read.
+/// a right-click menu, double-click or Return to read. The title and the
+/// narrower columns drop out as the pane narrows; the file never does.
 class IssuesTable extends ConsumerStatefulWidget {
   final String seriesId;
   final List<SeriesIssue> issues;
@@ -150,66 +208,26 @@ class _IssuesTableState extends ConsumerState<IssuesTable> {
     if (first != null) widget.onOpen?.call(first);
   }
 
-  Future<void> _mark(List<SeriesIssue> issues, bool read) async {
-    try {
-      // Local-first: each writes the mirror, then the server (outbox on failure).
-      await Future.wait([
-        for (final i in issues)
-          widget.markIssueOverride(
-              ref: ref, issue: i, seriesId: widget.seriesId, read: read),
-      ]);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.maybeOf(context)
-            ?.showSnackBar(SnackBar(content: Text("Couldn't update: $e")));
-      }
-    }
-  }
-
   Future<void> _menu(int row, Offset at) async {
     if (!_sel.selected.contains(row)) setState(() => _sel.click(row));
-    final targets = _selected;
-    final clicked = _rows[row];
-    final queues = ref.read(queuesProvider).value ?? const [];
-    final local =
-        ref.read(activeSourceProvider).baseUrl.startsWith('http://127.0.0.1:');
-    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final pos = RelativeRect.fromRect(
-        at & Size.zero, Offset.zero & overlay.size);
-    final choice = await showMenu<String>(context: context, position: pos, items: [
-      const PopupMenuItem(value: 'read', child: Text('Mark as Read')),
-      const PopupMenuItem(value: 'unread', child: Text('Mark as Unread')),
-      if (queues.isNotEmpty)
-        // Queues hold series, not issues.
-        const PopupMenuItem(value: 'queue', child: Text('Add Series to Queue ▸')),
-      if (local && widget.folderPath.isNotEmpty)
-        const PopupMenuItem(value: 'finder', child: Text('Show in Finder')),
-    ]);
-    if (!mounted) return;
-    switch (choice) {
-      case 'read':
-        await _mark(targets, true);
-      case 'unread':
-        await _mark(targets, false);
-      case 'queue':
-        final q = await showMenu<int>(context: context, position: pos, items: [
-          for (var k = 0; k < queues.length; k++)
-            PopupMenuItem(value: k, child: Text(queues[k].name)),
-        ]);
-        if (q != null && mounted) {
-          await ref.read(queueActionsProvider).addSeries(queues[q], widget.seriesId);
-        }
-      case 'finder':
-        await ref
-            .read(macServerClientProvider)
-            .revealInFinder('${widget.folderPath}/${clicked.name}');
-    }
+    await showIssuesMenu(context, ref, at, _selected,
+        clicked: _rows[row],
+        seriesId: widget.seriesId,
+        folderPath: widget.folderPath,
+        mark: widget.markIssueOverride);
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, box) => _table(context, box.maxWidth));
+
+  Widget _table(BuildContext context, double width) {
     final s = context.scheme;
     final accent = ref.watch(accentProvider).value ?? AppTheme.accent;
+    // Without titles that column would only repeat the number or the file.
+    final titles = width >= 720 &&
+        widget.issues.any((i) => i.title?.isNotEmpty ?? false);
+    final dates = width >= 480, pages = width >= 640;
     TextStyle cell([Color? c]) => TextStyle(fontSize: 13, color: c ?? s.tx);
 
     Widget header(String label, IssueSort sort, {int flex = 0, double? width}) {
@@ -259,15 +277,45 @@ class _IssuesTableState extends ConsumerState<IssuesTable> {
                     ? s.s1
                     : Colors.transparent,
             child: Row(children: [
-              SizedBox(width: 60, child: Text(i.number ?? '', style: cell())),
+              SizedBox(width: 48, child: Text(i.number ?? '', style: cell())),
+              if (titles)
+                Expanded(
+                  flex: 2,
+                  child: Text(i.title ?? i.displayName,
+                      overflow: TextOverflow.ellipsis, style: cell()),
+                ),
               Expanded(
-                flex: 1,
-                child: Text(i.title ?? i.displayName,
-                    overflow: TextOverflow.ellipsis, style: cell()),
+                flex: 3,
+                child: Row(children: [
+                  Flexible(
+                    child: Text(i.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: cell(titles ? s.t2 : s.tx)),
+                  ),
+                  if (i.writebackStatus != null)
+                    Tooltip(
+                      message: i.writebackError ?? '',
+                      child: WritebackBadge(issue: i),
+                    ),
+                  const SizedBox(width: 12),
+                ]),
               ),
-              SizedBox(width: 120, child: Text(i.coverDate ?? '', style: cell(s.t2))),
-              SizedBox(width: 70, child: Text('${i.totalPages ?? ''}', style: cell(s.t2))),
-              SizedBox(width: 130, child: Text(issueStatusLabel(i), style: cell(s.t2))),
+              if (dates)
+                SizedBox(
+                    width: 100,
+                    child: Text(i.coverDate ?? '',
+                        maxLines: 1, style: cell(s.t2))),
+              if (pages)
+                SizedBox(
+                    width: 70,
+                    child: Text('${i.totalPages ?? ''}', style: cell(s.t2))),
+              SizedBox(
+                  width: 110,
+                  child: Text(issueStatusLabel(i),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: cell(s.t2))),
             ]),
           ),
         ),
@@ -293,11 +341,12 @@ class _IssuesTableState extends ConsumerState<IssuesTable> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(children: [
-                header('#', IssueSort.number, width: 60),
-                header('Title', IssueSort.title, flex: 1),
-                header('Cover date', IssueSort.date, width: 120),
-                header('Pages', IssueSort.pages, width: 70),
-                header('Status', IssueSort.status, width: 130),
+                header('#', IssueSort.number, width: 48),
+                if (titles) header('Title', IssueSort.title, flex: 2),
+                header('File', IssueSort.file, flex: 3),
+                if (dates) header('Cover date', IssueSort.date, width: 100),
+                if (pages) header('Pages', IssueSort.pages, width: 70),
+                header('Status', IssueSort.status, width: 110),
               ]),
             ),
             Container(height: 0.5, color: s.hair),

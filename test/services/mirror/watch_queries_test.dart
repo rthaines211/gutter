@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:comic_reader_app/models/series.dart';
 import 'package:comic_reader_app/models/sync_response.dart';
 import 'package:comic_reader_app/services/mirror/mirror_database.dart';
 
@@ -75,6 +76,22 @@ void main() {
     expect(xmen.series.readCount, 0);
     expect(xmen.lastReadAt, null);
     expect(xmen.nextUnreadIssueId, 'c3'); // never opened -> unread
+  });
+
+  test('a series with only a half-read issue is in progress, not unread',
+      () async {
+    Future<Series> xmen() async => (await db.watchLibrary().first)
+        .firstWhere((m) => m.series.id == 's2')
+        .series;
+    // Opened but no page turned: still unread.
+    await db.saveProgressLocal(comicId: 'c3', currentPage: 0, totalPages: 30);
+    expect((await xmen()).isUnread, isTrue);
+    await db.saveProgressLocal(comicId: 'c3', currentPage: 12, totalPages: 30);
+    final half = await xmen();
+    expect((half.readCount, half.isInProgress, half.isUnread), (0, true, false));
+    await db.saveProgressLocal(comicId: 'c3', currentPage: 30, totalPages: 30);
+    final read = await xmen();
+    expect((read.isCompleted, read.isInProgress), (true, false));
   });
 
   test('watchSeriesDetail derives issue statuses', () async {

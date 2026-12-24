@@ -273,8 +273,9 @@ class _ScanStepState extends ConsumerState<_ScanStep> {
     final line = s == null || !s.isUp
         ? 'Starting the server…'
         : s.state == 'scanning' && s.total > 0
-            ? 'Found ${_thousands(s.scanned)} of ~${_thousands(s.total)}'
-            : 'Found ${_thousands(s.scanned > 0 ? s.scanned : s.total)} comics';
+            // The server counts series folders, not issues.
+            ? 'Found ${_thousands(s.scanned)} of ~${_thousands(s.total)} series'
+            : 'Found ${_thousands(s.scanned > 0 ? s.scanned : s.total)} series';
     final series = [...?ref.watch(libraryProvider).value]
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final baseUrl = ref.watch(activeSourceProvider.select((s) => s.baseUrl));

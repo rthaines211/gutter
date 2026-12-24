@@ -17,6 +17,7 @@ import '../models/series.dart';
 import '../providers/free_shelf_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/grid_density_provider.dart';
+import '../providers/mac_library_provider.dart';
 import '../providers/mac_server_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/mirror_provider.dart';
@@ -49,6 +50,8 @@ import '../widgets/scan_banner.dart';
 import '../widgets/sync_progress_view.dart';
 import '../widgets/creator_search_rows.dart';
 import '../widgets/desktop_series_detail.dart';
+import '../widgets/series_shelves.dart';
+import '../widgets/shop_parts.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -99,7 +102,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   /// getter so they can never disagree. Sectioning is only correct on a
   /// name-ascending sort — see `_buildSectionedGrid`'s doc comment — so the
   /// mode alone isn't enough.
+  /// The Mac window has neither: one run of shelves, in the chosen order.
   bool _isSectioned(LibraryFilter filter) =>
+      !LayoutBreakpoint.isDesktop(context) &&
       ref.watch(libraryModeProvider) == LibraryMode.sectioned &&
       filter.sort == 'name' &&
       filter.order == 'asc';
@@ -107,6 +112,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   /// Publisher headers. Unlike A–Z these hold under any sort — the grouping is
   /// on a different field than the ordering.
   bool _isByPublisher() =>
+      !LayoutBreakpoint.isDesktop(context) &&
       ref.watch(libraryModeProvider) == LibraryMode.publisher;
 
   @override
@@ -132,9 +138,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   late final FocusNode _searchFocus;
 
   void _onSearchFocus() {
-    if (_searchFocus.hasFocus && _selectedSeriesId != null &&
-        LayoutBreakpoint.isDesktop(context)) {
-      setState(() => _selectedSeriesId = null);
+    if (_searchFocus.hasFocus && LayoutBreakpoint.isDesktop(context)) {
+      ref.read(desktopSeriesProvider.notifier).close();
     }
   }
 
@@ -158,6 +163,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     _searchFocus.removeListener(_onSearchFocus);
     _searchController.dispose();
     _scrollController.dispose();
+    _shelvesFocus.dispose();
+    for (final f in _coverFocus.values) {
+      f.dispose();
+    }
     super.dispose();
   }
 
@@ -240,6 +249,26 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     setState(() => _selectedSeriesId = seriesId);
   }
 
+  /// Each cover on the Mac's shelves, so leaving a series can go back to its
+  /// own.
+  final _coverFocus = <String, FocusNode>{};
+  final _shelvesFocus = FocusNode(debugLabel: 'shelves', skipTraversal: true);
+
+  FocusNode _coverFocusFor(String seriesId) => _coverFocus.putIfAbsent(
+      seriesId, () => FocusNode(debugLabel: 'cover $seriesId'));
+
+  /// Closes the series and puts focus on the cover it was opened from. When
+  /// that isn't on a shelf (it scrolled away, or it's read now and this is
+  /// Unread), the shelves take it rather than a row in the sidebar.
+  void _backToShelves(String seriesId) {
+    ref.read(desktopSeriesProvider.notifier).close();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final cover = _coverFocus[seriesId];
+      (cover?.context == null ? _shelvesFocus : cover!).requestFocus();
+    });
+  }
+
   void _rescanLibrary() {
     HapticFeedback.selectionClick();
     ref.read(scanStatusProvider.notifier).startScan();
@@ -262,6 +291,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final collectionsAsync = ref.watch(collectionsProvider);
     final tablet = LayoutBreakpoint.isTablet(context);
     final desktop = LayoutBreakpoint.isDesktop(context);
+    // The sidebar and the Server page open and close series too.
+    final desktopSeries = desktop ? ref.watch(desktopSeriesProvider) : null;
     final density = ref.watch(gridDensityProvider);
     final columns = columnsForWidth(
       MediaQuery.of(context).size.width,
@@ -301,18 +332,24 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     child: desktop
                         // The detail fills the pane; the grid stays mounted
                         // underneath so Back returns to the same scroll spot.
-                        ? Stack(children: [
+                        ? Focus(focusNode: _shelvesFocus, child: Stack(children: [
                             Offstage(
-                              offstage: _selectedSeriesId != null,
-                              child: _buildScrollView(tablet, columns, libraryAsync, serverUrl, filter, viewMode, activeCollection, collectionsAsync, isCustom, isOnline),
-                            ),
-                            if (_selectedSeriesId != null)
-                              DesktopSeriesDetail(
-                                key: ValueKey(_selectedSeriesId),
-                                seriesId: _selectedSeriesId!,
-                                onBack: () => setState(() => _selectedSeriesId = null),
+                              offstage: desktopSeries != null,
+                              // Hidden, it lets go of focus (the cover Return
+                              // opened), so the series' autofocus and Esc work
+                              // and Tab can't reach it.
+                              child: ExcludeFocus(
+                                excluding: desktopSeries != null,
+                                child: _buildScrollView(tablet, columns, libraryAsync, serverUrl, filter, viewMode, activeCollection, collectionsAsync, isCustom, isOnline),
                               ),
-                          ])
+                            ),
+                            if (desktopSeries != null)
+                              DesktopSeriesDetail(
+                                key: ValueKey(desktopSeries),
+                                seriesId: desktopSeries,
+                                onBack: () => _backToShelves(desktopSeries),
+                              ),
+                          ]))
                         : _selectedSeriesId == null
                         ? _buildScrollView(tablet, columns, libraryAsync, serverUrl, filter, viewMode, activeCollection, collectionsAsync, isCustom, isOnline)
                         // Split view: grid keeps ~60%, panel takes 40%
@@ -465,7 +502,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         ),
         child: child,
       ),
-      child: Column(
+      child: LayoutBreakpoint.isDesktop(context)
+          ? Column(mainAxisSize: MainAxisSize.min, children: [
+              SeriesToolbar(
+                  search: _searchController,
+                  count: _shownCount(libraryAsync, activeCollection, collectionsAsync)),
+              if (libraryAsync.value?.isNotEmpty ?? false)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(24, 0, 24, 10),
+                  child: SyncIndicator.strip(),
+                ),
+            ])
+          : Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -605,6 +653,25 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     });
   }
 
+  /// How many series the Mac's header says are listed; null while loading.
+  int? _shownCount(AsyncValue<List<Series>> library, int? collection,
+      AsyncValue<List<Collection>> collections) {
+    if (_viewMode.startsWith('smart:')) {
+      final id = int.tryParse(_viewMode.replaceFirst('smart:', ''));
+      return id == null
+          ? null
+          : ref.watch(smartFilterSeriesProvider(id)).value?.length;
+    }
+    final list = library.value;
+    if (collection == null || list == null) return list?.length;
+    final ids = collections.value
+        ?.where((c) => c.id == collection)
+        .firstOrNull
+        ?.seriesIds
+        .toSet();
+    return ids == null ? null : list.where((s) => ids.contains(s.id)).length;
+  }
+
   /// Builds the normal library content slivers (loading, error, or data).
   List<Widget> _buildLibraryContent(
     AsyncValue<List<Series>> libraryAsync,
@@ -735,6 +802,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   /// Series grid sliver.
   Widget _buildSeriesGrid(List<Series> seriesList, bool tablet, int columns, String serverUrl) {
+    if (LayoutBreakpoint.isDesktop(context)) {
+      return SeriesShelves(series: seriesList, focusNodeFor: _coverFocusFor);
+    }
     final coversDir = ref.watch(coversDirProvider);
     // Offline: how many of a series' issues are on the device (null online).
     final offline = !ref.watch(connectivityProvider);
@@ -1141,28 +1211,23 @@ class _ServerStoppedBanner extends ConsumerWidget {
     final down = ref.watch(macServerProvider
         .select((s) => s?.state == 'stopped' || s?.state == 'offline'));
     if (!down) return const SizedBox.shrink();
-    final s = context.scheme;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-      decoration: BoxDecoration(
-        color: s.s1,
-        borderRadius: BorderRadius.circular(AppTheme.r12),
-        border: Border.all(color: s.borderFaint, width: 0.5),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+      child: ShopCard(
+        padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+        child: Row(children: [
+          const Icon(Icons.warning_amber_rounded, size: 16, color: AppTheme.amber),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text('The server is stopped.',
+                style: TextStyle(fontSize: 13, color: context.scheme.tx)),
+          ),
+          ShopButton('Server',
+              onPressed: () => ref
+                  .read(navigationProvider.notifier)
+                  .go(NavDestination.server)),
+        ]),
       ),
-      child: Row(children: [
-        const Icon(Icons.warning_amber_rounded, size: 16, color: AppTheme.amber),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text('The server is stopped.',
-              style: TextStyle(fontSize: 13, color: s.tx)),
-        ),
-        TextButton(
-          onPressed: () =>
-              ref.read(navigationProvider.notifier).go(NavDestination.server),
-          child: const Text('Server'),
-        ),
-      ]),
     );
   }
 }
