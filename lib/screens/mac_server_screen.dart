@@ -14,6 +14,7 @@ import '../providers/review_provider.dart';
 import '../providers/scan_status_provider.dart';
 import '../services/mac_server.dart';
 import '../widgets/series_shelves.dart';
+import '../widgets/shop_dialog.dart';
 import '../widgets/shop_parts.dart';
 
 enum ServerProblemKind { offline, port, crash, other, review }
@@ -555,24 +556,14 @@ class _FolderRow extends ConsumerWidget {
   const _FolderRow({required this.folder});
 
   Future<void> _remove(BuildContext context, MacServer mac) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: ctx.scheme.s1,
-        title: const Text('Remove this folder?'),
-        content: Text('Its series leave the library on this Mac and on your '
-            "devices. Your files aren't touched.\n\n${folder.path}"),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Remove')),
-        ],
-      ),
+    final yes = await confirmShop(
+      context,
+      title: 'Remove this folder?',
+      body: 'Its series leave the library on this Mac and on your '
+          "devices. Your files aren't touched.\n\n${folder.path}",
+      action: 'Remove',
     );
-    if (yes == true) await mac.removeFolder(folder.path);
+    if (yes) await mac.removeFolder(folder.path);
   }
 
   Future<void> _menu(BuildContext context, WidgetRef ref) async {

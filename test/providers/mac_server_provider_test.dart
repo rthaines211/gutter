@@ -6,15 +6,20 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:comic_reader_app/config/platform.dart';
+import 'package:comic_reader_app/models/scan_status.dart';
 import 'package:comic_reader_app/models/server_source.dart';
 import 'package:comic_reader_app/providers/mac_server_provider.dart';
 import 'package:comic_reader_app/providers/providers.dart';
 import 'package:comic_reader_app/providers/source_provider.dart';
+import 'package:comic_reader_app/services/api_client.dart';
 
 const channel = MethodChannel('app.spinrack/server');
 
 Map<String, Object?> statusMap(
-        {String state = 'running', int port = 18081, String password = 'pw'}) =>
+        {String state = 'running',
+        int port = 18081,
+        String password = 'pw',
+        List<String> folders = const []}) =>
     {
       'state': state,
       'detail': '',
@@ -22,7 +27,9 @@ Map<String, Object?> statusMap(
       'activePort': port,
       'password': password,
       'urls': <String>[],
-      'folders': <Object?>[],
+      'folders': <Object?>[
+        for (final f in folders) {'path': f, 'online': true},
+      ],
       'scanned': 0,
       'total': 0,
       'launchAtLogin': false,
@@ -32,14 +39,18 @@ Map<String, Object?> statusMap(
 /// A container whose default source is [defaultSource] (empty URL when null)
 /// and whose Swift side answers `status` with [status].
 Future<ProviderContainer> _container(Map<String, Object?> status,
-    {ServerSource? defaultSource}) async {
-  SharedPreferences.setMockInitialValues({});
+    {ServerSource? defaultSource,
+    ApiClient? api,
+    Map<String, Object> saved = const {}}) async {
+  SharedPreferences.setMockInitialValues(saved);
   FlutterSecureStorage.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(channel, (call) async => status);
-  final c = ProviderContainer(
-      overrides: [sharedPrefsProvider.overrideWithValue(prefs)]);
+  final c = ProviderContainer(overrides: [
+    sharedPrefsProvider.overrideWithValue(prefs),
+    if (api != null) apiClientProvider.overrideWithValue(api),
+  ]);
   addTearDown(c.dispose);
   if (defaultSource != null) {
     c.read(sourceListProvider.notifier).setDefaultServer(defaultSource);
@@ -76,6 +87,22 @@ ServerSource _local(int port, String password) => ServerSource(
       isDefault: true,
     );
 
+class _Api extends ApiClient {
+  _Api() : super(baseUrl: 'http://t', deviceId: 'd');
+  var scans = 0;
+  bool fail = false;
+
+  @override
+  Future<bool> refreshLibrary() async {
+    if (fail) throw ApiException(500, 'no');
+    scans++;
+    return true;
+  }
+
+  @override
+  Future<ScanStatus> getScanStatus() async => const ScanStatus();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => isMac = true);
@@ -109,6 +136,48 @@ void main() {
     await _settle(c);
     expect(c.read(macServerProvider)?.state, 'running');
     expect(c.read(activeSourceProvider).password, 'pw');
+  });
+
+  group('a change of comics folders', () {
+    test('scans once the server is back, and once', () async {
+      final api = _Api();
+      final c = await _container(statusMap(folders: ['/A', '/B']), api: api);
+      await _settle(c);
+      expect(api.scans, 0); // nothing changed since the last launch we know of
+      // Remove…: the helper restarts without the folder.
+      await _push(c, statusMap(state: 'starting', folders: ['/A']));
+      expect(api.scans, 0);
+      await _push(c, statusMap(folders: ['/A']));
+      expect(api.scans, 1);
+      await _push(c, statusMap(folders: ['/A']));
+      expect(api.scans, 1);
+      // Add Folder… to a library that isn't empty: the server won't scan it.
+      await _push(c, statusMap(folders: ['/C', '/A']));
+      expect(api.scans, 2);
+      // The same folders in another order are the same folders.
+      await _push(c, statusMap(folders: ['/A', '/C']));
+      expect(api.scans, 2);
+    });
+
+    test('made while the server was off scans at the next launch', () async {
+      final api = _Api();
+      final c = await _container(statusMap(folders: ['/A']), api: api, saved: {
+        macScannedFoldersPref: ['/A', '/B'],
+      });
+      await _settle(c);
+      expect(api.scans, 1);
+    });
+
+    test('tries again when the scan would not start', () async {
+      final api = _Api()..fail = true;
+      final c = await _container(statusMap(folders: ['/A']), api: api, saved: {
+        macScannedFoldersPref: ['/A', '/B'],
+      });
+      await _settle(c);
+      api.fail = false;
+      await _push(c, statusMap(folders: ['/A']));
+      expect(api.scans, 1);
+    });
   });
 
   test('while the server is down its source carries no login', () async {
