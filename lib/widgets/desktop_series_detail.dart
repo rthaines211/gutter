@@ -82,8 +82,7 @@ class DesktopSeriesDetail extends ConsumerWidget {
     // Back sits outside the data state so loading and errors can leave too.
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): onBack},
-      child: Focus(
-        autofocus: true,
+      child: _TakeFocus(
         child: ColoredBox(
           color: c.bg,
           child: Column(
@@ -124,6 +123,38 @@ class DesktopSeriesDetail extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Takes focus when the page opens, so Esc goes back. `autofocus` isn't
+/// enough: it backs off when the scope remembers another node (the sidebar
+/// row or the cover Return opened).
+class _TakeFocus extends StatefulWidget {
+  final Widget child;
+  const _TakeFocus({required this.child});
+
+  @override
+  State<_TakeFocus> createState() => _TakeFocusState();
+}
+
+class _TakeFocusState extends State<_TakeFocus> {
+  final _node = FocusNode(debugLabel: 'series page');
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _node.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(focusNode: _node, child: widget.child);
 }
 
 /// Covers or files.

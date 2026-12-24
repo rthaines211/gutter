@@ -311,7 +311,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         ? Stack(children: [
                             Offstage(
                               offstage: desktopSeries != null,
-                              child: _buildScrollView(tablet, columns, libraryAsync, serverUrl, filter, viewMode, activeCollection, collectionsAsync, isCustom, isOnline),
+                              // Hidden, it lets go of focus (the cover Return
+                              // opened), so the series' autofocus and Esc work
+                              // and Tab can't reach it.
+                              child: ExcludeFocus(
+                                excluding: desktopSeries != null,
+                                child: _buildScrollView(tablet, columns, libraryAsync, serverUrl, filter, viewMode, activeCollection, collectionsAsync, isCustom, isOnline),
+                              ),
                             ),
                             if (desktopSeries != null)
                               DesktopSeriesDetail(

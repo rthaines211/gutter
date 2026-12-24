@@ -207,17 +207,25 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  testWidgets('focusing the search leaves an open series', (t) async {
+  testWidgets('the hidden grid takes no focus; ⌘F closes the series first',
+      (t) async {
     await pumpLibrary(t);
     final c = ProviderScope.containerOf(t.element(find.byType(LibraryScreen)));
+    final search = c.read(librarySearchFocusProvider);
     c.read(desktopSeriesProvider.notifier).open('s1');
     await t.pump();
     await t.pump();
     expect(find.byType(DesktopSeriesDetail), findsOneWidget);
-    c.read(librarySearchFocusProvider).requestFocus();
+    search.requestFocus();
     await t.pump();
+    expect(search.hasFocus, isFalse);
+    // What ⌘F does (MacMenus: go(Series) closes it, focus after the frame).
+    c.read(desktopSeriesProvider.notifier).close();
+    await t.pump();
+    search.requestFocus();
     await t.pump();
     expect(find.byType(DesktopSeriesDetail), findsNothing);
+    expect(search.hasFocus, isTrue);
     await t.pumpWidget(const SizedBox());
   });
 
@@ -234,12 +242,26 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 300));
     expect(c.read(desktopSeriesProvider), isNull);
+    // Something outside the grid had focus before, as a sidebar row does.
+    final outside = FocusNode(debugLabel: 'sidebar row');
+    final attachment = outside.attach(t.element(find.byType(LibraryScreen)));
+    attachment.reparent();
+    outside.requestFocus();
+    await t.pump();
     Focus.of(t.element(find.descendant(
             of: find.byType(SeriesOnShelf), matching: find.byType(GestureDetector))
         .first)).requestFocus();
     await t.pump();
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     expect(c.read(desktopSeriesProvider), 's1');
+    // The hidden grid lets go of focus, so Esc reaches the series page.
+    await t.pump();
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pump();
+    expect(c.read(desktopSeriesProvider), isNull);
+    attachment.detach();
+    outside.dispose();
     await t.pumpWidget(const SizedBox());
   });
 
