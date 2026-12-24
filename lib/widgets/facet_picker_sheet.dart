@@ -5,11 +5,17 @@ import '../config/app_theme.dart';
 import '../config/scheme.dart';
 import '../providers/facet_provider.dart';
 import '../providers/library_provider.dart';
+import 'shop_parts.dart';
 
 class FacetPickerSheet extends ConsumerStatefulWidget {
   final Color accent;
 
-  const FacetPickerSheet({super.key, this.accent = AppTheme.accent});
+  /// On a card of its own (the Mac), not a sheet to drag: no handle, and a
+  /// Done button.
+  final bool panel;
+
+  const FacetPickerSheet(
+      {super.key, this.accent = AppTheme.accent, this.panel = false});
 
   @override
   ConsumerState<FacetPickerSheet> createState() => _FacetPickerSheetState();
@@ -52,13 +58,18 @@ class _FacetPickerSheetState extends ConsumerState<FacetPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final filter = ref.watch(libraryFilterProvider);
-
+    if (widget.panel) return SizedBox(height: 480, child: _body(context, null));
     return DraggableScrollableSheet(
       initialChildSize: 0.7,
       minChildSize: 0.4,
       maxChildSize: 0.9,
-      builder: (context, scrollController) => Container(
+      builder: _body,
+    );
+  }
+
+  Widget _body(BuildContext context, ScrollController? scrollController) {
+    final filter = ref.watch(libraryFilterProvider);
+    return Container(
         decoration: BoxDecoration(
           color: context.scheme.s2,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
@@ -66,7 +77,7 @@ class _FacetPickerSheetState extends ConsumerState<FacetPickerSheet> {
         child: Column(
           children: [
             // Handle
-            Container(
+            if (widget.panel) const SizedBox(height: 16) else Container(
               width: 36,
               height: 4,
               margin: const EdgeInsets.only(top: 12, bottom: 12),
@@ -109,6 +120,10 @@ class _FacetPickerSheetState extends ConsumerState<FacetPickerSheet> {
                                 color: widget.accent)),
                       ),
                     ),
+                  if (widget.panel) ...[
+                    const SizedBox(width: 10),
+                    ShopButton('Done', onPressed: () => Navigator.pop(context)),
+                  ],
                 ],
               ),
             ),
@@ -166,8 +181,7 @@ class _FacetPickerSheetState extends ConsumerState<FacetPickerSheet> {
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 
   Widget _buildFacetSection(

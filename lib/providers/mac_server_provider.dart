@@ -7,11 +7,15 @@ import '../config/platform.dart';
 import '../models/server_source.dart';
 import '../services/mac_server.dart';
 import 'providers.dart';
+import 'scan_status_provider.dart';
 import 'source_provider.dart';
 
 /// The Basic username the Mac app's server is reached with (any name works;
 /// the password is what the server checks).
 const macServerUsername = 'spinrack';
+
+/// The comics folders of the last scan the app knows of.
+const macScannedFoldersPref = 'mac_scanned_folders';
 
 /// [own] pointed at the running server, or null when it already is.
 ServerSource? followLocalServer(ServerSource own, MacServerStatus status) {
@@ -78,6 +82,35 @@ class MacServerNotifier extends Notifier<MacServerStatus?> {
     if (next != null) {
       ref.read(sourceListProvider.notifier).edit(own.id, next);
     }
+    unawaited(_scanChangedFolders(status));
+  }
+
+  bool _scanStarting = false;
+
+  /// Scans when the comics folders aren't the ones last scanned. The server
+  /// scans by itself only while its library is empty, so without this a
+  /// removed folder's series stay, and an added one's don't show, until Scan
+  /// Now. The list is saved, for a change made while the server was off.
+  Future<void> _scanChangedFolders(MacServerStatus status) async {
+    if (_scanStarting || status.folders.isEmpty) return;
+    final folders = [for (final f in status.folders) f.path]..sort();
+    final prefs = ref.read(sharedPrefsProvider);
+    final scanned = prefs.getStringList(macScannedFoldersPref);
+    if (listEquals(scanned, folders)) return;
+    if (scanned != null) {
+      _scanStarting = true;
+      try {
+        await ref.read(scanStatusProvider.notifier).startScan();
+      } finally {
+        _scanStarting = false;
+      }
+      // Try again at the next status.
+      if (!ref.mounted ||
+          ref.read(scanStatusProvider).phase == ScanPhase.error) {
+        return;
+      }
+    }
+    await prefs.setStringList(macScannedFoldersPref, folders);
   }
 
   /// This Mac's own source, selected; added (with no address yet) when the

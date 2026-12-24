@@ -17,6 +17,7 @@ import '../providers/smart_filter_provider.dart';
 import '../providers/source_provider.dart';
 import 'facet_picker_sheet.dart';
 import 'series_action_sheet.dart' show setSeriesReadState;
+import 'shop_dialog.dart';
 import 'shop_parts.dart';
 import 'sort_picker_sheet.dart';
 import 'sync_progress_view.dart';
@@ -52,12 +53,8 @@ class SeriesToolbar extends ConsumerWidget {
         ),
         ShopButton(
           active == 0 ? 'Filter…' : 'Filter ($active)…',
-          onPressed: () => showModalBottomSheet<void>(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
-            builder: (_) => const FacetPickerSheet(),
-          ),
+          onPressed: () => showShopPanel<void>(context,
+              child: const FacetPickerSheet(panel: true)),
         ),
         const SizedBox(width: 10),
         ShopPopup<String>(

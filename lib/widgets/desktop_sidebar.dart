@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/app_theme.dart';
 import '../config/flavor.dart';
-import '../config/scheme.dart';
 import '../config/shop_colors.dart';
 import '../models/smart_filter.dart';
 import '../providers/accent_provider.dart';
@@ -18,6 +17,7 @@ import '../providers/review_provider.dart';
 import '../providers/smart_filter_provider.dart';
 import '../services/mac_server.dart';
 import 'lcs_mark.dart';
+import 'shop_dialog.dart';
 import 'shop_parts.dart';
 import 'smart_filter_editor.dart';
 
@@ -50,12 +50,8 @@ const desktopSidebarWidth = 196.0;
 
 /// Opens the smart list editor, on [existing] or a new one.
 Future<void> editSmartList(BuildContext context, [SmartFilter? existing]) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => SmartFilterEditor(existing: existing),
-    );
+    showShopPanel<void>(context,
+        child: SmartFilterEditor(existing: existing, panel: true));
 
 /// The Mac window's sidebar, ink in both themes: the server (with its state),
 /// the Inbox, Series and its views, collections and smart lists.
@@ -199,23 +195,13 @@ class DesktopSidebar extends ConsumerWidget {
     if (!context.mounted) return;
     if (choice == 'edit') await editSmartList(context, list);
     if (choice != 'delete' || !context.mounted) return;
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: ctx.scheme.s1,
-        title: Text('Delete “${list.name}”?'),
-        content: const Text('Its series stay in your library.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Delete')),
-        ],
-      ),
+    final yes = await confirmShop(
+      context,
+      title: 'Delete “${list.name}”?',
+      body: 'Its series stay in your library.',
+      action: 'Delete',
     );
-    if (yes != true) return;
+    if (!yes) return;
     await ref.read(smartFilterNotifierProvider.notifier).delete(list.id);
     if (ref.read(librarySmartFilterProvider) == 'smart:${list.id}') {
       ref.read(librarySmartFilterProvider.notifier).clear();

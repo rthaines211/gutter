@@ -13,6 +13,7 @@ import 'package:comic_reader_app/screens/library_screen.dart';
 import 'package:comic_reader_app/services/api_client.dart';
 import 'package:comic_reader_app/services/mac_server.dart';
 import 'package:comic_reader_app/widgets/desktop_series_detail.dart';
+import 'package:comic_reader_app/widgets/facet_picker_sheet.dart';
 import 'package:comic_reader_app/widgets/series_detail_panel.dart';
 import 'package:comic_reader_app/widgets/series_grid_tile.dart';
 import 'package:comic_reader_app/widgets/series_shelves.dart';
@@ -204,6 +205,24 @@ void main() {
     await t.pump();
     expect(c.read(libraryFilterProvider).query, '');
     expect(find.byTooltip('Clear search'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Filter… opens a card on the page, not a phone sheet', (t) async {
+    await pumpLibrary(t);
+    await t.tap(find.text('Filter…'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(
+        find.descendant(
+            of: find.byType(Dialog), matching: find.byType(FacetPickerSheet)),
+        findsOneWidget);
+    expect(find.text('Publisher'), findsOneWidget);
+    await t.tap(find.text('Done'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.byType(FacetPickerSheet), findsNothing);
     await t.pumpWidget(const SizedBox());
   });
 

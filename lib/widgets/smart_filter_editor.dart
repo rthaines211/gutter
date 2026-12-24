@@ -10,7 +10,14 @@ class SmartFilterEditor extends ConsumerStatefulWidget {
   final SmartFilter? existing;
   final Color accent;
 
-  const SmartFilterEditor({super.key, this.existing, this.accent = AppTheme.accent});
+  /// On a card of its own (the Mac), not a bottom sheet: no grabber.
+  final bool panel;
+
+  const SmartFilterEditor(
+      {super.key,
+      this.existing,
+      this.accent = AppTheme.accent,
+      this.panel = false});
 
   @override
   ConsumerState<SmartFilterEditor> createState() => _SmartFilterEditorState();
@@ -174,7 +181,7 @@ class _SmartFilterEditorState extends ConsumerState<SmartFilterEditor> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Grabber handle
-              Center(
+              if (widget.panel) const SizedBox(height: 8) else Center(
                 child: Container(
                   width: 36,
                   height: 4,
