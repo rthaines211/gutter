@@ -34,6 +34,7 @@ last-fetched `origin/main` (or `GUTTER_SERVER_REF`) and never fetches, so run
 `git -C ~/Projects/gutter-server fetch` first for the latest. With Xcode 27, use
 `FLUTTER_XCODE_ARCHS=arm64 make mac` (see CLAUDE.md). Check the bundled server with
 `macos/scripts/check-helper.sh build/macos/Build/Products/Release/LCS.app`.
+Making a copy other people can download is in [docs/lcs/shipping.md](docs/lcs/shipping.md).
 
 Personal build settings (device IDs, a default server) can go in an untracked
 `Makefile.local`; see the top of `Makefile`.

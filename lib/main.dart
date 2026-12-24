@@ -17,6 +17,7 @@ import 'providers/connectivity_provider.dart';
 import 'providers/providers.dart';
 import 'providers/source_provider.dart';
 import 'services/app_logger.dart';
+import 'services/bundled_licenses.dart';
 import 'services/crash_detector.dart';
 import 'services/error_capture.dart';
 import 'services/heartbeat_writer.dart';
@@ -39,6 +40,9 @@ void main() async {
     final ofl = await rootBundle.loadString('assets/fonts/Sora-OFL.txt');
     yield LicenseEntryWithLineBreaks(['Sora (font)'], ofl);
   });
+  if (isMac) {
+    LicenseRegistry.addLicense(() => bundledLicenses(bundledLicensesFile()));
+  }
 
   // Android 15 forces edge-to-edge; draw under transparent bars everywhere
   // and let SafeArea/MediaQuery padding keep content clear (as on iOS).

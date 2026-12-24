@@ -12,6 +12,7 @@ final class StatusMenu: NSObject {
         self.openApp = openApp
         super.init()
         supervisor.observe { [weak self] in self?.rebuild() }
+        Updater.shared.observe { [weak self] in self?.rebuild() }
         rebuild()
     }
 
@@ -119,6 +120,7 @@ final class StatusMenu: NSObject {
         menu.addItem(action("Open LCS", #selector(open)))
         menu.addItem(action("Add Folder…", #selector(addFolder)))
         menu.addItem(action("Show Logs", #selector(showLogs)))
+        menu.addItem(action(Updater.menuTitle(available: Updater.shared.available), #selector(checkForUpdates)))
         menu.addItem(.separator())
         menu.addItem(action("Quit LCS", #selector(quit), key: "q"))
         item.menu = menu
@@ -147,6 +149,7 @@ final class StatusMenu: NSObject {
     @objc private func stop() { supervisor.stop() }
     @objc private func open() { openApp() }
     @objc private func showLogs() { NSWorkspace.shared.open(supervisor.logURL) }
+    @objc private func checkForUpdates() { Updater.shared.check() }
     @objc private func quit() { NSApp.terminate(nil) }
 
     @objc private func addFolder() {

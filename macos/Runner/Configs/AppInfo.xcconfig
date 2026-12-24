@@ -16,4 +16,4 @@ PRODUCT_MODULE_NAME = SpinRack
 PRODUCT_BUNDLE_IDENTIFIER = com.ryanhaines.spinrack
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.ryanhaines. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 Ryan Haines. All rights reserved.

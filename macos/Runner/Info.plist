@@ -51,5 +51,17 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>LCS checks the comic server that Claude reads from.</string>
+	<!-- Sparkle (Updater.swift). The feed is an asset of the newest LCS release; installed
+	     copies keep this address, so it can't change. -->
+	<key>SUFeedURL</key>
+	<string>https://github.com/rthaines211/spinrack/releases/latest/download/appcast.xml</string>
+	<!-- The public half of Ryan's update key: `generate_keys -p` prints it. Empty = no updates,
+	     and macos/scripts/release.sh refuses to build. See docs/lcs/shipping.md. -->
+	<key>SUPublicEDKey</key>
+	<string></string>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SURequireSignedFeed</key>
+	<true/>
 </dict>
 </plist>

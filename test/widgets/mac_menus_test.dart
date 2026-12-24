@@ -26,6 +26,7 @@ List<String> _opened = [];
 
 MacMenuActions _actions({Set<NavDestination> hidden = const {}}) =>
     MacMenuActions(
+      checkForUpdates: () => _opened.add('updates'),
       settings: () => _settings++,
       privacy: () => _opened.add('privacy'),
       licenses: () => _opened.add('licenses'),
@@ -69,12 +70,12 @@ void main() {
     expect(_settings, 1);
   });
 
-  test('Privacy and Licenses are in the app menu', () {
+  test('Updates, Privacy and Licenses are in the app menu', () {
     final app = _all([macMenus(_actions()).first]);
-    for (final l in ['Privacy…', 'Licenses…']) {
+    for (final l in ['Check for Updates…', 'Privacy…', 'Licenses…']) {
       app.firstWhere((i) => i.label == l).onSelected!();
     }
-    expect(_opened, ['privacy', 'licenses']);
+    expect(_opened, ['updates', 'privacy', 'licenses']);
   });
 
   test('without Inbox, Series keeps its shortcut', () {
