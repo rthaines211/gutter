@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../config/app_theme.dart';
 import '../config/flavor.dart';
 import '../config/scheme.dart';
+import '../config/shop_colors.dart';
 import '../models/reader_settings.dart';
 import '../providers/accent_provider.dart';
 import '../providers/mac_server_provider.dart';
@@ -15,8 +16,7 @@ import '../providers/scheme_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/mac_server.dart';
 import '../services/reading_server.dart';
-import '../widgets/reader_settings_form.dart'
-    show SettingsGroup, SettingsToggleRow;
+import '../widgets/shop_parts.dart';
 
 /// The server's scan interval as it reports it ('' = only by hand).
 final _scheduleProvider = FutureProvider.autoDispose<String>((ref) async {
@@ -51,9 +51,38 @@ const _intervals = {
   '24h0m0s': 'Every day',
 };
 
+/// Settings' sections, in order.
+enum SettingsSection {
+  general('General', Icons.settings_outlined),
+  server('Server', Icons.dns_outlined),
+  metadata('Metadata', Icons.sell_outlined),
+  claude('Claude', Icons.chat_bubble_outline_rounded),
+  reader('Reader', Icons.menu_book_outlined),
+  advanced('Advanced', Icons.build_outlined);
+
+  final String title;
+  final IconData icon;
+  const SettingsSection(this.title, this.icon);
+}
+
+/// Settings over the window it was opened from, like a Mac settings window: the
+/// page behind stays lit, and Esc, ⌘W or a click outside closes it.
+Route<void> macSettingsRoute() => RawDialogRoute<void>(
+      settings: const RouteSettings(name: macSettingsRouteName),
+      barrierDismissible: true,
+      barrierLabel: 'Close Settings',
+      barrierColor: null,
+      transitionDuration: const Duration(milliseconds: 140),
+      transitionBuilder: (_, animation, _, child) =>
+          FadeTransition(opacity: animation, child: child),
+      pageBuilder: (_, _, _) => const MacSettingsScreen(),
+    );
+
+const macSettingsRouteName = '/mac-settings';
+
 /// Settings on the Mac (⌘,): only what LCS has. Folders and the server's state
 /// are on the Server page; About, Privacy and Licenses are in the LCS menu.
-class MacSettingsScreen extends ConsumerWidget {
+class MacSettingsScreen extends ConsumerStatefulWidget {
   const MacSettingsScreen({super.key});
 
   /// Runs [action]; if it fails, says [failed], or the Mac side's own message.
@@ -76,6 +105,197 @@ class MacSettingsScreen extends ConsumerWidget {
   }
 
   @override
+  ConsumerState<MacSettingsScreen> createState() => _MacSettingsScreenState();
+}
+
+class _MacSettingsScreenState extends ConsumerState<MacSettingsScreen> {
+  var _section = SettingsSection.general;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = ShopColors.watch(ref, context);
+    final panel = Material(
+      color: c.bg,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: c.buttonBorder),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _TitleRow(),
+          _Tabs(
+            section: _section,
+            onSelect: (s) => setState(() => _section = s),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              key: ValueKey(_section),
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
+              child: ShopCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ShopHeading(_section.title),
+                    const SizedBox(height: 10),
+                    _Section(_section),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    // Its own messenger, so what it says shows here and not on the page behind.
+    // Esc is bound here because the Scaffold's own Esc, for a drawer it doesn't
+    // have, hides the dialog route's.
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.maybePop(context),
+      },
+      child: ScaffoldMessenger(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: () => Navigator.maybePop(context),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Align(
+                alignment: const Alignment(0, -0.35),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 580),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: const [
+                        BoxShadow(
+                            color: Color(0x6B0F0802),
+                            offset: Offset(0, 18),
+                            blurRadius: 50),
+                      ],
+                    ),
+                    // A click in the panel stays in it.
+                    child: GestureDetector(
+                        excludeFromSemantics: true, onTap: () {}, child: panel),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TitleRow extends ConsumerWidget {
+  const _TitleRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ShopColors.watch(ref, context);
+    return SizedBox(
+      height: 38,
+      child: Stack(alignment: Alignment.center, children: [
+        Semantics(
+          header: true,
+          child: Text('Settings',
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w600, color: c.tx)),
+        ),
+        if (Navigator.canPop(context))
+          Positioned(
+            left: 8,
+            child: IconButton(
+              tooltip: 'Close',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => Navigator.maybePop(context),
+              icon: Icon(Icons.close_rounded, size: 16, color: c.t2),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+class _Tabs extends ConsumerWidget {
+  final SettingsSection section;
+  final ValueChanged<SettingsSection> onSelect;
+  const _Tabs({required this.section, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ShopColors.watch(ref, context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        for (final s in SettingsSection.values)
+          Flexible(
+            child: Semantics(
+              button: true,
+              selected: s == section,
+              label: s.title,
+              excludeSemantics: true,
+              onTap: () => onSelect(s),
+              child: Material(
+                color: s == section ? c.sign : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+                child: InkWell(
+                  autofocus: s == SettingsSection.general,
+                  borderRadius: BorderRadius.circular(8),
+                  focusColor: s == section
+                      ? ShopColors.onSign.withValues(alpha: 0.18)
+                      : c.accent.withValues(alpha: 0.2),
+                  onTap: () => onSelect(s),
+                  child: SizedBox(
+                    width: 78,
+                    height: 50,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(s.icon,
+                            size: 19,
+                            color: s == section ? ShopColors.onSign : c.t2),
+                        const SizedBox(height: 3),
+                        Text(s.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: s == section
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: s == section
+                                    ? ShopColors.onSign
+                                    : c.t2)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// One section's rows.
+class _Section extends ConsumerWidget {
+  final SettingsSection section;
+  const _Section(this.section);
+
+  static Future<bool> _run(BuildContext context, Future<void> Function() action,
+          {String? failed}) =>
+      MacSettingsScreen._run(context, action, failed: failed);
+
+  @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(macServerProvider);
     final mac = ref.watch(macServerClientProvider);
@@ -84,9 +304,6 @@ class MacSettingsScreen extends ConsumerWidget {
     final hasKey = ref.watch(_hasKeyProvider).value ?? false;
     final readingState = ref.watch(_readingServerProvider);
     final reading = readingState.hasError ? null : readingState.value;
-
-    Widget group(String title, List<Widget> rows) =>
-        SettingsGroup(title: title, accent: accent, children: rows);
 
     Future<void> changePassword() async {
       final v = await _ask(context,
@@ -173,218 +390,192 @@ class MacSettingsScreen extends ConsumerWidget {
       if (now != null) ref.read(settingsProvider.notifier).save(change(now));
     }
 
-    return Scaffold(
-      backgroundColor: context.scheme.bg,
-      body: Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(28, 32, 28, 40),
-            children: [
-              Row(children: [
-                if (Navigator.canPop(context))
-                  IconButton(
-                    tooltip: 'Back',
-                    onPressed: () => Navigator.pop(context),
-                    icon: Icon(Icons.arrow_back_ios_rounded,
-                        size: 18, color: context.scheme.t2),
-                  ),
-                const Text('Settings', style: AppTheme.titleLarge),
-              ]),
-              group('General', [
-                SettingsToggleRow(
-                  label: 'Start $appName when I log in',
-                  value: s?.launchAtLogin ?? false,
-                  onChanged: (on) =>
-                      _run(context, () => mac.setLaunchAtLogin(on)),
-                ),
-                _Choice(
-                  label: 'Theme',
-                  value: ref.watch(schemeProvider),
-                  options: const {
-                    SchemeId.oledBlack: 'OLED Black',
-                    SchemeId.sepiaPaper: 'Sepia Paper',
-                  },
-                  onChanged: ref.read(schemeProvider.notifier).select,
-                ),
-                _Row(label: 'Accent color', trailing: [
-                  for (final e in AppTheme.accentPresets.entries)
-                    _Swatch(
-                      name: e.key,
-                      color: e.value,
-                      selected: e.value == accent,
-                      onTap: () =>
-                          ref.read(accentProvider.notifier).selectPreset(e.key),
-                    ),
-                ]),
-              ]),
-              group('Server', [
-                _Row(label: 'Password', trailing: [
-                  TextButton(
-                      onPressed: s == null ? null : changePassword,
-                      child: const Text('Change…')),
-                ]),
-                _Row(label: 'Port', trailing: [
-                  if (s != null) _Value('${s.port}'),
-                  TextButton(
-                      onPressed: s == null ? null : changePort,
-                      child: const Text('Change…')),
-                ]),
-              ]),
-              group('Metadata', [
-                _Row(label: 'ComicVine API key', trailing: [
-                  _Value(hasKey ? 'Set' : 'Not set'),
-                  if (hasKey)
-                    TextButton(
-                        onPressed: () => saveKey(''),
-                        child: const Text('Remove')),
-                  TextButton(onPressed: changeKey, child: const Text('Change…')),
-                ]),
-                _Row(
-                  label: 'Matching data',
-                  sub: s?.matchingData ??
-                      'Off. With a matching data file, the Inbox lists series '
-                          'to check.',
-                  trailing: [
-                    if (s?.matchingData != null)
-                      TextButton(
-                          onPressed: () => _run(context, mac.clearMatchingData),
-                          child: const Text('Remove')),
-                    TextButton(
-                        onPressed: () => _run(context, mac.chooseMatchingData),
-                        child: const Text('Choose…')),
-                  ],
-                ),
-                if (s?.isUp ?? false)
-                  const _ScheduleRow()
-                else
-                  const _Row(
-                      label: _ScheduleRow.label,
-                      sub: 'Available while the server is running.'),
-              ]),
-              group('Claude', [
-                _Row(
-                  label: 'Reading server',
-                  sub: readingState.hasError
-                      ? "Couldn't read the reading server."
-                      : reading?.url == null
-                          ? null
-                          : '${reading!.url}\n${_connected(reading)}',
-                  trailing: [
-                    if (reading?.url == null) ...[
-                      if (!readingState.hasError) const _Value('Not set'),
-                    ] else
-                      TextButton(
-                          onPressed: removeReading, child: const Text('Remove')),
-                    TextButton(
-                        onPressed: () => showDialog<void>(
-                            context: context,
-                            builder: (_) =>
-                                _ReadingServerDialog(initial: reading?.url ?? '')),
-                        child: const Text('Change…')),
-                  ],
-                ),
-                _Row(
-                  label: 'Connect Claude',
-                  // LCS can't tell whether Claude installed it, so it never says so.
-                  sub: [
-                    'Claude asks before it installs.',
-                    if (!readingState.hasError)
-                      _lastUsed(context, reading?.lastUsed),
-                  ].join('\n'),
-                  trailing: [
-                    TextButton(
-                        onPressed:
-                            reading?.url != null && reading!.passwordReadable
-                                ? connectClaude
-                                : null,
-                        child: const Text('Connect…')),
-                  ],
-                ),
-                SettingsToggleRow(
-                  label: 'Let Claude add to your queues',
-                  sub: 'Claude asks you first, one series at a time.',
-                  value: reading?.queuesAllowed ?? false,
-                  onChanged: reading?.url == null
-                      ? null
-                      : (on) => flip(() => mac.setQueuesAllowed(on)),
-                ),
-                SettingsToggleRow(
-                  label: 'Let Claude save matches',
-                  sub:
-                      'Claude asks you first. Saving can also change your comic files.',
-                  value: reading?.matchesAllowed ?? false,
-                  onChanged: reading?.url == null
-                      ? null
-                      : (on) => flip(() => mac.setMatchesAllowed(on)),
-                ),
-              ]),
-              group('Reader', [
-                // Until they load, a save would write defaults over the rest.
-                if (reader == null)
-                  const _Row(label: 'Loading…')
-                else ...[
-                  _Choice(
-                    label: 'Page layout',
-                    value: reader.readingMode == 'scroll'
-                        ? 'scroll'
-                        : reader.pageLayout,
-                    options: const {
-                      'single': 'Single Page',
-                      'double': 'Two Pages',
-                      'scroll': 'Continuous',
-                    },
-                    onChanged: (v) => saveReader((r) => v == 'scroll'
-                        ? r.copyWith(readingMode: 'scroll')
-                        : r.copyWith(
-                            readingMode: 'page',
-                            pageLayout: v,
-                            // As in the reader: Two Pages has no zoom steps.
-                            zoomMode: v == 'double' ? 'off' : r.zoomMode)),
-                  ),
-                  _Choice(
-                    label: 'Reading direction',
-                    sub: 'A series you set in the reader keeps its own.',
-                    value: reader.readingDirection,
-                    options: const {
-                      'ltr': 'Left to right',
-                      'rtl': 'Right to left',
-                    },
-                    onChanged: (v) =>
-                        saveReader((r) => r.copyWith(readingDirection: v)),
-                  ),
-                ],
-              ]),
-              group('Advanced', [
-                _Row(label: 'Server log', trailing: [
-                  TextButton(
-                      onPressed: () => _run(context, mac.showLogs),
-                      child: const Text('Show Logs')),
-                ]),
-                _Row(
-                  label: 'Diagnostics',
-                  sub: 'For a problem report. Leaves out your password and '
-                      'ComicVine key.',
-                  trailing: [
-                    TextButton(
-                      onPressed: () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        if (await _run(context, mac.copyDiagnostics)) {
-                          messenger.showSnackBar(const SnackBar(
-                              content: Text('Diagnostics copied.')));
-                        }
-                      },
-                      child: const Text('Copy Diagnostics'),
-                    ),
-                  ],
-                ),
-              ]),
+    final rows = switch (section) {
+      SettingsSection.general => [
+          _Row(label: 'Startup', trailing: [
+            _Check(
+              label: 'Start $appName when I log in',
+              value: s?.launchAtLogin ?? false,
+              onChanged: (on) => _run(context, () => mac.setLaunchAtLogin(on)),
+            ),
+          ]),
+          _Choice(
+            label: 'Theme',
+            value: ref.watch(schemeProvider),
+            options: const {
+              SchemeId.sepiaPaper: 'Sepia Paper',
+              SchemeId.oledBlack: 'Ink',
+            },
+            onChanged: ref.read(schemeProvider.notifier).select,
+          ),
+          _Row(label: 'Accent color', trailing: [
+            for (final e in AppTheme.accentPresets.entries)
+              _Swatch(
+                name: e.key,
+                color: e.value,
+                selected: e.value == accent,
+                onTap: () =>
+                    ref.read(accentProvider.notifier).selectPreset(e.key),
+              ),
+          ]),
+        ],
+      SettingsSection.server => [
+          _Row(label: 'Password', trailing: [
+            ShopButton('Change…', onPressed: s == null ? null : changePassword),
+          ]),
+          _Row(label: 'Port', trailing: [
+            if (s != null) _Value('${s.port}'),
+            ShopButton('Change…', onPressed: s == null ? null : changePort),
+          ]),
+        ],
+      SettingsSection.metadata => [
+          _Row(label: 'ComicVine API key', trailing: [
+            _Value(hasKey ? 'Set' : 'Not set'),
+            ShopButton('Change…', onPressed: changeKey),
+            if (hasKey) ShopButton('Remove', onPressed: () => saveKey('')),
+          ]),
+          _Row(
+            label: 'Matching data',
+            sub: s?.matchingData ??
+                'Off. With a matching data file, the Inbox lists series '
+                    'to check.',
+            trailing: [
+              ShopButton('Choose…',
+                  onPressed: () => _run(context, mac.chooseMatchingData)),
+              if (s?.matchingData != null)
+                ShopButton('Remove',
+                    onPressed: () => _run(context, mac.clearMatchingData)),
             ],
           ),
-        ),
-      ),
-    );
+          if (s?.isUp ?? false)
+            const _ScheduleRow()
+          else
+            const _Row(
+                label: _ScheduleRow.label,
+                sub: 'Available while the server is running.'),
+        ],
+      SettingsSection.claude => [
+          _Row(
+            label: 'Reading server',
+            sub: readingState.hasError
+                ? "Couldn't read the reading server."
+                : reading?.url == null
+                    ? null
+                    : '${reading!.url}\n${_connected(reading)}',
+            trailing: [
+              if (reading?.url == null && !readingState.hasError)
+                const _Value('Not set'),
+              ShopButton('Change…',
+                  onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) =>
+                          _ReadingServerDialog(initial: reading?.url ?? ''))),
+              if (reading?.url != null)
+                ShopButton('Remove', onPressed: removeReading),
+            ],
+          ),
+          _Row(
+            label: 'Connect Claude',
+            // LCS can't tell whether Claude installed it, so it never says so.
+            sub: [
+              'Claude asks before it installs.',
+              if (!readingState.hasError) _lastUsed(context, reading?.lastUsed),
+            ].join('\n'),
+            trailing: [
+              ShopButton('Connect…',
+                  onPressed: reading?.url != null && reading!.passwordReadable
+                      ? connectClaude
+                      : null),
+            ],
+          ),
+          _Row(
+            label: 'Queues',
+            sub: 'Claude asks you first, one series at a time.',
+            trailing: [
+              _Check(
+                label: 'Let Claude add to your queues',
+                value: reading?.queuesAllowed ?? false,
+                onChanged: reading?.url == null
+                    ? null
+                    : (on) => flip(() => mac.setQueuesAllowed(on)),
+              ),
+            ],
+          ),
+          _Row(
+            label: 'Matches',
+            sub: 'Claude asks you first. Saving can also change your comic files.',
+            trailing: [
+              _Check(
+                label: 'Let Claude save matches',
+                value: reading?.matchesAllowed ?? false,
+                onChanged: reading?.url == null
+                    ? null
+                    : (on) => flip(() => mac.setMatchesAllowed(on)),
+              ),
+            ],
+          ),
+        ],
+      SettingsSection.reader => [
+          // Until they load, a save would write defaults over the rest.
+          if (reader == null)
+            const _Value('Loading…')
+          else ...[
+            _Choice(
+              label: 'Page layout',
+              value: reader.readingMode == 'scroll'
+                  ? 'scroll'
+                  : reader.pageLayout,
+              options: const {
+                'single': 'Single Page',
+                'double': 'Two Pages',
+                'scroll': 'Continuous',
+              },
+              onChanged: (v) => saveReader((r) => v == 'scroll'
+                  ? r.copyWith(readingMode: 'scroll')
+                  : r.copyWith(
+                      readingMode: 'page',
+                      pageLayout: v,
+                      // As in the reader: Two Pages has no zoom steps.
+                      zoomMode: v == 'double' ? 'off' : r.zoomMode)),
+            ),
+            _Choice(
+              label: 'Reading direction',
+              sub: 'A series you set in the reader keeps its own.',
+              value: reader.readingDirection,
+              options: const {
+                'ltr': 'Left to right',
+                'rtl': 'Right to left',
+              },
+              onChanged: (v) =>
+                  saveReader((r) => r.copyWith(readingDirection: v)),
+            ),
+          ],
+        ],
+      SettingsSection.advanced => [
+          _Row(label: 'Server log', trailing: [
+            ShopButton('Show Logs', onPressed: () => _run(context, mac.showLogs)),
+          ]),
+          _Row(
+            label: 'Diagnostics',
+            sub: 'For a problem report. Leaves out your password and '
+                'ComicVine key.',
+            trailing: [
+              ShopButton(
+                'Copy Diagnostics',
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  if (await _run(context, mac.copyDiagnostics)) {
+                    messenger.showSnackBar(
+                        const SnackBar(content: Text('Diagnostics copied.')));
+                  }
+                },
+              ),
+            ],
+          ),
+        ],
+    };
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
   }
 }
 
@@ -424,9 +615,8 @@ class _ScheduleRow extends ConsumerWidget {
         sub: schedule.hasError ? "Couldn't load the schedule." : 'Loading…',
         trailing: [
           if (schedule.hasError)
-            TextButton(
-                onPressed: () => ref.invalidate(_scheduleProvider),
-                child: const Text('Retry')),
+            ShopButton('Retry',
+                onPressed: () => ref.invalidate(_scheduleProvider)),
         ],
       );
     }
@@ -449,53 +639,113 @@ class _ScheduleRow extends ConsumerWidget {
   }
 }
 
-/// A label (with an optional line under it) and its controls.
-class _Row extends StatelessWidget {
+/// A form row: a label on the left, its controls and a line about them on the
+/// right.
+class _Row extends ConsumerWidget {
   final String label;
   final String? sub;
   final List<Widget> trailing;
   const _Row({required this.label, this.sub, this.trailing = const []});
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 52),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(label,
-                      style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
-                          color: context.scheme.tx)),
-                  if (sub case final sub?)
-                    Text(sub,
-                        style:
-                            TextStyle(fontSize: 12, color: context.scheme.t3)),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            ...trailing,
-          ]),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ShopColors.watch(ref, context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          width: 150,
+          child: Padding(
+            padding: EdgeInsets.only(top: trailing.isEmpty ? 0 : 5),
+            child: Text('$label:',
+                textAlign: TextAlign.end,
+                style: TextStyle(fontSize: 13, height: 1.35, color: c.tx)),
+          ),
         ),
-      );
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (trailing.isNotEmpty)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 28),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: trailing,
+                  ),
+                ),
+              if (sub case final sub?)
+                Padding(
+                  padding: EdgeInsets.only(top: trailing.isEmpty ? 0 : 4),
+                  child: Text(sub,
+                      style: TextStyle(fontSize: 12, height: 1.45, color: c.t2)),
+                ),
+            ],
+          ),
+        ),
+      ]),
+    );
+  }
 }
 
-class _Value extends StatelessWidget {
+class _Value extends ConsumerWidget {
   final String text;
   const _Value(this.text);
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(right: 8),
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
+        padding: const EdgeInsets.only(right: 4),
         child: Text(text,
-            style: TextStyle(fontSize: 14, color: context.scheme.t2)),
+            style: TextStyle(
+                fontSize: 13, color: ShopColors.watch(ref, context).tx)),
       );
+}
+
+/// A Mac check box with its words; null [onChanged] dims it.
+class _Check extends ConsumerWidget {
+  final String label;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  const _Check(
+      {required this.label, required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ShopColors.watch(ref, context);
+    final change = onChanged;
+    return MergeSemantics(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: change == null ? null : () => change(!value),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(
+            width: 18,
+            height: 28,
+            child: Checkbox(
+              value: value,
+              onChanged: change == null ? null : (v) => change(v!),
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              activeColor: c.accent,
+              checkColor: c.onAccent,
+              side: BorderSide(color: c.t2, width: 1.5),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 13, color: change == null ? c.t2 : c.tx)),
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
 /// A row with a pop-up menu of [options] (value → name).
@@ -515,23 +765,21 @@ class _Choice<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Row(label: label, sub: sub, trailing: [
-        DropdownButton<T>(
-          value: value,
-          underline: const SizedBox.shrink(),
-          dropdownColor: context.scheme.s2,
-          style: TextStyle(fontSize: 14, color: context.scheme.tx),
+        ShopPopup<T>(
+          semanticLabel: label,
+          label: options[value] ?? '$value',
+          checked: {value},
           items: [
-            for (final e in options.entries)
-              DropdownMenuItem(value: e.key, child: Text(e.value)),
+            for (final e in options.entries) ShopMenuItem(e.key, e.value),
           ],
-          onChanged: (v) {
-            if (v is T && v != value) onChanged(v);
+          onSelected: (v) {
+            if (v != value) onChanged(v);
           },
         ),
       ]);
 }
 
-class _Swatch extends StatelessWidget {
+class _Swatch extends ConsumerWidget {
   final String name;
   final Color color;
   final bool selected;
@@ -544,27 +792,31 @@ class _Swatch extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        selected: selected,
-        label: '${name.replaceAll('-', ' ')} accent',
-        child: InkResponse(
-          onTap: onTap,
-          radius: 16,
-          child: Container(
-            width: 20,
-            height: 20,
-            margin: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              border: selected
-                  ? Border.all(color: context.scheme.tx, width: 2)
-                  : null,
-            ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ShopColors.watch(ref, context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${name.replaceAll('-', ' ')} accent',
+      child: InkResponse(
+        onTap: onTap,
+        radius: 16,
+        // A ring apart from the colour, so it shows on every one.
+        child: Container(
+          width: 26,
+          height: 26,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+                color: selected ? c.tx : Colors.transparent, width: 2),
           ),
+          child: DecoratedBox(
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// Asks for one value, saying first what changing it means ([note]); null when

@@ -184,9 +184,7 @@ class AppShell extends ConsumerWidget {
       body: Row(
         children: [
           visible ? const DesktopSidebar() : const SizedBox.shrink(),
-          visible
-              ? Container(width: 0.5, color: context.scheme.hair)
-              : const SizedBox.shrink(),
+          const SizedBox.shrink(),
           Expanded(child: _screens(context, ref)),
         ],
       ),

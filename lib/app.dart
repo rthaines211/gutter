@@ -7,6 +7,7 @@ import 'config/app_theme.dart';
 import 'config/flavor.dart';
 import 'config/platform.dart';
 import 'widgets/mac_menus.dart';
+import 'widgets/mac_title_bar.dart';
 import 'providers/app_breadcrumbs.dart';
 import 'providers/free_shelf_provider.dart';
 import 'providers/reading_pace_provider.dart';
@@ -51,6 +52,7 @@ class ComicReaderApp extends ConsumerWidget {
           onRoute: (route) => scheduleMicrotask(() => breadcrumbs.setRoute(route)),
         ),
         RootRouteObserver(),
+        if (isMac) MacTitleBar.observer,
       ],
       // No server yet (every fresh store install) reads as offline: skip the
       // offline strip while onboarding.
@@ -61,7 +63,8 @@ class ComicReaderApp extends ConsumerWidget {
             ? splash
             : ConnectivityOverlay(child: splash);
         // Above the Navigator, so the menus and ⌘F work on every route.
-        return ReduceMotion(child: isMac ? MacMenus(child: app) : app);
+        return ReduceMotion(
+            child: isMac ? MacMenus(child: MacTitleBar(child: app)) : app);
       },
       // A first launch on iOS opens on the free shelf, with server setup as
       // one of its buttons (Android, with no local source, keeps the

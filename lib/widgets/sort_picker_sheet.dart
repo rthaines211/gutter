@@ -11,15 +11,15 @@ class SortPickerSheet extends ConsumerWidget {
 
   const SortPickerSheet({super.key, this.accent = AppTheme.accent});
 
-  static const _sortOptions = [
-    _SortOption(key: 'name', label: 'Name'),
-    _SortOption(key: 'recent', label: 'Recently Added'),
-    _SortOption(key: 'recently_read', label: 'Recently Read'),
-    _SortOption(key: 'publisher', label: 'Publisher'),
-    _SortOption(key: 'year', label: 'Year'),
-    _SortOption(key: 'issue_count', label: 'Issue Count'),
-    _SortOption(key: 'unread_count', label: 'Unread Count'),
-    _SortOption(key: 'progress', label: 'Progress'),
+  static const options = [
+    SortOption(key: 'name', label: 'Name'),
+    SortOption(key: 'recent', label: 'Recently Added'),
+    SortOption(key: 'recently_read', label: 'Recently Read'),
+    SortOption(key: 'publisher', label: 'Publisher'),
+    SortOption(key: 'year', label: 'Year'),
+    SortOption(key: 'issue_count', label: 'Issue Count'),
+    SortOption(key: 'unread_count', label: 'Unread Count'),
+    SortOption(key: 'progress', label: 'Progress'),
   ];
 
   static const _descDefaultSorts = {
@@ -29,7 +29,7 @@ class SortPickerSheet extends ConsumerWidget {
     'progress',
   };
 
-  String _defaultOrderFor(String sortKey) {
+  static String defaultOrderFor(String sortKey) {
     return _descDefaultSorts.contains(sortKey) ? 'desc' : 'asc';
   }
 
@@ -41,7 +41,7 @@ class SortPickerSheet extends ConsumerWidget {
       notifier.setOrder(filter.order == 'asc' ? 'desc' : 'asc');
     } else {
       notifier.setSort(sortKey);
-      notifier.setOrder(_defaultOrderFor(sortKey));
+      notifier.setOrder(defaultOrderFor(sortKey));
     }
   }
 
@@ -118,9 +118,9 @@ class SortPickerSheet extends ConsumerWidget {
               ListView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                itemCount: _sortOptions.length,
+                itemCount: options.length,
                 itemBuilder: (context, index) {
-                  final option = _sortOptions[index];
+                  final option = options[index];
                   final isActive = option.key == currentSort;
                   return _SortRow(
                     option: option,
@@ -140,15 +140,15 @@ class SortPickerSheet extends ConsumerWidget {
   }
 }
 
-class _SortOption {
+class SortOption {
   final String key;
   final String label;
 
-  const _SortOption({required this.key, required this.label});
+  const SortOption({required this.key, required this.label});
 }
 
 class _SortRow extends StatelessWidget {
-  final _SortOption option;
+  final SortOption option;
   final bool isActive;
   final String? order;
   final VoidCallback onTap;

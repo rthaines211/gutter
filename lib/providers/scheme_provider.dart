@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../config/platform.dart';
 import '../config/scheme.dart';
 import 'providers.dart';
 
@@ -8,8 +9,10 @@ enum SchemeId {
   oledBlack,
   sepiaPaper;
 
+  /// The dark theme is Ink on the Mac ([Scheme.macInk]), saved under the same
+  /// name.
   Scheme get scheme => switch (this) {
-        SchemeId.oledBlack => Scheme.oledBlack,
+        SchemeId.oledBlack => isMac ? Scheme.macInk : Scheme.oledBlack,
         SchemeId.sepiaPaper => Scheme.sepiaPaper,
       };
 }

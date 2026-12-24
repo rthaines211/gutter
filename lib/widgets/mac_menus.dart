@@ -5,9 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app.dart' show navigatorKey;
 import '../config/flavor.dart';
 import '../config/scheme.dart';
+import '../providers/connectivity_provider.dart';
 import '../providers/library_provider.dart';
+import '../providers/mac_library_provider.dart';
 import '../providers/mac_server_provider.dart';
 import '../providers/navigation_provider.dart';
+import '../providers/providers.dart';
 import '../screens/mac_settings_screen.dart';
 import '../services/reader_intents.dart';
 import 'desktop_sidebar.dart';
@@ -18,6 +21,9 @@ class MacMenuActions {
   final VoidCallback settings, privacy, licenses;
   final VoidCallback addFolder, closeWindow, toggleSidebar;
   final void Function(NavDestination) go;
+
+  /// Null dims it: smart lists live on the server.
+  final VoidCallback? newSmartList;
 
   /// Go items for these are left out.
   final Set<NavDestination> hidden;
@@ -30,6 +36,7 @@ class MacMenuActions {
     required this.closeWindow,
     required this.toggleSidebar,
     required this.go,
+    this.newSmartList,
     this.hidden = const {},
   });
 }
@@ -78,6 +85,7 @@ List<PlatformMenuItem> macMenus(MacMenuActions a) {
         shortcut: const SingleActivator(LogicalKeyboardKey.keyO, meta: true, shift: true),
         onSelected: a.addFolder,
       ),
+      PlatformMenuItem(label: 'New Smart List…', onSelected: a.newSmartList),
       PlatformMenuItem(
         label: 'Close Window',
         shortcut: const SingleActivator(LogicalKeyboardKey.keyW, meta: true),
@@ -145,21 +153,25 @@ List<PlatformMenuItem> macMenus(MacMenuActions a) {
 // (the reader, Settings) would steal that route's keyboard focus.
 bool _atRoot() => navigatorKey.currentState?.canPop() != true;
 
-const _settingsRoute = '/mac-settings';
-
-/// Opens Settings, unless it's already in front.
-void _openSettings() {
-  final nav = navigatorKey.currentState;
-  if (nav == null) return;
+/// Whether Settings is in front.
+bool _inSettings() {
   String? front;
-  nav.popUntil((r) {
+  navigatorKey.currentState?.popUntil((r) {
     front = r.settings.name;
     return true; // only looks: pops nothing
   });
-  if (front == _settingsRoute) return;
-  nav.push(MaterialPageRoute(
-      settings: const RouteSettings(name: _settingsRoute),
-      builder: (_) => const MacSettingsScreen()));
+  return front == macSettingsRouteName;
+}
+
+/// Opens Settings, unless it's already in front.
+void _openSettings() {
+  if (!_inSettings()) navigatorKey.currentState?.push(macSettingsRoute());
+}
+
+/// Opens the editor for a new smart list.
+void _newSmartList() {
+  final context = navigatorKey.currentContext;
+  if (context != null && _atRoot()) editSmartList(context);
 }
 
 void _openPrivacy() {
@@ -185,10 +197,23 @@ MacMenuActions macMenuActions(WidgetRef ref) => MacMenuActions(
       privacy: _openPrivacy,
       licenses: _openLicenses,
       addFolder: () => ref.read(macServerClientProvider).addFolder(),
-      closeWindow: () => ref.read(macServerClientProvider).closeWindow(),
+      newSmartList:
+          ref.watch(libraryFeaturesProvider) && ref.watch(connectivityProvider)
+              ? _newSmartList
+              : null,
+      // Settings looks like a window of its own, so ⌘W closes it first.
+      closeWindow: () => _inSettings()
+          ? navigatorKey.currentState?.pop()
+          : ref.read(macServerClientProvider).closeWindow(),
       toggleSidebar: () => ref.read(sidebarVisibleProvider.notifier).toggle(),
       go: (d) {
-        if (_atRoot()) ref.read(navigationProvider.notifier).go(d);
+        if (_atRoot()) {
+          // Series itself, not the series left open in it.
+          if (d == NavDestination.library) {
+            ref.read(desktopSeriesProvider.notifier).close();
+          }
+          ref.read(navigationProvider.notifier).go(d);
+        }
       },
       hidden: ref.watch(hiddenDestinationsProvider),
     );

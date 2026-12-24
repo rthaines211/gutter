@@ -61,11 +61,11 @@ class Scheme extends ThemeExtension<Scheme> {
   static Color onAccent(Color accent) {
     const dark = Color(0xFF111111);
     const light = Color(0xFFFFFFFF);
-    return _contrast(dark, accent) >= _contrast(light, accent) ? dark : light;
+    return contrast(dark, accent) >= contrast(light, accent) ? dark : light;
   }
 
   /// WCAG 2.1 contrast ratio between two opaque colours.
-  static double _contrast(Color a, Color b) {
+  static double contrast(Color a, Color b) {
     final la = a.computeLuminance();
     final lb = b.computeLuminance();
     final hi = la > lb ? la : lb;
@@ -88,6 +88,28 @@ class Scheme extends ThemeExtension<Scheme> {
     borderFaint: Color(0x0FFFFFFF),
     glass: Color(0x9E141519),
     ink: Color(0xFFFFFFFF),
+    scrim: Color(0x80000000),
+    dark: true,
+    dots: false,
+  );
+
+  /// The Mac app's dark theme, in place of [oledBlack]: LCS runs on LCDs, and
+  /// its paper, wood and ink want a warm dark, not pure black.
+  static const macInk = Scheme(
+    bg: Color(0xFF1E1A23),
+    bgRaised: Color(0xFF241F2A),
+    s1: Color(0xFF2A2530),
+    s2: Color(0xFF322C38),
+    s3: Color(0xFF3B3543),
+    tx: Color(0xFFF4ECDC),
+    t2: Color(0xFFC6BCAE),
+    t3: Color(0xFFB0A698),
+    t4: Color(0xFF7A7080),
+    hair: Color(0xFF3C3543),
+    hairStrong: Color(0xFF524A5C),
+    borderFaint: Color(0xFF3C3543),
+    glass: Color(0xC72A2530),
+    ink: Color(0xFFF4ECDC),
     scrim: Color(0x80000000),
     dark: true,
     dots: false,

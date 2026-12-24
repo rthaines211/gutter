@@ -1,22 +1,24 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
-import '../config/app_theme.dart';
 import '../config/scheme.dart';
+import '../config/shop_colors.dart';
 import '../models/series.dart';
-import '../providers/accent_provider.dart';
 import '../providers/library_provider.dart';
+import '../providers/mac_library_provider.dart';
 import '../providers/mac_server_provider.dart';
+import '../providers/mirror_provider.dart';
 import '../providers/navigation_provider.dart';
-import '../providers/providers.dart';
 import '../providers/review_provider.dart';
 import '../providers/source_provider.dart';
 import '../screens/reader_screen.dart';
 import 'cover_flight_route.dart';
-import 'issue_list_view.dart' show WritebackBadge;
 import 'issues_table.dart';
+import 'shop_parts.dart';
 
 /// Opens [issue] in the reader with the rest of [detail] as its run.
 void openSeriesIssue(BuildContext context, SeriesDetail detail, SeriesIssue issue) {
@@ -43,7 +45,7 @@ SeriesIssue? resumeIssueOf(SeriesDetail d) =>
     d.issues.where((i) => i.status == 'unread').firstOrNull ??
     d.issues.firstOrNull;
 
-/// "DC · 2016–2020": publisher, first year (start year, else year) and the
+/// "DC, 2016–2020": publisher, first year (start year, else year) and the
 /// latest issue cover year; missing parts are left out.
 String seriesMetaLine(SeriesDetail d) {
   final first = d.startYear ?? d.year;
@@ -56,254 +58,357 @@ String seriesMetaLine(SeriesDetail d) {
       : last == null || last <= first
           ? '$first'
           : '$first–$last';
-  return [d.publisher, span].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
+  return [d.publisher, span].whereType<String>().where((s) => s.isNotEmpty).join(', ');
 }
 
-enum SeriesDetailTab { issues, files }
-
-/// Where the series lives on disk and each issue's file.
-class _FilesTab extends ConsumerWidget {
-  final SeriesDetail detail;
-  const _FilesTab({required this.detail});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = context.scheme;
-    final path = detail.folderPath;
-    if (path.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text("This source doesn't share file locations.",
-            style: TextStyle(fontSize: 13, color: s.t2)),
-      );
-    }
-    final local = ref.watch(
-        activeSourceProvider.select((s) => s.baseUrl.startsWith('http://127.0.0.1:')));
-    final mac = ref.read(macServerClientProvider);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-      children: [
-        Row(children: [
-          Icon(Icons.folder_outlined, size: 18, color: s.t2),
-          const SizedBox(width: 8),
-          Expanded(
-            child: SelectableText(path, style: TextStyle(fontSize: 13, color: s.tx)),
-          ),
-          TextButton(
-            onPressed: () => Clipboard.setData(ClipboardData(text: path)),
-            child: const Text('Copy'),
-          ),
-          if (local)
-            TextButton(
-              onPressed: () => mac.revealInFinder(path),
-              child: const Text('Show in Finder'),
-            ),
-        ]),
-        const SizedBox(height: 8),
-        for (final i in detail.issues)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            child: Row(children: [
-              Icon(Icons.insert_drive_file_outlined, size: 15, color: s.t3),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(i.name,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, color: s.t2)),
-              ),
-              if (i.writebackStatus != null)
-                Tooltip(
-                  message: i.writebackError ?? '',
-                  child: WritebackBadge(issue: i),
-                ),
-            ]),
-          ),
-      ],
-    );
-  }
-}
-
-/// The desktop Series detail: it fills the content pane (the Issues table
-/// needs the width), Back or Esc returns to the grid.
-class DesktopSeriesDetail extends ConsumerStatefulWidget {
+/// The desktop Series page: it fills the content pane, with the series on the
+/// left and its issues, as covers on shelves or as files, on the right. The
+/// Series link or Esc returns to the shelves.
+class DesktopSeriesDetail extends ConsumerWidget {
   final String seriesId;
   final VoidCallback onBack;
   const DesktopSeriesDetail({super.key, required this.seriesId, required this.onBack});
 
   @override
-  ConsumerState<DesktopSeriesDetail> createState() => _DesktopSeriesDetailState();
-}
-
-class _DesktopSeriesDetailState extends ConsumerState<DesktopSeriesDetail> {
-  var _tab = SeriesDetailTab.issues;
-
-  @override
-  Widget build(BuildContext context) {
-    final async = ref.watch(seriesDetailProvider(widget.seriesId));
-    final body = async.when(
-      loading: () => const SizedBox.shrink(),
-      error: (e, _) => Center(
-          child: Text('Failed to load: $e', style: TextStyle(color: context.scheme.t2))),
-      data: _content,
-    );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ShopColors.watch(ref, context);
+    final files = ref.watch(seriesFilesProvider);
+    final body = ref.watch(seriesDetailProvider(seriesId)).when(
+          loading: () => const SizedBox.shrink(),
+          error: (e, _) => Center(
+              child: Text('Failed to load: $e', style: TextStyle(color: c.t2))),
+          data: (d) => _Page(detail: d, files: files),
+        );
     // Back sits outside the data state so loading and errors can leave too.
     return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): widget.onBack},
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): onBack},
       child: Focus(
         autofocus: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 24, 0),
-              child: TextButton.icon(
-                onPressed: widget.onBack,
-                icon: const Icon(Icons.arrow_back_rounded, size: 16),
-                label: const Text('Back'),
+        child: ColoredBox(
+          color: c.bg,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 24, 12),
+                child: Row(children: [
+                  Tooltip(
+                    message: 'Back to Series',
+                    child: TextButton.icon(
+                      onPressed: onBack,
+                      style: TextButton.styleFrom(
+                        foregroundColor: c.tx,
+                        minimumSize: const Size(0, 28),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        textStyle: Theme.of(context)
+                            .textTheme
+                            .labelLarge!
+                            .copyWith(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0),
+                      ),
+                      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 13),
+                      label: const Text('Series'),
+                    ),
+                  ),
+                  const Spacer(),
+                  _ViewSwitch(files: files),
+                ]),
               ),
-            ),
-            Expanded(child: body),
-          ],
+              Expanded(child: body),
+            ],
+          ),
         ),
       ),
     );
   }
+}
 
-  Widget _content(SeriesDetail d) {
-    final s = context.scheme;
-    final accent = ref.watch(accentProvider).value ?? AppTheme.accent;
-    final serverUrl = ref.watch(activeSourceProvider.select((s) => s.baseUrl));
-    final cover = d.coverUrl.isNotEmpty ? '$serverUrl${d.coverUrl}' : null;
+/// Covers or files.
+class _ViewSwitch extends ConsumerWidget {
+  final bool files;
+  const _ViewSwitch({required this.files});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ShopColors.watch(ref, context);
+    Widget side(IconData icon, String label, bool value) => Tooltip(
+          message: label,
+          child: Semantics(
+            button: true,
+            selected: files == value,
+            label: label,
+            excludeSemantics: true,
+            onTap: () => ref.read(seriesFilesProvider.notifier).show(value),
+            child: Material(
+              color: files == value ? c.button : Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(6),
+                side: files == value
+                    ? BorderSide(color: c.buttonBorder)
+                    : BorderSide.none,
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(6),
+                focusColor: c.accent.withValues(alpha: 0.25),
+                onTap: () => ref.read(seriesFilesProvider.notifier).show(value),
+                child: SizedBox(
+                    width: 34,
+                    height: 24,
+                    child: Icon(icon,
+                        size: 15, color: files == value ? c.tx : c.t2)),
+              ),
+            ),
+          ),
+        );
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+          color: c.well, borderRadius: BorderRadius.circular(8)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        side(Icons.grid_view_rounded, 'Covers', false),
+        side(Icons.view_list_rounded, 'Files', true),
+      ]),
+    );
+  }
+}
+
+class _Page extends ConsumerWidget {
+  final SeriesDetail detail;
+  final bool files;
+  const _Page({required this.detail, required this.files});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final d = detail;
     final unmatched =
         !ref.watch(hiddenDestinationsProvider).contains(NavDestination.review) &&
-        (ref.watch(reviewQueueProvider).value?.items.any((i) => i.seriesId == d.id) ?? false);
+            (ref
+                    .watch(reviewQueueProvider)
+                    .value
+                    ?.items
+                    .any((i) => i.seriesId == d.id) ??
+                false);
+    return Column(children: [
+      if (unmatched)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
+          child: ShopCard(
+            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+            child: Row(children: [
+              Icon(Icons.help_outline_rounded,
+                  size: 16, color: context.scheme.t2),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('Not matched yet.',
+                    style: TextStyle(fontSize: 13, color: context.scheme.tx)),
+              ),
+              ShopButton('Review',
+                  onPressed: () => ref
+                      .read(navigationProvider.notifier)
+                      .go(NavDestination.review)),
+            ]),
+          ),
+        ),
+      Expanded(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(width: 184 + 24 + 22, child: _About(detail: d)),
+          const SizedBox(width: 22),
+          Expanded(
+            child: files ? _Files(detail: d) : _IssueShelves(detail: d),
+          ),
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// The series itself: cover, name, credits, progress, Read.
+class _About extends ConsumerWidget {
+  final SeriesDetail detail;
+  const _About({required this.detail});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final d = detail;
+    final c = ShopColors.watch(ref, context);
+    final source = ref.watch(activeSourceProvider);
+    final covers = ref.watch(coversDirProvider);
     final creators = {d.writer, d.penciller}
         .whereType<String>()
         .where((c) => c.isNotEmpty)
         .join(', ');
     final meta = seriesMetaLine(d);
     final resume = resumeIssueOf(d);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppTheme.r8),
-                child: SizedBox(
-                  width: 160,
-                  height: 246,
-                  child: cover == null
-                      ? ColoredBox(color: s.s2)
-                      : CachedNetworkImage(
-                          imageUrl: cover,
-                          httpHeaders: imageHeadersOf(context, cover),
-                          fit: BoxFit.cover,
-                          errorWidget: (_, _, _) => ColoredBox(color: s.s2),
-                        ),
-                ),
-              ),
-              const SizedBox(width: 24),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(d.name,
-                        style: TextStyle(
-                            fontSize: 26, fontWeight: FontWeight.w600, color: s.tx)),
-                    if (meta.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(meta, style: TextStyle(fontSize: 14, color: s.t2)),
-                    ],
-                    if (creators.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(creators, style: TextStyle(fontSize: 14, color: s.t2)),
-                    ],
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: 280,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(2),
-                        child: LinearProgressIndicator(
-                          value: d.issueCount > 0 ? d.readCount / d.issueCount : 0,
-                          minHeight: 4,
-                          color: accent,
-                          backgroundColor: s.s2,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text('${d.readCount} of ${d.issueCount} read',
-                        style: TextStyle(fontSize: 12, color: s.t3)),
-                    const SizedBox(height: 16),
-                    // Small on purpose: this page is for looking after files.
-                    OutlinedButton(
-                      onPressed: resume == null
-                          ? null
-                          : () => openSeriesIssue(context, d, resume),
-                      child: const Text('Read'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+    final number = resume?.number ?? '';
+    final quiet = TextStyle(fontSize: 13, height: 1.35, color: c.t2);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 4, 22, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ShelfCover(
+            width: 184,
+            file: covers == null
+                ? null
+                : FileImage(File(p.join(covers, '${d.id}.jpg'))),
+            url: d.coverUrl.isEmpty ? '' : '${source.baseUrl}${d.coverUrl}',
           ),
-        ),
-        if (unmatched)
-          Container(
-            margin: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-            padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-            decoration: BoxDecoration(
-              color: s.s1,
-              borderRadius: BorderRadius.circular(AppTheme.r12),
-              border: Border.all(color: s.borderFaint, width: 0.5),
+          const SizedBox(height: 16),
+          ShopHeading(d.name, size: 21),
+          if (meta.isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Text(meta, style: quiet),
+          ],
+          if (creators.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(creators, style: quiet),
+          ],
+          const SizedBox(height: 14),
+          ExcludeSemantics(
+            child: LinearProgressIndicator(
+              value: d.issueCount > 0 ? d.readCount / d.issueCount : 0,
+              minHeight: 4,
+              color: c.accent,
+              backgroundColor: c.well,
+              borderRadius: BorderRadius.circular(2),
             ),
-            child: Row(children: [
-              Icon(Icons.help_outline_rounded, size: 16, color: s.t2),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text('Not matched yet.',
-                    style: TextStyle(fontSize: 13, color: s.tx)),
-              ),
-              TextButton(
-                onPressed: () =>
-                    ref.read(navigationProvider.notifier).go(NavDestination.review),
-                child: const Text('Review'),
-              ),
-            ]),
           ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(children: [
-            for (final t in SeriesDetailTab.values)
-              TextButton(
-                onPressed: () => setState(() => _tab = t),
-                style: TextButton.styleFrom(
-                  foregroundColor: _tab == t ? s.tx : s.t3,
-                ),
-                child: Text(t == SeriesDetailTab.issues ? 'Issues' : 'Files',
-                    style: TextStyle(
-                        fontWeight: _tab == t ? FontWeight.w600 : FontWeight.w500)),
-              ),
+          const SizedBox(height: 6),
+          Text('${d.readCount} of ${d.issueCount} read', style: quiet),
+          const SizedBox(height: 14),
+          ShopButton(
+            number.isEmpty ? 'Read' : 'Read #$number',
+            primary: true,
+            height: 30,
+            onPressed:
+                resume == null ? null : () => openSeriesIssue(context, d, resume),
+          ),
+          if (d.folderPath.isNotEmpty &&
+              source.baseUrl.startsWith('http://127.0.0.1:')) ...[
+            const SizedBox(height: 8),
+            ShopButton(
+              'Show in Finder',
+              height: 30,
+              onPressed: () =>
+                  ref.read(macServerClientProvider).revealInFinder(d.folderPath),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The issues standing on shelves, in the order the server lists them.
+class _IssueShelves extends ConsumerWidget {
+  final SeriesDetail detail;
+  const _IssueShelves({required this.detail});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => LayoutBuilder(
+        builder: (context, box) {
+          const gap = 20.0;
+          final fit =
+              shelfFit(box.maxWidth - 24 - 2 * shelfInset, target: 98, gap: gap);
+          final issues = detail.issues;
+          return ListView.builder(
+            padding: const EdgeInsets.fromLTRB(0, 4, 24, 28),
+            itemCount: (issues.length / fit.count).ceil(),
+            itemBuilder: (_, row) => Padding(
+              padding: const EdgeInsets.only(bottom: 18),
+              child: Shelf(cover: fit.cover, gap: gap, items: [
+                for (final i in issues.skip(row * fit.count).take(fit.count))
+                  _IssueOnShelf(
+                      key: ValueKey('issue-${i.id}'),
+                      detail: detail,
+                      issue: i,
+                      width: fit.cover),
+              ]),
+            ),
+          );
+        },
+      );
+}
+
+class _IssueOnShelf extends ConsumerWidget {
+  final SeriesDetail detail;
+  final SeriesIssue issue;
+  final double width;
+  const _IssueOnShelf(
+      {super.key,
+      required this.detail,
+      required this.issue,
+      required this.width});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cover = ref.watch(issueCoverUrlProvider(issue.id));
+    final status = issueStatusLabel(issue);
+    final title = issue.enrichedDisplayTitle ?? issue.displayName;
+    return ShelfItem(
+      width: width,
+      title: title,
+      line: status,
+      semanticLabel: '$title, $status',
+      onOpen: () => openSeriesIssue(context, detail, issue),
+      onMenu: (at) => showIssuesMenu(context, ref, at, [issue],
+          clicked: issue,
+          seriesId: detail.id,
+          folderPath: detail.folderPath),
+      cover: CoverAnchor(
+        comicId: issue.id,
+        imageUrl: cover,
+        radius: 2,
+        child: ShelfCover(width: width, url: cover),
+      ),
+    );
+  }
+}
+
+/// Where the series lives on disk, and each issue's file.
+class _Files extends ConsumerWidget {
+  final SeriesDetail detail;
+  const _Files({required this.detail});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ShopColors.watch(ref, context);
+    final path = detail.folderPath;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 0, 24, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            Icon(Icons.folder_outlined, size: 17, color: c.t2),
+            const SizedBox(width: 8),
+            Expanded(
+              child: path.isEmpty
+                  ? Text("This source doesn't share file locations.",
+                      style: TextStyle(fontSize: 13, color: c.t2))
+                  : SelectableText(path,
+                      style: TextStyle(fontSize: 13, color: c.tx)),
+            ),
+            if (path.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              ShopButton('Copy',
+                  onPressed: () => Clipboard.setData(ClipboardData(text: path))),
+            ],
           ]),
-        ),
-        Container(height: 0.5, color: s.hair),
-        Expanded(
-          child: switch (_tab) {
-            SeriesDetailTab.issues => IssuesTable(
-                seriesId: d.id,
-                issues: d.issues,
-                folderPath: d.folderPath,
-                onOpen: (i) => openSeriesIssue(context, d, i),
-              ),
-            SeriesDetailTab.files => _FilesTab(detail: d),
-          },
-        ),
-      ],
+          const SizedBox(height: 8),
+          Expanded(
+            child: IssuesTable(
+              seriesId: detail.id,
+              issues: detail.issues,
+              folderPath: path,
+              onOpen: (i) => openSeriesIssue(context, detail, i),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
